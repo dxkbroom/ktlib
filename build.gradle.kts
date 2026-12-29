@@ -110,6 +110,8 @@ val semanticLint =
             ":modules:satteri:detektHostTestAndroid",
             ":modules:satteri-compose:detektMainJvm",
             ":modules:satteri-compose:detektMainAndroid",
+            ":modules:satteri-compose:detektTestJvm",
+            ":modules:satteri-compose:detektHostTestAndroid",
             ":modules:android:detektDebug",
             ":modules:android:detektDebugUnitTest",
             ":examples:cli:detektMain",
