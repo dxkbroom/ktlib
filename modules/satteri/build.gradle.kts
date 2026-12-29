@@ -1,4 +1,5 @@
 import io.github.dxkbroom.rust.gradle.AndroidAbi
+import io.github.dxkbroom.rust.gradle.CargoBuild
 import java.util.Base64
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.RegularFileProperty
@@ -257,6 +258,14 @@ rust {
         )
     }
     web {}
+}
+
+// Test-only host JNI artifact. This variant is not part of the library's published components
+// or Android runtime classpath, and resolves the current host's actual Cargo output.
+val androidHostJni = configurations.consumable("androidHostJni")
+val cargoHostJni = tasks.named<CargoBuild>("cargoBuildJvm")
+artifacts.add(androidHostJni.name, cargoHostJni.flatMap { it.artifactFile }) {
+    builtBy(cargoHostJni)
 }
 
 plugins.withType<org.jetbrains.kotlin.gradle.targets.js.nodejs.NodeJsPlugin> {

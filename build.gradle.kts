@@ -1,3 +1,9 @@
+import org.gradle.api.file.ConfigurableFileCollection
+import org.gradle.api.tasks.InputFiles
+import org.gradle.api.tasks.PathSensitive
+import org.gradle.api.tasks.PathSensitivity
+import org.gradle.process.CommandLineArgumentProvider
+
 plugins {
     base
     alias(libs.plugins.kotlin.jvm) apply false
@@ -68,6 +74,37 @@ subprojects {
                 mapOf("path" to ":tooling:lint-rules", "configuration" to "runtimeElements"),
             ),
         )
+    }
+}
+
+// Android host tests execute on the actual host JVM, not the packaged ARM64 Android ABI.
+abstract class AndroidHostJniArgument : CommandLineArgumentProvider {
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract val library: ConfigurableFileCollection
+
+    override fun asArguments(): List<String> =
+        listOf("-Djava.library.path=${library.singleFile.parentFile.absolutePath}")
+}
+
+subprojects {
+    if (path in setOf(":modules:satteri-compose", ":examples:multiplatform")) {
+        val hostJni = configurations.resolvable("satteriHostJni") { isTransitive = false }
+        dependencies.add(
+            hostJni.name,
+            dependencies.project(
+                mapOf("path" to ":modules:satteri", "configuration" to "androidHostJni"),
+            ),
+        )
+        tasks.withType<Test>().configureEach {
+            if (name == "testAndroidHostTest") {
+                val argument = objects.newInstance<AndroidHostJniArgument>()
+                argument.library.from(hostJni)
+                // File input carries the producer dependency without loading ARM64 into the JVM.
+                dependsOn(hostJni)
+                jvmArgumentProviders.add(argument)
+            }
+        }
     }
 }
 
