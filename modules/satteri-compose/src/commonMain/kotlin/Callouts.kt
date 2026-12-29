@@ -63,7 +63,16 @@ public fun calloutInfo(node: MdBlockQuote): CalloutInfo? {
 /** Typed MDAST plugin: recognizes a literal marker on the first line of an actual blockquote. */
 public fun obsidianCallouts(): MdastPlugin = defineMdastPlugin("ktlib-obsidian-callouts") {
     blockQuote { node, context ->
-        transformCallout(node)?.let { context.replaceNode(node, it) }
+        val transformed = transformCallout(node) ?: return@blockQuote
+        // Edit only the marker paragraph plus the quote's metadata. Replacing the
+        // entire ancestor would compete with a nested callout's postorder edits.
+        context.setData(node, transformed.metadata.data)
+        val markerParagraph = node.children.first()
+        if (transformed.children.size == node.children.size) {
+            context.replaceNode(markerParagraph, transformed.children.first())
+        } else {
+            context.removeNode(markerParagraph)
+        }
     }
 }
 
