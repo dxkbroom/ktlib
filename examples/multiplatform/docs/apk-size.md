@@ -3,7 +3,7 @@
 The Android launcher at version **0.2.0** (version code 2) shares the example's
 Compose Multiplatform UI and native Satteri bridge. Its optimized
 `release` variant enables R8 code shrinking, optimization and obfuscation,
-and Android resource shrinking. Debug remains the unoptimized comparison.
+and Android resource shrinking. Debug remains the unoptimized comparison. Both variants package only ARM64, matching the embedded native Satteri library.
 
 The release variant deliberately uses Android's local **debug signing key** so
 the resulting APK is installable for this experiment. This is not a production
@@ -49,6 +49,8 @@ release=examples/multiplatform/androidApp/build/outputs/apk/release/androidApp-r
 "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 -v 4 "$release"
 "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$release"
 unzip -l "$release" 'lib/*'
+python3 examples/multiplatform/docs/verify-apk.py \
+  examples/multiplatform/androidApp/build/outputs/apk/debug/androidApp-debug.apk "$release"
 ```
 
 Check the optimized DEX for the exact
