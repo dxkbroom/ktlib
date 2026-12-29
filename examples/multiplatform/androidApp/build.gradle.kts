@@ -3,7 +3,6 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
-// Android runs the common Compose UI from a separate application project.
 group = "io.github.dxkbroom.examples"
 
 android {

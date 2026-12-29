@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -18,6 +19,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -57,7 +60,10 @@ fun MultiplatformApp() {
                 if (showStorage) {
                     navigation()
                     pageState.SaveableStateProvider("storage") {
-                        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                        Box(
+                            Modifier.weight(1f).fillMaxWidth(),
+                            contentAlignment = Alignment.TopCenter,
+                        ) {
                             Column(
                                 Modifier.widthIn(max = 640.dp)
                                     .fillMaxWidth()
@@ -91,15 +97,17 @@ private fun ExampleSwitcher(showStorage: Boolean, onSelect: (Boolean) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     val examples = listOf(false to "Markdown playground", true to "Storage converter")
     Box {
-        TextButton(onClick = { expanded = true }) {
-            Text(
-                if (showStorage) "Storage converter" else "Markdown playground",
-                style = MaterialTheme.typography.titleSmall,
-            )
-        }
+        MenuButton(
+            if (showStorage) "Storage converter" else "Markdown playground",
+            expanded,
+            onClick = { expanded = true },
+        )
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            Text("ktlib examples", Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                style = MaterialTheme.typography.labelMedium)
+            Text(
+                "ktlib examples",
+                Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                style = MaterialTheme.typography.labelMedium,
+            )
             examples.forEach { (storage, title) ->
                 DropdownMenuItem(
                     text = { Text(title) },
@@ -111,6 +119,24 @@ private fun ExampleSwitcher(showStorage: Boolean, onSelect: (Boolean) -> Unit) {
                 )
             }
         }
+    }
+}
+
+/** Shared compact, accessible menu trigger using Material's own animated indicator. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun MenuButton(
+    label: String,
+    expanded: Boolean,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+) {
+    TextButton(onClick = onClick, enabled = enabled) {
+        Text(label, style = MaterialTheme.typography.labelLarge)
+        ExposedDropdownMenuDefaults.TrailingIcon(
+            expanded = expanded,
+            modifier = Modifier.size(18.dp),
+        )
     }
 }
 

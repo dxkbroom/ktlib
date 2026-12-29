@@ -50,7 +50,8 @@ release=examples/multiplatform/androidApp/build/outputs/apk/release/androidApp-r
 "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$release"
 unzip -l "$release" 'lib/*'
 python3 examples/multiplatform/docs/verify-apk.py \
-  examples/multiplatform/androidApp/build/outputs/apk/debug/androidApp-debug.apk "$release"
+  examples/multiplatform/androidApp/build/outputs/apk/debug/androidApp-debug.apk "$release" \
+  --version 0.2.0 --version-code 2
 ```
 
 Check the optimized DEX for the exact
@@ -119,3 +120,8 @@ compression differs from APK native storage; classes JAR sizes are pre-R8
 and must not be added together as an APK cost. The final APK's native Satteri
 entry is precisely attributable, while shared optimized DEX includes Compose,
 Kotlin, example code, Satteri bindings and Measure classes together.
+
+For the subsequent demo-only patch, see
+[playground 0.2.1](../../../docs/releases/satteri-playground-v0.2.1.md).
+The numbers above are preserved historical 0.2.0 measurements, not rewritten
+to match a later application build.

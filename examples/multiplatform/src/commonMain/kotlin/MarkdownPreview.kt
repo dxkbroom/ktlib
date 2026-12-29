@@ -9,8 +9,8 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
@@ -18,14 +18,13 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Switch
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -37,8 +36,12 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -117,17 +120,25 @@ internal enum class PlaygroundView(val label: String) {
     SplitMdast("Split MDAST"),
     SplitHast("Split HAST");
 
-    val split: Boolean get() = this == SplitPreview || this == SplitMdast || this == SplitHast
-    val preview: Boolean get() = this == Preview || this == SplitPreview
-    val editor: Boolean get() = this == Editor || split
-    val hast: Boolean get() = this == Hast || this == SplitHast
+    val split: Boolean
+        get() = this == SplitPreview || this == SplitMdast || this == SplitHast
 
-    fun single(): PlaygroundView = when (this) {
-        SplitPreview -> Preview
-        SplitMdast -> Mdast
-        SplitHast -> Hast
-        else -> this
-    }
+    val preview: Boolean
+        get() = this == Preview || this == SplitPreview
+
+    val editor: Boolean
+        get() = this == Editor || split
+
+    val hast: Boolean
+        get() = this == Hast || this == SplitHast
+
+    fun single(): PlaygroundView =
+        when (this) {
+            SplitPreview -> Preview
+            SplitMdast -> Mdast
+            SplitHast -> Hast
+            else -> this
+        }
 }
 
 /** Width alone cannot decide whether side-by-side content is useful on a short phone. */
@@ -137,7 +148,10 @@ internal data class PlaygroundLayout(val singleToolbar: Boolean, val allowSplit:
 
     companion object {
         fun forSize(width: Float, height: Float): PlaygroundLayout =
-            PlaygroundLayout(singleToolbar = width >= 620f, allowSplit = width >= 840f && height >= 540f)
+            PlaygroundLayout(
+                singleToolbar = width >= 620f,
+                allowSplit = width >= 840f && height >= 540f,
+            )
     }
 }
 
@@ -160,7 +174,8 @@ internal fun MarkdownPreview(navigation: @Composable () -> Unit, modifier: Modif
         delay(220)
         settled = source
     }
-    val processor = remember(stripCode, demoteHeadings) { sampleProcessor(stripCode, demoteHeadings) }
+    val processor =
+        remember(stripCode, demoteHeadings) { sampleProcessor(stripCode, demoteHeadings) }
     val result = remember(settled, processor) { runCatching { processor.markdownToMdast(settled) } }
     val root = result.getOrNull()
     val outline = remember(root) { root?.let(HeadingOutline::from) }
@@ -174,7 +189,7 @@ internal fun MarkdownPreview(navigation: @Composable () -> Unit, modifier: Modif
             }
         val viewControls: @Composable () -> Unit = {
             ViewSelector(selected, layout.allowSplit) { viewIndex = it.ordinal }
-            if (selected.preview && headingNavigation != null && outline != null) {
+            if (selected.preview && headingNavigation != null) {
                 OutlineMenu(outline, headingNavigation, maxHeight.value)
             }
         }
@@ -194,7 +209,10 @@ internal fun MarkdownPreview(navigation: @Composable () -> Unit, modifier: Modif
                     stripCode = false
                     demoteHeadings = false
                     customRenderers = false
-                    scope.launch { previewScroll.scrollTo(0); astScroll.scrollTo(0) }
+                    scope.launch {
+                        previewScroll.scrollTo(0)
+                        astScroll.scrollTo(0)
+                    }
                 },
             )
         }
@@ -216,7 +234,9 @@ internal fun MarkdownPreview(navigation: @Composable () -> Unit, modifier: Modif
                     Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
-                ) { viewControls() }
+                ) {
+                    viewControls()
+                }
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 Row(
@@ -247,7 +267,11 @@ internal fun MarkdownPreview(navigation: @Composable () -> Unit, modifier: Modif
                                 PreviewPane(
                                     root,
                                     customRenderers,
-                                    { url -> scope.launch { messages.showSnackbar("Link requested: $url") } },
+                                    { url ->
+                                        scope.launch {
+                                            messages.showSnackbar("Link requested: $url")
+                                        }
+                                    },
                                     headingNavigation,
                                     previewScroll,
                                     panel,
@@ -265,40 +289,66 @@ internal fun MarkdownPreview(navigation: @Composable () -> Unit, modifier: Modif
 }
 
 @Composable
-private fun ViewSelector(selected: PlaygroundView, allowSplit: Boolean, onSelect: (PlaygroundView) -> Unit) {
+private fun ViewSelector(
+    selected: PlaygroundView,
+    allowSplit: Boolean,
+    onSelect: (PlaygroundView) -> Unit,
+) {
     var expanded by remember { mutableStateOf(false) }
     Box {
-        TextButton(onClick = { expanded = true }) { Text(selected.label) }
+        MenuButton(selected.label, expanded, { expanded = true })
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            Text("View", Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                style = MaterialTheme.typography.labelMedium)
-            PlaygroundView.entries.filter { allowSplit || !it.split }.forEach { view ->
-                DropdownMenuItem(
-                    text = { Text(view.label) },
-                    onClick = { expanded = false; onSelect(view) },
-                    modifier = Modifier.semantics { this.selected = selected == view },
-                )
-            }
+            Text(
+                "View",
+                Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                style = MaterialTheme.typography.labelMedium,
+            )
+            PlaygroundView.entries
+                .filter { allowSplit || !it.split }
+                .forEach { view ->
+                    DropdownMenuItem(
+                        text = { Text(view.label) },
+                        onClick = {
+                            expanded = false
+                            onSelect(view)
+                        },
+                        modifier = Modifier.semantics { this.selected = selected == view },
+                    )
+                }
         }
     }
 }
 
 @Composable
-private fun OutlineMenu(outline: HeadingOutline, navigation: HeadingNavigationState, availableHeight: Float) {
+private fun OutlineMenu(
+    outline: HeadingOutline,
+    navigation: HeadingNavigationState,
+    availableHeight: Float,
+) {
     var expanded by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     Box {
-        TextButton(onClick = { expanded = true }, enabled = outline.entries.isNotEmpty()) { Text("Outline") }
+        MenuButton("Outline", expanded, { expanded = true }, enabled = outline.entries.isNotEmpty())
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
-            modifier = Modifier.widthIn(max = 320.dp).heightIn(max = (availableHeight - 56).coerceAtLeast(100f).dp),
+            modifier =
+                Modifier.widthIn(max = 320.dp)
+                    .heightIn(max = (availableHeight - 56).coerceAtLeast(100f).dp),
         ) {
-            Text("On this page", Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                style = MaterialTheme.typography.labelMedium)
+            Text(
+                "On this page",
+                Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                style = MaterialTheme.typography.labelMedium,
+            )
             outline.entries.forEach { entry ->
                 DropdownMenuItem(
-                    text = { Text(entry.title, Modifier.padding(start = ((entry.depth - 1).coerceAtLeast(0) * 10).dp)) },
+                    text = {
+                        Text(
+                            entry.title,
+                            Modifier.padding(start = ((entry.depth - 1).coerceAtLeast(0) * 10).dp),
+                        )
+                    },
                     onClick = {
                         expanded = false
                         scope.launch { navigation.navigateTo(entry.id) }
@@ -325,9 +375,11 @@ private fun PlaygroundOptions(
     var expanded by remember { mutableStateOf(false) }
     val enabledCount = listOf(stripCode, demoteHeadings, customRenderers).count { it }
     Box {
-        TextButton(onClick = { expanded = true }) {
-            Text(if (enabledCount == 0) "Options" else "Options ($enabledCount)")
-        }
+        MenuButton(
+            if (enabledCount == 0) "Options" else "Options ($enabledCount)",
+            expanded,
+            { expanded = true },
+        )
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             Text(
                 if (updating) "Updating preview…" else "Native Sätteri · $length characters",
@@ -341,7 +393,10 @@ private fun PlaygroundOptions(
             HorizontalDivider()
             DropdownMenuItem(
                 text = { Text("Reset sample") },
-                onClick = { expanded = false; onReset() },
+                onClick = {
+                    expanded = false
+                    onReset()
+                },
             )
         }
     }
@@ -353,7 +408,11 @@ private fun OptionItem(label: String, enabled: Boolean, onChange: (Boolean) -> U
         text = { Text(label) },
         trailingIcon = { Switch(checked = enabled, onCheckedChange = null) },
         onClick = { onChange(!enabled) },
-        modifier = Modifier.semantics { selected = enabled },
+        modifier =
+            Modifier.semantics {
+                role = Role.Switch
+                toggleableState = ToggleableState(enabled)
+            },
     )
 }
 
@@ -376,9 +435,10 @@ private fun InspectorPane(
     scroll: androidx.compose.foundation.ScrollState,
     modifier: Modifier,
 ) {
-    val rows = remember(root, hastResult, hast) {
-        if (!hast) inspect(root) else hastResult?.getOrNull()?.let(::inspect).orEmpty()
-    }
+    val rows =
+        remember(root, hastResult, hast) {
+            if (!hast) inspect(root) else hastResult?.getOrNull()?.let(::inspect).orEmpty()
+        }
     if (hast && hastResult?.isFailure == true) {
         Text(
             "HAST conversion failed: ${hastResult.exceptionOrNull()?.message.orEmpty()}",
@@ -393,7 +453,10 @@ private fun InspectorPane(
                         Text(
                             row.label,
                             Modifier.padding(start = (row.depth.coerceAtMost(12) * 12).dp),
-                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                            style =
+                                MaterialTheme.typography.bodySmall.copy(
+                                    fontFamily = FontFamily.Monospace,
+                                ),
                         )
                     }
                 }

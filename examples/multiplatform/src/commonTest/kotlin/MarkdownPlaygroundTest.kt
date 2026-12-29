@@ -24,7 +24,10 @@ val MarkdownPlaygroundTest by testSuite {
         assertTrue(desktop.singleToolbar)
         assertTrue(desktop.allowSplit)
         assertEquals(PlaygroundView.Preview, desktop.effectiveView(PlaygroundView.Preview))
-        assertEquals(PlaygroundView.SplitPreview, desktop.effectiveView(PlaygroundView.SplitPreview))
+        assertEquals(
+            PlaygroundView.SplitPreview,
+            desktop.effectiveView(PlaygroundView.SplitPreview),
+        )
         assertEquals(PlaygroundView.Hast, desktop.effectiveView(PlaygroundView.Hast))
     }
     test("sample includes distinct Markdown and HTML inspector trees") {

@@ -5,16 +5,30 @@ One common Material 3 Compose UI and exact integer conversion logic, backed by
 unrounded byte count. Four common TestBalloon tests cover normal inputs,
 invalid inputs, and signed 64-bit overflow.
 
-The default Markdown Playground tab is a responsive native Compose screen:
-edit Markdown, see the debounced parsed result, view MDAST/HAST, toggle native
-plugins and custom rendering, expand callouts, navigate the duplicate-aware
-heading outline, and select/copy rendered text. Wide layouts show editor and
-preview/inspector side by side; narrow layouts switch among Editor, Preview and
-AST Inspector. The independent Storage tab preserves the converter behavior.
-Links are delegated to a displayed host callback instead of a browser navigation.
+The default Markdown playground opens directly into a native Compose preview.
+The example name opens a menu to switch to the storage converter without losing
+either example's state. The view menu offers Preview, Editor, MDAST and HAST;
+when both width and height are sufficient it also offers explicit split
+editor/preview and editor/inspector views. A short landscape phone never gets
+a forced split just because it is wide. Its toolbar is one compact row; narrow
+portrait windows use two rows.
+
+Outline opens a document-heading menu without consuming preview space. Options
+contains native plugin switches, custom renderers, live parse status, and Reset.
+The preview still supports selectable text, foldable callouts, table scrolling,
+and duplicate-aware heading navigation. Link callbacks appear as transient
+messages rather than reserving another toolbar row. Editing, preview scroll,
+plugins, selected view, and the independent storage converter's state are
+preserved when switching examples.
 
 The [APK size and optimized release instructions](docs/apk-size.md) explain the
 release/demo APK, local debug signing and reproducible compressed size accounting.
+The [0.2.1 demo release](../../docs/releases/satteri-playground-v0.2.1.md)
+documents the compact redesign and its measured layout/size changes.
+To retain one experimental installation identity across builds, pass an existing
+local Android debug keystore with
+`-PplaygroundDebugKeystore=/path/to/debug.keystore`. This property changes only
+the development signing-store location; it never publishes or commits its key.
 
 ## Platforms
 
