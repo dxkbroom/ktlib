@@ -99,8 +99,7 @@ child types at runtime.
 | descriptionList | MdDescriptionList | MdBlock |
 | descriptionTerm | MdDescriptionTerm | MdDescriptionItem |
 | descriptionDetails | MdDescriptionDetails | MdDescriptionItem |
-| customBlock | MdCustomBlock | MdBlock |
-| customInline | MdCustomInline | MdInline |
+| custom | MdCustom | MdNode |
 
 Direct links and references have different selectors; use both if the rule
 applies to both types. Reference definitions can be edited independently.
@@ -158,15 +157,18 @@ does not automatically abort compilation. `VisitorDiagnostic` contains
 | replaceNode(node: N, replacement: N) | Replace a live node with one node. |
 | replaceNode(node: N, replacement: List<N>) | Replace by ordered sequence; empty removes. |
 | removeNode(node: N) | Remove target. |
+| replaceMarkdown(node: MdNode, source: String) | Parse a Markdown fragment with the same native parser options and replace the target. |
+| insertMarkdownBefore(node: MdNode, source: String) | Parse a Markdown fragment and insert before the target. |
+| insertMarkdownAfter(node: MdNode, source: String) | Parse a Markdown fragment and insert after the target. |
 | insertBefore(node: N, content: N or List<N>) | Insert sibling(s) before anchor. |
 | insertAfter(node: N, content: N or List<N>) | Insert sibling(s) after anchor. |
 | wrapNode(node: N, wrapper: N) | Wrap target as first child of a newly constructed parent. |
-| prependChild(node: N, child: Any or List<Any>) | Insert child/children at start. |
-| appendChild(node: N, child: Any or List<Any>) | Insert child/children at end. |
-| insertChildAt(node: N, index: Int, content: Any or List<Any>) | Insert at child index. Negative indices count from end; clamp to valid insertion range. |
-| removeChildAt(node: N, index: Int) | Remove direct child at index; negative indices count from end; out-of-range does nothing. |
+| prependChild(node: MdNode, child: MdNode or List<MdNode>) or HAST equivalents | Insert child/children at start. |
+| appendChild(node: MdNode, child: MdNode or List<MdNode>) or HAST equivalents | Insert child/children at end. |
+| insertChildAt(node: MdNode, index: Int, content: MdNode or List<MdNode>) or HAST equivalents | Insert at child index. Negative indices count from end; clamp to valid insertion range. |
+| removeChildAt(node: MdNode or HastNode, index: Int) | Remove direct child at index; negative indices count from end; out-of-range does nothing. |
 
-The root cannot be removed, wrapped or have siblings. When root replacement
+Raw Markdown fragment edits use the native Markdown parser with the document flags, a 1 MiB cap and normal structural validation. They do not parse or execute raw HAST/HTML. The root cannot be removed, wrapped or have siblings. When root replacement
 is allowed, its replacement must be exactly one root. A wrapper must be new
 and must accept the target's node kind. Leaf nodes cannot be given arbitrary
 children. The document tree should remain structurally valid.
@@ -185,8 +187,8 @@ val footer = defineMdastPlugin("footer") {
 
 | Method | Meaning |
 | --- | --- |
-| setField(node: T, field: KProperty1<T,V>, value: V) | Set a supported native field by typed Kotlin property reference. |
-| setData(node: Any, value: JsonObject?) | Set or clear per-node JSON metadata. |
+| setField(node: T, field: KProperty1<T,V>, value: V), T : MdNode or T : HastNode | Set a supported native field by typed Kotlin property reference. |
+| setData(node: MdNode or HastNode, value: JsonObject?) | Set or clear per-node JSON metadata. |
 | setProperty(node: HastElement, name: String, value: HastProperty) | Set one typed HAST property; use Null to clear. |
 | setAttribute(node: MdContainerDirective, name: String, value: String) | Set one directive attribute. |
 | setAttribute(node: MdLeafDirective, name: String, value: String) | Set one leaf directive attribute. |

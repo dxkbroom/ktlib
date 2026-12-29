@@ -11,21 +11,36 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
-import kotlin.test.assertNull
 
 val NodeParityTest by testSuite {
     test("typed native HAST property kinds survive encode and decode") {
-        val values = listOf(
-            HastProperty.Text("hello"),
-            HastProperty.Number(3.0),
-            HastProperty.Boolean(true),
-            HastProperty.Boolean(false),
-            HastProperty.Null,
-            HastProperty.Tokens(listOf(HastToken.Text("a"), HastToken.Text("b")), HastTokenEncoding.SpaceSeparated),
-            HastProperty.Tokens(listOf(HastToken.Text("a"), HastToken.Text("")), HastTokenEncoding.CommaSeparated),
-            HastProperty.Tokens(listOf(HastToken.Number(2.0), HastToken.Text("auto")), HastTokenEncoding.CommaSeparatedNumbers),
-            HastProperty.Tokens(listOf(HastToken.Text("a\u0000b\u0001c"), HastToken.Number(9.0), HastToken.Text(""))),
-        )
+        val values =
+            listOf(
+                HastProperty.Text("hello"),
+                HastProperty.Number(3.0),
+                HastProperty.Boolean(true),
+                HastProperty.Boolean(false),
+                HastProperty.Null,
+                HastProperty.Tokens(
+                    listOf(HastToken.Text("a"), HastToken.Text("b")),
+                    HastTokenEncoding.SpaceSeparated,
+                ),
+                HastProperty.Tokens(
+                    listOf(HastToken.Text("a"), HastToken.Text("")),
+                    HastTokenEncoding.CommaSeparated,
+                ),
+                HastProperty.Tokens(
+                    listOf(HastToken.Number(2.0), HastToken.Text("auto")),
+                    HastTokenEncoding.CommaSeparatedNumbers,
+                ),
+                HastProperty.Tokens(
+                    listOf(
+                        HastToken.Text("a\u0000b\u0001c"),
+                        HastToken.Number(9.0),
+                        HastToken.Text(""),
+                    ),
+                ),
+            )
         for (value in values) {
             val (kind, wire) = propertyWire(value)
             assertEquals(value, propertyValue(kind, wire))
@@ -33,19 +48,24 @@ val NodeParityTest by testSuite {
     }
 
     test("native HAST edits preserve number boolean and token property kinds") {
-        val properties = mapOf(
-            "type" to HastProperty.Text("checkbox"),
-            "checked" to HastProperty.Boolean(false),
-            "disabled" to HastProperty.Boolean(true),
-            "tabIndex" to HastProperty.Number(2.0),
-            "className" to HastProperty.Tokens(listOf(HastToken.Text("a"), HastToken.Text("b"))),
-        )
+        val properties =
+            mapOf(
+                "type" to HastProperty.Text("checkbox"),
+                "checked" to HastProperty.Boolean(false),
+                "disabled" to HastProperty.Boolean(true),
+                "tabIndex" to HastProperty.Number(2.0),
+                "className" to
+                    HastProperty.Tokens(listOf(HastToken.Text("a"), HastToken.Text("b"))),
+            )
         val processor = Satteri {
-            hast(defineHastPlugin("property-types") {
-                element { node, context ->
-                    if (node.tagName == "p") context.replaceNode(node, HastElement("input", properties))
-                }
-            })
+            hast(
+                defineHastPlugin("property-types") {
+                    element { node, context ->
+                        if (node.tagName == "p")
+                            context.replaceNode(node, HastElement("input", properties))
+                    }
+                },
+            )
         }
         val element = assertIs<HastElement>(processor.markdownToHast("original").children.single())
         assertEquals(properties, element.properties)
@@ -55,11 +75,14 @@ val NodeParityTest by testSuite {
         val rows = mutableListOf<SourcePosition?>()
         val processor = Satteri {
             parser { positions = true }
-            mdast(defineMdastPlugin("rows") {
-                tableRow { node, _ -> rows.add(node.metadata.position) }
-            })
+            mdast(
+                defineMdastPlugin("rows") {
+                    tableRow { node, _ -> rows.add(node.metadata.position) }
+                },
+            )
         }
-        val table = assertIs<MdTable>(processor.markdownToMdast("| A |\n| - |\n| B |").children.single())
+        val table =
+            assertIs<MdTable>(processor.markdownToMdast("| A |\n| - |\n| B |").children.single())
         assertEquals(2, table.rows.size)
         assertNotNull(table.rows.first().metadata.position)
         assertEquals(table.rows.map { it.metadata.position }, rows)
@@ -67,12 +90,17 @@ val NodeParityTest by testSuite {
 
     test("custom blocks and phrasing nodes retain their native names and value") {
         val processor = Satteri {
-            mdast(defineMdastPlugin("custom") {
-                paragraph { node, context ->
-                    if (node.children == listOf(MdText("block"))) context.replaceNode(node, MdCustom("badge", value = "block"))
-                }
-                inlineCode { node, context -> context.replaceNode(node, MdCustom("tag", value = node.value)) }
-            })
+            mdast(
+                defineMdastPlugin("custom") {
+                    paragraph { node, context ->
+                        if (node.children == listOf(MdText("block")))
+                            context.replaceNode(node, MdCustom("badge", value = "block"))
+                    }
+                    inlineCode { node, context ->
+                        context.replaceNode(node, MdCustom("tag", value = node.value))
+                    }
+                },
+            )
         }
         val root = processor.markdownToMdast("block\n\nkeep `inline`")
         assertEquals(MdCustom("badge", value = "block"), root.children.first())
@@ -82,14 +110,20 @@ val NodeParityTest by testSuite {
 
     test("template content is a distinct root rather than an ordinary child") {
         val processor = Satteri {
-            hast(defineHastPlugin("template") {
-                element { node, context ->
-                    if (node.tagName == "p") context.replaceNode(
-                        node,
-                        HastElement("template", content = HastRoot(listOf(HastText("fragment")))),
-                    )
-                }
-            })
+            hast(
+                defineHastPlugin("template") {
+                    element { node, context ->
+                        if (node.tagName == "p")
+                            context.replaceNode(
+                                node,
+                                HastElement(
+                                    "template",
+                                    content = HastRoot(listOf(HastText("fragment"))),
+                                ),
+                            )
+                    }
+                },
+            )
         }
         val template = assertIs<HastElement>(processor.markdownToHast("original").children.single())
         assertEquals("template", template.tagName)
@@ -110,17 +144,34 @@ val NodeParityTest by testSuite {
     test("native patch encoding rejects doctype and can refer to a retained node") {
         assertFailsWith<IllegalStateException> { WireWriter().encodeNode(HastDoctype()) }
         val retained = MdText("retained")
-        val bytes = WireWriter().apply {
-            encodeNode(MdParagraph(listOf(retained))) { node -> if (node === retained) 42 else null }
-        }.result()
+        val bytes =
+            WireWriter()
+                .apply {
+                    encodeNode(MdParagraph(listOf(retained))) { node ->
+                        if (node === retained) 42 else null
+                    }
+                }
+                .result()
         assertEquals(listOf<Byte>(1, 1, 3, 42, 0, 0, 0, 2), bytes.toList())
     }
 
     test("standalone reference rendering never trusts unresolved or unsafe destination") {
-        val root = MdRoot(listOf(
-            MdParagraph(listOf(MdLinkReference("x", "X", MdReferenceType.Full, listOf(MdText("safe text"))))),
-            MdDefinition("x", "X", "javascript:x"),
-        ))
+        val root =
+            MdRoot(
+                listOf(
+                    MdParagraph(
+                        listOf(
+                            MdLinkReference(
+                                "x",
+                                "X",
+                                MdReferenceType.Full,
+                                listOf(MdText("safe text")),
+                            ),
+                        ),
+                    ),
+                    MdDefinition("x", "X", "javascript:x"),
+                ),
+            )
         val html = renderHtml(root)
         assertContains(html, "safe text")
         assertFalse(html.contains("javascript:"))

@@ -207,17 +207,50 @@ internal class RawArena(
                     f.stringAt(8).ifEmpty { null },
                     m,
                 )
-            9 -> MdDefinition(f.stringAt(16), f.stringAt(24).ifEmpty { null }, f.stringAt(0), f.stringAt(8).ifEmpty { null }, m)
+            9 ->
+                MdDefinition(
+                    f.stringAt(16),
+                    f.stringAt(24).ifEmpty { null },
+                    f.stringAt(0),
+                    f.stringAt(8).ifEmpty { null },
+                    m,
+                )
             10 -> MdText(f.stringAt(0), m)
             11 -> MdEmphasis(inlines(id, next), m)
             12 -> MdStrong(inlines(id, next), m)
             13 -> MdInlineCode(f.stringAt(0), m)
             14 -> MdBreak(m)
             15 -> MdLink(f.stringAt(0), f.stringAt(8).ifEmpty { null }, inlines(id, next), m)
-            16 -> MdImage(f.stringAt(0), f.stringAt(8).ifEmpty { null }, f.stringAt(16).ifEmpty { null }, m)
-            17 -> MdLinkReference(f.stringAt(0), f.stringAt(8).ifEmpty { null }, referenceType(f.byteAt(16)), inlines(id, next), m)
-            18 -> MdImageReference(f.stringAt(0), f.stringAt(8).ifEmpty { null }, referenceType(f.byteAt(16)), f.stringAt(20).ifEmpty { null }, m)
-            19 -> MdFootnoteDefinition(f.stringAt(0), f.stringAt(8).ifEmpty { null }, blocks(id, next), m)
+            16 ->
+                MdImage(
+                    f.stringAt(0),
+                    f.stringAt(8).ifEmpty { null },
+                    f.stringAt(16).ifEmpty { null },
+                    m,
+                )
+            17 ->
+                MdLinkReference(
+                    f.stringAt(0),
+                    f.stringAt(8).ifEmpty { null },
+                    referenceType(f.byteAt(16)),
+                    inlines(id, next),
+                    m,
+                )
+            18 ->
+                MdImageReference(
+                    f.stringAt(0),
+                    f.stringAt(8).ifEmpty { null },
+                    referenceType(f.byteAt(16)),
+                    f.stringAt(20).ifEmpty { null },
+                    m,
+                )
+            19 ->
+                MdFootnoteDefinition(
+                    f.stringAt(0),
+                    f.stringAt(8).ifEmpty { null },
+                    blocks(id, next),
+                    m,
+                )
             20 -> MdFootnoteReference(f.stringAt(0), f.stringAt(8).ifEmpty { null }, m)
             21 -> {
                 val count = f.intAt(0)

@@ -6,7 +6,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.BaselineShift
 import de.infix.testBalloon.framework.core.testSuite
 import io.github.dxkbroom.satteri.MdBlockQuote
-import io.github.dxkbroom.satteri.MdCustomInline
+import io.github.dxkbroom.satteri.MdCustom
 import io.github.dxkbroom.satteri.MdDefinition
 import io.github.dxkbroom.satteri.MdFootnoteReference
 import io.github.dxkbroom.satteri.MdImage
@@ -72,44 +72,61 @@ val InlineTextTest by testSuite {
         assertEquals("note", directiveLabel("note", mapOf("onclick" to "alert(1)")))
     }
     test("reference links resolve first document definition and apply safe URL policy") {
-        val root = MdRoot(listOf(
-            MdBlockQuote(listOf(MdDefinition("docs", "Docs", "https://example.com/docs"))),
-            MdDefinition("docs", "docs", "https://example.com/wrong"),
-            MdDefinition("bad", null, "javascript:bad()"),
-        ))
+        val root =
+            MdRoot(
+                listOf(
+                    MdBlockQuote(listOf(MdDefinition("docs", "Docs", "https://example.com/docs"))),
+                    MdDefinition("docs", "docs", "https://example.com/wrong"),
+                    MdDefinition("bad", null, "javascript:bad()"),
+                ),
+            )
         val definitions = collectDefinitions(root)
         assertEquals("https://example.com/docs", definitions["docs"]?.url)
-        val output = inlineText(
-            listOf(
-                MdLinkReference("docs", null, MdReferenceType.Full, listOf(MdText("Docs"))),
-                MdLinkReference("bad", null, MdReferenceType.Full, listOf(MdText("Bad"))),
-                MdLinkReference("missing", null, MdReferenceType.Shortcut, listOf(MdText("Missing"))),
-                MdImageReference("docs", null, MdReferenceType.Full, null),
-            ),
-            Color.Blue,
-            Color.Gray,
-            onLinkClick = {},
-            definitions = definitions,
-        )
+        val output =
+            inlineText(
+                listOf(
+                    MdLinkReference("docs", null, MdReferenceType.Full, listOf(MdText("Docs"))),
+                    MdLinkReference("bad", null, MdReferenceType.Full, listOf(MdText("Bad"))),
+                    MdLinkReference(
+                        "missing",
+                        null,
+                        MdReferenceType.Shortcut,
+                        listOf(MdText("Missing")),
+                    ),
+                    MdImageReference("docs", null, MdReferenceType.Full, null),
+                ),
+                Color.Blue,
+                Color.Gray,
+                onLinkClick = {},
+                definitions = definitions,
+            )
         assertEquals("DocsBadMissingImage", output.text)
         val links = output.getLinkAnnotations(0, output.length)
         assertEquals(1, links.size)
-        assertEquals("https://example.com/docs", (links.single().item as LinkAnnotation.Clickable).tag)
+        assertEquals(
+            "https://example.com/docs",
+            (links.single().item as LinkAnnotation.Clickable).tag,
+        )
     }
     test("custom children and nullable image descriptions have a literal fallback") {
-        val output = inlineText(
-            listOf(
-                MdCustomInline("badge", "Ready", children = listOf(
-                    MdParagraph(listOf(MdText("content"))),
-                    MdRawHtml("<script>ignored</script>"),
-                )),
-                MdImage("https://example.com/image.png", null),
-            ),
-            Color.Blue,
-            Color.Gray,
-        )
+        val output =
+            inlineText(
+                listOf(
+                    MdCustom(
+                        "badge",
+                        "Ready",
+                        children =
+                            listOf(
+                                MdParagraph(listOf(MdText("content"))),
+                                MdRawHtml("<script>ignored</script>"),
+                            ),
+                    ),
+                    MdImage("https://example.com/image.png", null),
+                ),
+                Color.Blue,
+                Color.Gray,
+            )
         assertEquals("badge: Ready content <script>ignored</script>Image", output.text)
         assertTrue(output.getLinkAnnotations(0, output.length).isEmpty())
     }
-
 }

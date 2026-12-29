@@ -39,8 +39,7 @@ import io.github.dxkbroom.satteri.MdBlockQuote
 import io.github.dxkbroom.satteri.MdBreak
 import io.github.dxkbroom.satteri.MdCode
 import io.github.dxkbroom.satteri.MdContainerDirective
-import io.github.dxkbroom.satteri.MdCustomBlock
-import io.github.dxkbroom.satteri.MdCustomInline
+import io.github.dxkbroom.satteri.MdCustom
 import io.github.dxkbroom.satteri.MdDefinition
 import io.github.dxkbroom.satteri.MdDelete
 import io.github.dxkbroom.satteri.MdDescriptionDetails
@@ -161,7 +160,9 @@ private class MarkdownRenderer(private val definitions: Map<String, MdDefinition
                 }
             }
             is MdList -> {
-                Column(verticalArrangement = Arrangement.spacedBy(if (block.spread) 12.dp else 6.dp)) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(if (block.spread) 12.dp else 6.dp),
+                ) {
                     for ((index, item) in block.items.withIndex()) {
                         val checked = item.checked
                         val marker =
@@ -169,13 +170,13 @@ private class MarkdownRenderer(private val definitions: Map<String, MdDefinition
                                 true,
                                 false -> ""
                                 null ->
-                                    if (block.ordered) "${(block.start ?: 1L) + index}."
-                                    else "•"
+                                    if (block.ordered) "${(block.start ?: 1L) + index}." else "•"
                             }
                         val markerModifier =
                             when (item.checked) {
                                 true -> Modifier.semantics { contentDescription = "Completed task" }
-                                false -> Modifier.semantics { contentDescription = "Incomplete task" }
+                                false ->
+                                    Modifier.semantics { contentDescription = "Incomplete task" }
                                 null -> Modifier
                             }
                         Row(
@@ -183,7 +184,11 @@ private class MarkdownRenderer(private val definitions: Map<String, MdDefinition
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             if (checked == null) {
-                                Text(marker, modifier = markerModifier, style = typography.bodyLarge)
+                                Text(
+                                    marker,
+                                    modifier = markerModifier,
+                                    style = typography.bodyLarge,
+                                )
                             } else {
                                 Checkbox(
                                     checked = checked,
@@ -210,16 +215,22 @@ private class MarkdownRenderer(private val definitions: Map<String, MdDefinition
             is MdToml -> LabeledBlock("TOML metadata") { LiteralBlock(block.value) }
             is MdMath -> LabeledBlock("Math source") { LiteralBlock(block.value) }
             is MdDefinition -> Unit
-            is MdCustomBlock -> LabeledBlock(block.name) {
-                block.value?.let { Text(it, style = typography.bodyLarge) }
-                for (child in block.children.orEmpty()) {
-                    when (child) {
-                        is MdBlock -> MarkdownBlock(child, onLinkClick)
-                        is MdInline -> InlineText(listOf(child), typography.bodyLarge, onLinkClick = onLinkClick)
-                        else -> Text(plainNode(child), style = typography.bodyLarge)
+            is MdCustom ->
+                LabeledBlock(block.name) {
+                    block.value?.let { Text(it, style = typography.bodyLarge) }
+                    for (child in block.children.orEmpty()) {
+                        when (child) {
+                            is MdBlock -> MarkdownBlock(child, onLinkClick)
+                            is MdInline ->
+                                InlineText(
+                                    listOf(child),
+                                    typography.bodyLarge,
+                                    onLinkClick = onLinkClick,
+                                )
+                            else -> Text(plainNode(child), style = typography.bodyLarge)
+                        }
                     }
                 }
-            }
             is MdFootnoteDefinition ->
                 LabeledBlock("Footnote [${block.label ?: block.identifier}]") {
                     for (child in block.children) MarkdownBlock(child, onLinkClick)
@@ -337,7 +348,8 @@ private class MarkdownRenderer(private val definitions: Map<String, MdDefinition
         onLinkClick: ((String) -> Unit)?,
     ) {
         val colors = MaterialTheme.colorScheme
-        val text = inlineText(children, colors.primary, colors.surfaceVariant, onLinkClick, definitions)
+        val text =
+            inlineText(children, colors.primary, colors.surfaceVariant, onLinkClick, definitions)
         Text(text, modifier, style = textStyle)
     }
 }
@@ -376,15 +388,33 @@ private fun AnnotatedString.Builder.appendInlines(
                 }
             is MdEmphasis ->
                 withStyle(SpanStyle(fontStyle = FontStyle.Italic)) {
-                    appendInlines(inline.children, linkColor, codeBackground, onLinkClick, definitions)
+                    appendInlines(
+                        inline.children,
+                        linkColor,
+                        codeBackground,
+                        onLinkClick,
+                        definitions,
+                    )
                 }
             is MdStrong ->
                 withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
-                    appendInlines(inline.children, linkColor, codeBackground, onLinkClick, definitions)
+                    appendInlines(
+                        inline.children,
+                        linkColor,
+                        codeBackground,
+                        onLinkClick,
+                        definitions,
+                    )
                 }
             is MdDelete ->
                 withStyle(SpanStyle(textDecoration = TextDecoration.LineThrough)) {
-                    appendInlines(inline.children, linkColor, codeBackground, onLinkClick, definitions)
+                    appendInlines(
+                        inline.children,
+                        linkColor,
+                        codeBackground,
+                        onLinkClick,
+                        definitions,
+                    )
                 }
             is MdLink -> {
                 if (onLinkClick != null && isSafeLink(inline.url)) {
@@ -411,19 +441,31 @@ private fun AnnotatedString.Builder.appendInlines(
                 if (definition != null) {
                     appendInlines(
                         listOf(MdLink(definition.url, definition.title, inline.children)),
-                        linkColor, codeBackground, onLinkClick, definitions,
+                        linkColor,
+                        codeBackground,
+                        onLinkClick,
+                        definitions,
                     )
                 } else appendInlines(inline.children, linkColor, codeBackground, null, definitions)
             }
             is MdImage -> append(inline.alt.orEmpty().ifBlank { "Image" })
             is MdImageReference -> append(inline.alt.orEmpty().ifBlank { "Image" })
-            is MdCustomInline -> {
+            is MdCustom -> {
                 withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(inline.name) }
-                inline.value?.let { append(": "); append(it) }
+                inline.value?.let {
+                    append(": ")
+                    append(it)
+                }
                 for (child in inline.children.orEmpty()) {
                     append(" ")
                     if (child is MdInline) {
-                        appendInlines(listOf(child), linkColor, codeBackground, onLinkClick, definitions)
+                        appendInlines(
+                            listOf(child),
+                            linkColor,
+                            codeBackground,
+                            onLinkClick,
+                            definitions,
+                        )
                     } else append(plainNode(child))
                 }
             }
@@ -444,13 +486,25 @@ private fun AnnotatedString.Builder.appendInlines(
                 withStyle(
                     SpanStyle(baselineShift = BaselineShift.Superscript, fontSize = 0.75.em),
                 ) {
-                    appendInlines(inline.children, linkColor, codeBackground, onLinkClick, definitions)
+                    appendInlines(
+                        inline.children,
+                        linkColor,
+                        codeBackground,
+                        onLinkClick,
+                        definitions,
+                    )
                 }
             is MdSubscript ->
                 withStyle(
                     SpanStyle(baselineShift = BaselineShift.Subscript, fontSize = 0.75.em),
                 ) {
-                    appendInlines(inline.children, linkColor, codeBackground, onLinkClick, definitions)
+                    appendInlines(
+                        inline.children,
+                        linkColor,
+                        codeBackground,
+                        onLinkClick,
+                        definitions,
+                    )
                 }
             is MdTextDirective -> {
                 withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) {
@@ -497,8 +551,7 @@ private fun nodeChildren(node: MdNode): List<MdNode> =
         is MdDescriptionList -> node.children
         is MdDescriptionTerm -> node.children
         is MdDescriptionDetails -> node.children
-        is MdCustomBlock -> node.children.orEmpty()
-        is MdCustomInline -> node.children.orEmpty()
+        is MdCustom -> node.children.orEmpty()
         else -> emptyList()
     }
 
@@ -519,7 +572,12 @@ private fun plainNode(node: MdNode): String =
         is MdFootnoteReference -> "[${node.label ?: node.identifier}]"
         is MdBreak -> "\n"
         is MdDefinition -> ""
-        is MdCustomBlock -> listOfNotNull(node.name, node.value, nodeChildren(node).joinToString(" ", transform = ::plainNode)).joinToString(" ")
-        is MdCustomInline -> listOfNotNull(node.name, node.value, nodeChildren(node).joinToString(" ", transform = ::plainNode)).joinToString(" ")
+        is MdCustom ->
+            listOfNotNull(
+                    node.name,
+                    node.value,
+                    nodeChildren(node).joinToString(" ", transform = ::plainNode),
+                )
+                .joinToString(" ")
         else -> nodeChildren(node).joinToString(" ", transform = ::plainNode)
     }

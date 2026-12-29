@@ -2,8 +2,8 @@ package io.github.dxkbroom.satteri.internal
 
 import io.github.dxkbroom.satteri.*
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
 /** Binary formats pinned to Satteri's generated little-endian wire constants. */
@@ -135,7 +135,12 @@ internal class WalkPayload(bytes: ByteArray, offset: Int, positions: Boolean = f
 internal fun WireWriter.replace(id: Int, replacements: List<Any>) =
     structural(0x0b, id, replacements)
 
-internal fun WireWriter.structural(cmd: Int, id: Int, nodes: List<Any>, refOf: ((Any) -> Int?)? = null) {
+internal fun WireWriter.structural(
+    cmd: Int,
+    id: Int,
+    nodes: List<Any>,
+    refOf: ((Any) -> Int?)? = null,
+) {
     if (nodes.isEmpty() && cmd == 0x0b) {
         byte(1)
         u32(id)
@@ -144,7 +149,10 @@ internal fun WireWriter.structural(cmd: Int, id: Int, nodes: List<Any>, refOf: (
     byte(cmd)
     u32(id)
     if (cmd == 0x0d || cmd == 0x02) {
-        if (cmd == 0x02) require(nodes.size == 1 && nodes.single() is HastRoot) { "Template content requires one HAST root" }
+        if (cmd == 0x02)
+            require(nodes.size == 1 && nodes.single() is HastRoot) {
+                "Template content requires one HAST root"
+            }
         val opstream = WireWriter().apply { nodes.forEach { encodeNode(it, refOf) } }.result()
         byte(0x14)
         u32(opstream.size)
@@ -164,7 +172,11 @@ internal fun WireWriter.structural(cmd: Int, id: Int, nodes: List<Any>, refOf: (
 }
 
 internal fun WireWriter.setNamed(cmd: Int, id: Int, kind: Int, key: String, value: String) {
-    byte(cmd); u32(id); byte(kind); string(key); string(value)
+    byte(cmd)
+    u32(id)
+    byte(kind)
+    string(key)
+    string(value)
 }
 
 internal fun decodeNodeData(value: String): JsonObject? =
@@ -214,7 +226,11 @@ private fun WireWriter.flag(field: Int, value: Boolean) {
 }
 
 internal fun WireWriter.encodeNode(node: Any, refOf: ((Any) -> Int?)? = null) {
-    refOf?.invoke(node)?.let { byte(3); u32(it); return }
+    refOf?.invoke(node)?.let {
+        byte(3)
+        u32(it)
+        return
+    }
     fun child(value: Any) = encodeNode(value, refOf)
     val metadata =
         when (node) {
@@ -277,7 +293,11 @@ internal fun WireWriter.encodeNode(node: Any, refOf: ((Any) -> Int?)? = null) {
             str(0, node.value)
         }
         is MdDefinition -> {
-            open(9); str(6, node.identifier); str(7, node.label); str(1, node.url); str(2, node.title)
+            open(9)
+            str(6, node.identifier)
+            str(7, node.label)
+            str(1, node.url)
+            str(2, node.title)
         }
         is MdText -> {
             open(10)
@@ -303,11 +323,18 @@ internal fun WireWriter.encodeNode(node: Any, refOf: ((Any) -> Int?)? = null) {
             str(3, node.alt)
         }
         is MdLinkReference -> {
-            open(17); str(6, node.identifier); str(7, node.label); str(9, node.referenceType.name.lowercase())
+            open(17)
+            str(6, node.identifier)
+            str(7, node.label)
+            str(9, node.referenceType.name.lowercase())
             node.children.forEach { child(it) }
         }
         is MdImageReference -> {
-            open(18); str(6, node.identifier); str(7, node.label); str(9, node.referenceType.name.lowercase()); str(3, node.alt)
+            open(18)
+            str(6, node.identifier)
+            str(7, node.label)
+            str(9, node.referenceType.name.lowercase())
+            str(3, node.alt)
         }
         is MdFootnoteDefinition -> {
             open(19)
@@ -369,7 +396,10 @@ internal fun WireWriter.encodeNode(node: Any, refOf: ((Any) -> Int?)? = null) {
             node.children.forEach { child(it) }
         }
         is MdCustom -> {
-            open(38); str(8, node.name); str(0, node.value); node.children?.forEach { child(it) }
+            open(38)
+            str(8, node.name)
+            str(0, node.value)
+            node.children?.forEach { child(it) }
         }
         is HastRoot -> nodes(0, node.children)
         is HastElement -> {
@@ -396,79 +426,117 @@ internal fun WireWriter.encodeNode(node: Any, refOf: ((Any) -> Int?)? = null) {
             open(3)
             str(0, node.value)
         }
-        is HastRaw -> { open(5); str(0, node.value) }
+        is HastRaw -> {
+            open(5)
+            str(0, node.value)
+        }
         is HastDoctype -> error("Upstream doctype is not encodable in patch content")
         else -> error("Unsupported node: ${node::class}")
     }
     byte(2) // OP_CLOSE
 }
 
-internal fun referenceType(code: Int): MdReferenceType = when (code) {
-    0 -> MdReferenceType.Shortcut
-    1 -> MdReferenceType.Collapsed
-    2 -> MdReferenceType.Full
-    else -> error("Invalid reference type $code")
-}
+internal fun referenceType(code: Int): MdReferenceType =
+    when (code) {
+        0 -> MdReferenceType.Shortcut
+        1 -> MdReferenceType.Collapsed
+        2 -> MdReferenceType.Full
+        else -> error("Invalid reference type $code")
+    }
 
-internal fun propertyValue(kind: Int, value: String): HastProperty = when (kind) {
-    0 -> HastProperty.Text(value)
-    1 -> HastProperty.Boolean(true)
-    2 -> HastProperty.Boolean(false)
-    3 -> HastProperty.Tokens(value.split(' ').filter { it.isNotEmpty() }.map { HastToken.Text(it) }, HastTokenEncoding.SpaceSeparated)
-    4, 7 -> HastProperty.Tokens(
-        value.split(',').map { it.trim() }.let { if (it.lastOrNull() == "") it.dropLast(1) else it }.map {
-            if (kind == 7 && it.isNotEmpty()) it.toDoubleOrNull()?.let { value -> HastToken.Number(value) } ?: HastToken.Text(it)
-            else HastToken.Text(it)
-        },
-        if (kind == 7) HastTokenEncoding.CommaSeparatedNumbers else HastTokenEncoding.CommaSeparated,
-    )
-    5 -> HastProperty.Number(value.toDouble())
-    6 -> HastProperty.Null
-    8 -> HastProperty.Tokens(
-        if (value.isEmpty()) emptyList() else value.drop(1).removeSuffix("\u0000").split('\u0000').map { token ->
-            val body = buildString {
-                var i = 1
-                while (i < token.length) {
-                    val c = token[i++]
-                    if (c == '\u0001' && i < token.length) append(if (token[i++] == '0') '\u0000' else '\u0001')
-                    else append(c)
-                }
-            }
-            if (token.startsWith("n")) HastToken.Number(body.toDouble()) else HastToken.Text(body)
-        },
-    )
-    else -> error("Unsupported HAST property kind $kind")
-}
+internal fun propertyValue(kind: Int, value: String): HastProperty =
+    when (kind) {
+        0 -> HastProperty.Text(value)
+        1 -> HastProperty.Boolean(true)
+        2 -> HastProperty.Boolean(false)
+        3 ->
+            HastProperty.Tokens(
+                value.split(' ').filter { it.isNotEmpty() }.map { HastToken.Text(it) },
+                HastTokenEncoding.SpaceSeparated,
+            )
+        4,
+        7 ->
+            HastProperty.Tokens(
+                value
+                    .split(',')
+                    .map { it.trim() }
+                    .let { if (it.lastOrNull() == "") it.dropLast(1) else it }
+                    .map {
+                        if (kind == 7 && it.isNotEmpty())
+                            it.toDoubleOrNull()?.let { value -> HastToken.Number(value) }
+                                ?: HastToken.Text(it)
+                        else HastToken.Text(it)
+                    },
+                if (kind == 7) HastTokenEncoding.CommaSeparatedNumbers
+                else HastTokenEncoding.CommaSeparated,
+            )
+        5 -> HastProperty.Number(value.toDouble())
+        6 -> HastProperty.Null
+        8 ->
+            HastProperty.Tokens(
+                if (value.isEmpty()) emptyList()
+                else
+                    value.drop(1).removeSuffix("\u0000").split('\u0000').map { token ->
+                        val body = buildString {
+                            var i = 1
+                            while (i < token.length) {
+                                val c = token[i++]
+                                if (c == '\u0001' && i < token.length)
+                                    append(if (token[i++] == '0') '\u0000' else '\u0001')
+                                else append(c)
+                            }
+                        }
+                        if (token.startsWith("n")) HastToken.Number(body.toDouble())
+                        else HastToken.Text(body)
+                    },
+            )
+        else -> error("Unsupported HAST property kind $kind")
+    }
 
-internal fun propertyWire(property: HastProperty): Pair<Int, String> = when (property) {
-    is HastProperty.Text -> 0 to property.value
-    is HastProperty.Boolean -> (if (property.value) 1 else 2) to ""
-    is HastProperty.Number -> 5 to property.asText().orEmpty()
-    HastProperty.Null -> 6 to ""
-    is HastProperty.Tokens -> {
-        fun HastToken.stringify(): String = when (this) {
-            is HastToken.Text -> value
-            is HastToken.Number -> HastProperty.Number(value).asText().orEmpty()
-        }
-        when (property.encoding) {
-            HastTokenEncoding.SpaceSeparated -> 3 to property.values.joinToString(" ") { it.stringify() }
-            HastTokenEncoding.CommaSeparated, HastTokenEncoding.CommaSeparatedNumbers -> {
-                val values = property.values.map { it.stringify() }
-                val joined = values.joinToString(",") + if (values.lastOrNull() == "") "," else ""
-                (if (property.encoding == HastTokenEncoding.CommaSeparated) 4 else 7) to joined
-            }
-            HastTokenEncoding.Schema -> 8 to if (property.values.isEmpty()) "" else buildString {
-                append(if (property.values.last().stringify().isEmpty()) '1' else '0')
-                for (token in property.values) {
-                    append(if (token is HastToken.Number) 'n' else 's')
-                    append(token.stringify().replace("\u0001", "\u00011").replace("\u0000", "\u00010"))
-                    append('\u0000')
+internal fun propertyWire(property: HastProperty): Pair<Int, String> =
+    when (property) {
+        is HastProperty.Text -> 0 to property.value
+        is HastProperty.Boolean -> (if (property.value) 1 else 2) to ""
+        is HastProperty.Number -> 5 to property.asText().orEmpty()
+        HastProperty.Null -> 6 to ""
+        is HastProperty.Tokens -> {
+            fun HastToken.stringify(): String =
+                when (this) {
+                    is HastToken.Text -> value
+                    is HastToken.Number -> HastProperty.Number(value).asText().orEmpty()
                 }
+            when (property.encoding) {
+                HastTokenEncoding.SpaceSeparated ->
+                    3 to property.values.joinToString(" ") { it.stringify() }
+                HastTokenEncoding.CommaSeparated,
+                HastTokenEncoding.CommaSeparatedNumbers -> {
+                    val values = property.values.map { it.stringify() }
+                    val joined =
+                        values.joinToString(",") + if (values.lastOrNull() == "") "," else ""
+                    (if (property.encoding == HastTokenEncoding.CommaSeparated) 4 else 7) to joined
+                }
+                HastTokenEncoding.Schema ->
+                    8 to
+                        if (property.values.isEmpty()) ""
+                        else
+                            buildString {
+                                append(
+                                    if (property.values.last().stringify().isEmpty()) '1' else '0',
+                                )
+                                for (token in property.values) {
+                                    append(if (token is HastToken.Number) 'n' else 's')
+                                    append(
+                                        token
+                                            .stringify()
+                                            .replace("\u0001", "\u00011")
+                                            .replace("\u0000", "\u00010"),
+                                    )
+                                    append('\u0000')
+                                }
+                            }
             }
         }
     }
-}
-
 
 /** Upstream custom leaf discrimination (types.ts and mdast-materializer.ts). */
 internal fun customIsLeaf(value: String?, childCount: Int, metadata: NodeMetadata): Boolean {

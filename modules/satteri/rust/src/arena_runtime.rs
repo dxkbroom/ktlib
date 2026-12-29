@@ -282,7 +282,7 @@ fn check_walk_budget<K: ArenaKind>(arena: &Arena<K>, subs: &[Subscription]) -> R
             && subscriptions.iter().any(|s| !s.tag_filter.is_empty())
             && arena.get_type_data(id).len() >= 8
         {
-            Some(arena.get_str(hast::decode_element_tag(arena.get_type_data(id))))
+            Some(arena.get_str(hast::codec::decode_element_tag(arena.get_type_data(id))))
         } else {
             None
         };

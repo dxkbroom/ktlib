@@ -33,7 +33,12 @@ val SatteriTest by testSuite {
                 listOf(
                     MdParagraph(
                         listOf(
-                            MdLinkReference("ref", "ref", MdReferenceType.Full, listOf(MdText("Read"))),
+                            MdLinkReference(
+                                "ref",
+                                "ref",
+                                MdReferenceType.Full,
+                                listOf(MdText("Read")),
+                            ),
                             MdText(" "),
                             MdImageReference("ref", "ref", MdReferenceType.Full, "Alt"),
                         ),
@@ -132,7 +137,10 @@ val SatteriTest by testSuite {
                                     assertEquals(listOf(HastText("let")), node.children)
                                     ctx.replaceNode(
                                         node,
-                                        node.copy(properties = mapOf("class" to HastProperty.Text("marked"))),
+                                        node.copy(
+                                            properties =
+                                                mapOf("class" to HastProperty.Text("marked")),
+                                        ),
                                     )
                                 }
                             }
@@ -172,7 +180,10 @@ val SatteriTest by testSuite {
                                 node,
                                 HastElement(
                                     "a",
-                                    mapOf("href" to HastProperty.Text("javascript:x"), "onclick" to HastProperty.Text("x")),
+                                    mapOf(
+                                        "href" to HastProperty.Text("javascript:x"),
+                                        "onclick" to HastProperty.Text("x"),
+                                    ),
                                     node.children,
                                 ),
                             )

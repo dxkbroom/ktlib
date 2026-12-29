@@ -48,7 +48,9 @@ data class MdBlockQuote(
     override val metadata: NodeMetadata = NodeMetadata(),
 ) : MdBlock
 
-/** List with ordered flag, unsigned 32-bit start (null for unordered), items and loose/spread flag. */
+/**
+ * List with ordered flag, unsigned 32-bit start (null for unordered), items and loose/spread flag.
+ */
 data class MdList(
     val ordered: Boolean,
     val start: Long? = null,
@@ -56,7 +58,9 @@ data class MdList(
     val spread: Boolean = false,
     override val metadata: NodeMetadata = NodeMetadata(),
 ) : MdBlock {
-    init { require(start == null || start in 0..0xffffffffL) }
+    init {
+        require(start == null || start in 0..0xffffffffL)
+    }
 }
 
 /** List item containing blocks; checked null means no task marker, spread denotes looseness. */
@@ -67,7 +71,10 @@ data class MdListItem(
     override val metadata: NodeMetadata = NodeMetadata(),
 ) : MdNode
 
-/** Fenced/indented code value without its syntactic closing newline; optional language and info metadata. */
+/**
+ * Fenced/indented code value without its syntactic closing newline; optional language and info
+ * metadata.
+ */
 data class MdCode(
     val value: String,
     val language: String? = null,
@@ -189,7 +196,10 @@ data class MdMath(
 data class MdInlineMath(val value: String, override val metadata: NodeMetadata = NodeMetadata()) :
     MdInline
 
-/** Named block directive with optional-valued attributes and block content; label paragraph carries data.directiveLabel. */
+/**
+ * Named block directive with optional-valued attributes and block content; label paragraph carries
+ * data.directiveLabel.
+ */
 data class MdContainerDirective(
     val name: String,
     val attributes: Map<String, String?>,
@@ -247,9 +257,16 @@ data class MdDescriptionDetails(
 ) : MdDescriptionItem
 
 /** Association style of an indirect Markdown reference. */
-enum class MdReferenceType { Shortcut, Collapsed, Full }
+enum class MdReferenceType {
+    Shortcut,
+    Collapsed,
+    Full,
+}
 
-/** Reference definition. [identifier] is normalized for matching and [label] preserves author spelling. */
+/**
+ * Reference definition. [identifier] is normalized for matching and [label] preserves author
+ * spelling.
+ */
 data class MdDefinition(
     val identifier: String,
     val label: String?,
@@ -276,8 +293,10 @@ data class MdImageReference(
     override val metadata: NodeMetadata = NodeMetadata(),
 ) : MdInline
 
-/** Plugin-defined node. The upstream custom tag has no block/phrasing discriminator;
- * the actual parent slot determines how the same node is used. */
+/**
+ * Plugin-defined node. The upstream custom tag has no block/phrasing discriminator; the actual
+ * parent slot determines how the same node is used.
+ */
 data class MdCustom(
     val name: String,
     val value: String? = null,
@@ -288,11 +307,20 @@ data class MdCustom(
 /** A HAST property is not a stringly typed HTML attribute. */
 sealed interface HastProperty {
     data class Text(val value: String) : HastProperty
+
     data class Number(val value: Double) : HastProperty {
-        init { require(value.isFinite()) }
+        init {
+            require(value.isFinite())
+        }
     }
+
     data class Boolean(val value: kotlin.Boolean) : HastProperty
-    data class Tokens(val values: List<HastToken>, val encoding: HastTokenEncoding = HastTokenEncoding.Schema) : HastProperty
+
+    data class Tokens(
+        val values: List<HastToken>,
+        val encoding: HastTokenEncoding = HastTokenEncoding.Schema,
+    ) : HastProperty
+
     /** Explicit absence, used when clearing a property. */
     data object Null : HastProperty
 }
@@ -300,33 +328,56 @@ sealed interface HastProperty {
 /** Primitive array entries preserve their string/number identity. */
 sealed interface HastToken {
     data class Text(val value: String) : HastToken
+
     data class Number(val value: Double) : HastToken {
-        init { require(value.isFinite()) }
+        init {
+            require(value.isFinite())
+        }
     }
 }
 
 /** Native token-list encoding; Schema chooses the separator when rendered in context. */
-enum class HastTokenEncoding { SpaceSeparated, CommaSeparated, CommaSeparatedNumbers, Schema }
+enum class HastTokenEncoding {
+    SpaceSeparated,
+    CommaSeparated,
+    CommaSeparatedNumbers,
+    Schema,
+}
 
 private fun Double.propertyNumber(): String = toString().removeSuffix(".0")
 
 /** Presentation-only string projection. Keep typed property values in AST edits. */
-fun HastProperty.asText(): String? = when (this) {
-    is HastProperty.Text -> value
-    is HastProperty.Number -> value.propertyNumber()
-    is HastProperty.Boolean -> if (value) "" else null
-    is HastProperty.Tokens -> values.joinToString(
-        if (encoding == HastTokenEncoding.CommaSeparated || encoding == HastTokenEncoding.CommaSeparatedNumbers) ", " else " ",
-    ) { when (it) { is HastToken.Text -> it.value; is HastToken.Number -> it.value.propertyNumber() } }
-    HastProperty.Null -> null
-}
+fun HastProperty.asText(): String? =
+    when (this) {
+        is HastProperty.Text -> value
+        is HastProperty.Number -> value.propertyNumber()
+        is HastProperty.Boolean -> if (value) "" else null
+        is HastProperty.Tokens ->
+            values.joinToString(
+                if (
+                    encoding == HastTokenEncoding.CommaSeparated ||
+                        encoding == HastTokenEncoding.CommaSeparatedNumbers
+                )
+                    ", "
+                else " ",
+            ) {
+                when (it) {
+                    is HastToken.Text -> it.value
+                    is HastToken.Number -> it.value.propertyNumber()
+                }
+            }
+        HastProperty.Null -> null
+    }
 
 sealed interface HastNode {
     val metadata: NodeMetadata
 }
 
 /** HTML root or template content fragment containing ordered nodes. */
-data class HastRoot(val children: List<HastNode>, override val metadata: NodeMetadata = NodeMetadata()) : HastNode
+data class HastRoot(
+    val children: List<HastNode>,
+    override val metadata: NodeMetadata = NodeMetadata(),
+) : HastNode
 
 /** HTML element name, typed properties, ordinary children and optional template content root. */
 data class HastElement(
@@ -345,9 +396,9 @@ data class HastText(val value: String, override val metadata: NodeMetadata = Nod
 data class HastComment(val value: String, override val metadata: NodeMetadata = NodeMetadata()) :
     HastNode
 
-
 /** Unparsed HTML source. Safe renderers emit it as literal text, never executable markup. */
-data class HastRaw(val value: String, override val metadata: NodeMetadata = NodeMetadata()) : HastNode
+data class HastRaw(val value: String, override val metadata: NodeMetadata = NodeMetadata()) :
+    HastNode
 
 /** The HTML document type marker. Upstream permits it in documents, not patch payloads. */
 data class HastDoctype(override val metadata: NodeMetadata = NodeMetadata()) : HastNode

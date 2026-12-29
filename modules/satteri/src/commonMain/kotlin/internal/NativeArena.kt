@@ -89,8 +89,16 @@ private constructor(
 
     fun mdast(): MdRoot = arena.materialize() as MdRoot
 
-    fun applyPlugins(plugins: List<MdastPlugin>, document: DocumentContext, deferLast: Boolean = false): ByteArray =
-        arena.applyPlugins(plugins.flatMap { phases(it.name, it.before, it.visitors, it.after) }, document, deferLast)
+    fun applyPlugins(
+        plugins: List<MdastPlugin>,
+        document: DocumentContext,
+        deferLast: Boolean = false,
+    ): ByteArray =
+        arena.applyPlugins(
+            plugins.flatMap { phases(it.name, it.before, it.visitors, it.after) },
+            document,
+            deferLast,
+        )
 
     /** Read the first native root frontmatter block after applying MDAST edits. */
     fun frontmatter(): Frontmatter? {
@@ -131,8 +139,16 @@ internal class NativeHastArena(
 
     fun hast(): HastRoot = arena.materialize() as HastRoot
 
-    fun applyPlugins(plugins: List<HastPlugin>, document: DocumentContext, deferLast: Boolean = false): ByteArray =
-        arena.applyPlugins(plugins.flatMap { phases(it.name, it.before, it.visitors, it.after) }, document, deferLast)
+    fun applyPlugins(
+        plugins: List<HastPlugin>,
+        document: DocumentContext,
+        deferLast: Boolean = false,
+    ): ByteArray =
+        arena.applyPlugins(
+            plugins.flatMap { phases(it.name, it.before, it.visitors, it.after) },
+            document,
+            deferLast,
+        )
 
     fun html(edits: ByteArray = ByteArray(0)): String =
         (if (edits.isEmpty()) binding.render(handle.value)
@@ -147,20 +163,41 @@ private class NativeArena(
     private val positions: Boolean,
 ) {
     private fun walk(types: List<Pair<Int, Set<String>>>): ByteArray =
-        binding.walk(handle, WireWriter().apply {
-            require(types.size <= 255)
-            byte(types.size)
-            for ((type, tags) in types) {
-                byte(type); u16(tags.size)
-                for (tag in tags) {
-                    val bytes = tag.encodeToByteArray()
-                    require(bytes.size <= 65535); u16(bytes.size); raw(bytes)
+        binding.walk(
+            handle,
+            WireWriter()
+                .apply {
+                    require(types.size <= 255)
+                    byte(types.size)
+                    for ((type, tags) in types) {
+                        byte(type)
+                        u16(tags.size)
+                        for (tag in tags) {
+                            val bytes = tag.encodeToByteArray()
+                            require(bytes.size <= 65535)
+                            u16(bytes.size)
+                            raw(bytes)
+                        }
+                    }
                 }
-            }
-        }.result())
+                .result(),
+        )
 
-    private fun relation(id: Int): ByteArray = binding.relation(handle, WireWriter().apply { u32(id) }.result())
-    private fun text(id: Int, flags: Int): String = binding.textContent(handle, WireWriter().apply { u32(id); u32(flags) }.result()).decodeToString(throwOnInvalidSequence = true)
+    private fun relation(id: Int): ByteArray =
+        binding.relation(handle, WireWriter().apply { u32(id) }.result())
+
+    private fun text(id: Int, flags: Int): String =
+        binding
+            .textContent(
+                handle,
+                WireWriter()
+                    .apply {
+                        u32(id)
+                        u32(flags)
+                    }
+                    .result(),
+            )
+            .decodeToString(throwOnInvalidSequence = true)
 
     private fun fetch(ids: List<Int>): ByteArray =
         binding.getNodes(
@@ -176,18 +213,28 @@ private class NativeArena(
     fun materialize(): Any = RawArena(binding.materialize(handle), hast, positions).materialize()
 
     /** Each hook is a separate committed pass; only last pass may fuse with conversion/render. */
-    fun applyPlugins(phases: List<Phase>, document: DocumentContext, deferLast: Boolean): ByteArray {
+    fun applyPlugins(
+        phases: List<Phase>,
+        document: DocumentContext,
+        deferLast: Boolean,
+    ): ByteArray {
         val mapping = if (hast) hastTypes else mdastTypes
         for ((index, phase) in phases.withIndex()) {
-            val types = phase.visitors.map { visitor ->
-                (if (visitor.type == MdRoot::class || visitor.type == HastRoot::class) 0
+            val types =
+                phase.visitors.map { visitor ->
+                    (if (visitor.type == MdRoot::class || visitor.type == HastRoot::class) 0
                     else mapping.getValue(visitor.type)) to visitor.tags
-            }
+                }
             val wire = walk(types)
             val pass = Pass(hast, positions, ::fetch, ::relation, ::text, document, phase.name)
             try {
                 val matches = walkMatches(wire)
-                for (match in matches) pass.cache(match.id, types[match.subscription].first, wire, match)
+                for (match in matches) pass.cache(
+                    match.id,
+                    types[match.subscription].first,
+                    wire,
+                    match,
+                )
                 for (match in matches) {
                     val type = types[match.subscription].first
                     val node = pass.node(ChildRef(match.id, type))
@@ -199,15 +246,27 @@ private class NativeArena(
                     if (deferLast && index == phases.lastIndex) return commandBytes
                     binding.apply(handle, commandBytes)
                 }
-            } finally { pass.invalidate() }
+            } finally {
+                pass.invalidate()
+            }
         }
         return ByteArray(0)
     }
 }
 
 private data class Phase(val name: String, val visitors: List<Visitor>)
-private fun phases(name: String, before: Visitor?, visitors: List<Visitor>, after: Visitor?): List<Phase> =
-    listOfNotNull(before?.let { Phase(name, listOf(it)) }, visitors.takeIf { it.isNotEmpty() }?.let { Phase(name, it) }, after?.let { Phase(name, listOf(it)) })
+
+private fun phases(
+    name: String,
+    before: Visitor?,
+    visitors: List<Visitor>,
+    after: Visitor?,
+): List<Phase> =
+    listOfNotNull(
+        before?.let { Phase(name, listOf(it)) },
+        visitors.takeIf { it.isNotEmpty() }?.let { Phase(name, it) },
+        after?.let { Phase(name, listOf(it)) },
+    )
 
 private data class Record(val type: Int, val wire: ByteArray, val match: WalkMatch)
 
@@ -221,23 +280,40 @@ private class Pass(
     override val pluginName: String,
 ) : VisitorBackend {
     private data class Relation(val parent: Int, val type: Int, val index: Int)
+
     private val relations = mutableMapOf<Int, Relation>()
     private val commands = WireWriter()
 
     fun commandBytes(): ByteArray = commands.result()
 
     private fun idOf(target: Any): Int? = nodes.entries.firstOrNull { it.value === target }?.key
-    override fun nodeId(target: Any): Int? { checkActive(); return idOf(target) }
-    private fun id(target: Any): Int { checkActive(); return requireNotNull(idOf(target)) { "Node is not owned by this visitor pass" } }
 
-    private fun relation(id: Int): Relation = relations.getOrPut(id) {
-        val r = WireReader(relationQuery(id))
-        Relation(r.u32(),r.byte(),r.u32())
+    override fun nodeId(target: Any): Int? {
+        checkActive()
+        return idOf(target)
     }
-    override fun parent(target: Any): Any? = relation(id(target)).let { if (it.parent == -1) null else node(ChildRef(it.parent,it.type)) }
+
+    private fun id(target: Any): Int {
+        checkActive()
+        return requireNotNull(idOf(target)) { "Node is not owned by this visitor pass" }
+    }
+
+    private fun relation(id: Int): Relation =
+        relations.getOrPut(id) {
+            val r = WireReader(relationQuery(id))
+            Relation(r.u32(), r.byte(), r.u32())
+        }
+
+    override fun parent(target: Any): Any? =
+        relation(id(target)).let {
+            if (it.parent == -1) null else node(ChildRef(it.parent, it.type))
+        }
+
     override fun index(target: Any): Int? = relation(id(target)).index.takeUnless { it == -1 }
+
     override fun text(target: Any, includeImageAlt: Boolean, includeHtml: Boolean): String =
         textQuery(id(target), (if (includeImageAlt) 1 else 0) or (if (includeHtml) 2 else 0))
+
     override fun children(target: Any): List<Any> {
         val id = id(target)
         val record = records.getValue(id)
@@ -246,54 +322,121 @@ private class Pass(
         return refs.map { node(it.copy(type = it.type and 127)) }
     }
 
-    private fun acceptsChildren(parent: Any, children: List<Any>): Boolean = when (parent) {
-        is MdRoot, is MdBlockQuote, is MdListItem, is MdFootnoteDefinition,
-        is MdContainerDirective, is MdDescriptionDetails -> children.all { it is MdBlock }
-        is MdParagraph, is MdHeading, is MdEmphasis, is MdStrong, is MdDelete,
-        is MdLink, is MdLinkReference, is MdTableCell, is MdLeafDirective, is MdTextDirective,
-        is MdSuperscript, is MdSubscript -> children.all { it is MdInline }
-        is MdList -> children.all { it is MdListItem }
-        is MdTable -> children.all { it is MdTableRow }
-        is MdTableRow -> children.all { it is MdTableCell }
-        is MdDescriptionList -> children.all { it is MdDescriptionItem }
-        is MdDescriptionTerm -> children.all { it is MdInline }
-        is MdCustom -> children.all { it is MdNode }
-        is HastRoot -> children.all { it is HastNode && it !is HastRoot }
-        is HastElement -> parent.tagName.lowercase() !in setOf("area","base","br","col","embed","hr","img","input","link","meta","param","source","track","wbr") && children.all { it is HastNode && it !is HastRoot }
-        else -> false
-    }
+    private fun acceptsChildren(parent: Any, children: List<Any>): Boolean =
+        when (parent) {
+            is MdRoot,
+            is MdBlockQuote,
+            is MdListItem,
+            is MdFootnoteDefinition,
+            is MdContainerDirective,
+            is MdDescriptionDetails -> children.all { it is MdBlock }
+            is MdParagraph,
+            is MdHeading,
+            is MdEmphasis,
+            is MdStrong,
+            is MdDelete,
+            is MdLink,
+            is MdLinkReference,
+            is MdTableCell,
+            is MdLeafDirective,
+            is MdTextDirective,
+            is MdSuperscript,
+            is MdSubscript -> children.all { it is MdInline }
+            is MdList -> children.all { it is MdListItem }
+            is MdTable -> children.all { it is MdTableRow }
+            is MdTableRow -> children.all { it is MdTableCell }
+            is MdDescriptionList -> children.all { it is MdDescriptionItem }
+            is MdDescriptionTerm -> children.all { it is MdInline }
+            is MdCustom -> children.all { it is MdNode }
+            is HastRoot -> children.all { it is HastNode && it !is HastRoot }
+            is HastElement ->
+                parent.tagName.lowercase() !in
+                    setOf(
+                        "area",
+                        "base",
+                        "br",
+                        "col",
+                        "embed",
+                        "hr",
+                        "img",
+                        "input",
+                        "link",
+                        "meta",
+                        "param",
+                        "source",
+                        "track",
+                        "wbr",
+                    ) && children.all { it is HastNode && it !is HastRoot }
+            else -> false
+        }
 
     override fun structural(edit: Edit, target: Any, content: List<Any>) {
         val id = id(target)
         if (id == 0) {
-            require(edit !in setOf(Edit.Remove, Edit.Before, Edit.After, Edit.Wrap)) { "Cannot remove, wrap or insert siblings of the root" }
-            if (edit == Edit.Replace) require(content.size == 1 && (content.single() is MdRoot || content.single() is HastRoot)) { "Root replacement must be a root" }
+            require(edit !in setOf(Edit.Remove, Edit.Before, Edit.After, Edit.Wrap)) {
+                "Cannot remove, wrap or insert siblings of the root"
+            }
+            if (edit == Edit.Replace)
+                require(
+                    content.size == 1 &&
+                        (content.single() is MdRoot || content.single() is HastRoot),
+                ) {
+                    "Root replacement must be a root"
+                }
         }
-        if (edit in setOf(Edit.Before, Edit.After, Edit.Prepend, Edit.Append) && content.isEmpty()) return
-        if (edit in setOf(Edit.Before, Edit.After, Edit.Prepend, Edit.Append)) require(content.none { it === target }) { "Cannot insert a node relative to itself" }
+        if (edit in setOf(Edit.Before, Edit.After, Edit.Prepend, Edit.Append) && content.isEmpty())
+            return
+        if (edit in setOf(Edit.Before, Edit.After, Edit.Prepend, Edit.Append))
+            require(content.none { it === target }) { "Cannot insert a node relative to itself" }
         if (edit == Edit.Wrap) {
-            require(content.size == 1 && idOf(content.single()) == null && acceptsChildren(content.single(), listOf(target))) { "A wrapper must be a new parent that can hold the target" }
+            require(
+                content.size == 1 &&
+                    idOf(content.single()) == null &&
+                    acceptsChildren(content.single(), listOf(target)),
+            ) {
+                "A wrapper must be a new parent that can hold the target"
+            }
         }
-        if (edit in setOf(Edit.Prepend, Edit.Append, Edit.SetChildren)) require(acceptsChildren(target, content)) { "Invalid child category for the target parent" }
-        if (edit == Edit.SetContent) require(target is HastElement && target.tagName == "template" && content.singleOrNull() is HastRoot)
-        require(content.all { if (hast) it is HastNode else it is MdNode }) { "Cannot mix MDAST and HAST nodes" }
-        val command = when (edit) {
-            Edit.Remove -> 1
-            Edit.Replace -> if (content.isEmpty()) 1 else 11
-            Edit.Before -> 5
-            Edit.After -> 6
-            Edit.Prepend -> 7
-            Edit.Append -> 8
-            Edit.Wrap -> 9
-            Edit.SetChildren -> 13
-            Edit.SetContent -> 2
+        if (edit in setOf(Edit.Prepend, Edit.Append, Edit.SetChildren))
+            require(acceptsChildren(target, content)) {
+                "Invalid child category for the target parent"
+            }
+        if (edit == Edit.SetContent)
+            require(
+                target is HastElement &&
+                    target.tagName == "template" &&
+                    content.singleOrNull() is HastRoot,
+            )
+        require(content.all { if (hast) it is HastNode else it is MdNode }) {
+            "Cannot mix MDAST and HAST nodes"
         }
+        val command =
+            when (edit) {
+                Edit.Remove -> 1
+                Edit.Replace -> if (content.isEmpty()) 1 else 11
+                Edit.Before -> 5
+                Edit.After -> 6
+                Edit.Prepend -> 7
+                Edit.Append -> 8
+                Edit.Wrap -> 9
+                Edit.SetChildren -> 13
+                Edit.SetContent -> 2
+            }
         if (edit == Edit.Replace && content.size == 1 && content.single() === target) return
-        if (command == 1) { commands.byte(1); commands.u32(id); edits[id] = emptyList(); return }
+        if (command == 1) {
+            commands.byte(1)
+            commands.u32(id)
+            edits[id] = emptyList()
+            return
+        }
         // Preserve the existing edited-child overlay for a copied replacement ancestor.
         // Unchanged pass-owned references can instead be reused by native OP_REF.
-        val payload = if (edit == Edit.Replace && content.none { idOf(it) != null }) content.map(::detached) else content
-        commands.structural(command, id, payload) { value -> idOf(value)?.takeUnless { it in edits } }
+        val payload =
+            if (edit == Edit.Replace && content.none { idOf(it) != null }) content.map(::detached)
+            else content
+        commands.structural(command, id, payload) { value ->
+            idOf(value)?.takeUnless { it in edits }
+        }
         if (edit == Edit.Replace) edits[id] = payload
     }
 
@@ -301,13 +444,16 @@ private class Pass(
         val id = id(target)
         require(!hast)
         require(id != 0 || edit == Edit.Replace) { "Cannot insert siblings of the root" }
-        require(source.encodeToByteArray().size <= 1024 * 1024) { "Markdown fragment exceeds 1 MiB" }
-        val cmd = when (edit) {
-            Edit.Replace -> 11
-            Edit.Before -> 5
-            Edit.After -> 6
-            else -> error("Unsupported raw Markdown operation")
+        require(source.encodeToByteArray().size <= 1024 * 1024) {
+            "Markdown fragment exceeds 1 MiB"
         }
+        val cmd =
+            when (edit) {
+                Edit.Replace -> 11
+                Edit.Before -> 5
+                Edit.After -> 6
+                else -> error("Unsupported raw Markdown operation")
+            }
         commands.byte(cmd)
         commands.u32(id)
         commands.byte(0x10) // PAYLOAD_RAW
@@ -317,36 +463,124 @@ private class Pass(
 
     override fun field(target: Any, name: String, value: Any?) {
         val id = id(target)
-        val field = when (name) { "language" -> "lang"; "alignments" -> "align"; "items", "rows", "cells" -> "children"; else -> name }
-        require(field in setOf("children","content","data","align","attributes","properties","value","url","title","alt","lang","meta","identifier","label","name","referenceType","depth","checked","start","ordered","spread","tagName")) { "Unsupported native field: $field" }
+        val field =
+            when (name) {
+                "language" -> "lang"
+                "alignments" -> "align"
+                "items",
+                "rows",
+                "cells" -> "children"
+                else -> name
+            }
+        require(
+            field in
+                setOf(
+                    "children",
+                    "content",
+                    "data",
+                    "align",
+                    "attributes",
+                    "properties",
+                    "value",
+                    "url",
+                    "title",
+                    "alt",
+                    "lang",
+                    "meta",
+                    "identifier",
+                    "label",
+                    "name",
+                    "referenceType",
+                    "depth",
+                    "checked",
+                    "start",
+                    "ordered",
+                    "spread",
+                    "tagName",
+                ),
+        ) {
+            "Unsupported native field: $field"
+        }
         if (field == "children") {
             require(value is List<*> && value.all { it is MdNode || it is HastNode })
-            structural(Edit.SetChildren, target, value.filterNotNull()); return
+            structural(Edit.SetChildren, target, value.filterNotNull())
+            return
         }
         if (field == "content") {
             require(target is HastElement && target.tagName == "template" && value is HastRoot)
-            structural(Edit.SetContent, target, listOf(value)); return
+            structural(Edit.SetContent, target, listOf(value))
+            return
         }
-        val wire: Pair<Int,String> = when (field) {
-            "data" -> if (value == null) 6 to "" else 0 to (value as JsonObject).toString()
-            "align" -> 0 to JsonArray((value as List<*>).map { JsonPrimitive(when(it) { null -> 0; MdTableAlignment.Left -> 1; MdTableAlignment.Right -> 2; MdTableAlignment.Center -> 3; else -> error("Unknown alignment") }) }).toString()
-            "attributes" -> 0 to JsonArray((value as Map<*,*>).entries.filter { it.value != null }.map { JsonArray(listOf(JsonPrimitive(it.key as String),JsonPrimitive(it.value as String))) }).toString()
-            "properties" -> 0 to JsonArray((value as Map<*,*>).entries.map { val (kind, text) = propertyWire(it.value as HastProperty); JsonArray(listOf(JsonPrimitive(it.key as String), JsonPrimitive(kind), JsonPrimitive(text))) }).toString()
-            else -> when(value) {
-                null -> 6 to ""; true -> 1 to ""; false -> 2 to ""
-                is String -> 0 to value
-                is Number -> 5 to value.toString()
-                is MdReferenceType -> 0 to value.name.lowercase()
-                else -> throw IllegalArgumentException("Unsupported native field: $field")
+        val wire: Pair<Int, String> =
+            when (field) {
+                "data" -> if (value == null) 6 to "" else 0 to (value as JsonObject).toString()
+                "align" ->
+                    0 to
+                        JsonArray(
+                                (value as List<*>).map {
+                                    JsonPrimitive(
+                                        when (it) {
+                                            null -> 0
+                                            MdTableAlignment.Left -> 1
+                                            MdTableAlignment.Right -> 2
+                                            MdTableAlignment.Center -> 3
+                                            else -> error("Unknown alignment")
+                                        },
+                                    )
+                                },
+                            )
+                            .toString()
+                "attributes" ->
+                    0 to
+                        JsonArray(
+                                (value as Map<*, *>)
+                                    .entries
+                                    .filter { it.value != null }
+                                    .map {
+                                        JsonArray(
+                                            listOf(
+                                                JsonPrimitive(it.key as String),
+                                                JsonPrimitive(it.value as String),
+                                            ),
+                                        )
+                                    },
+                            )
+                            .toString()
+                "properties" ->
+                    0 to
+                        JsonArray(
+                                (value as Map<*, *>).entries.map {
+                                    val (kind, text) = propertyWire(it.value as HastProperty)
+                                    JsonArray(
+                                        listOf(
+                                            JsonPrimitive(it.key as String),
+                                            JsonPrimitive(kind),
+                                            JsonPrimitive(text),
+                                        ),
+                                    )
+                                },
+                            )
+                            .toString()
+                else ->
+                    when (value) {
+                        null -> 6 to ""
+                        true -> 1 to ""
+                        false -> 2 to ""
+                        is String -> 0 to value
+                        is Number -> 5 to value.toString()
+                        is MdReferenceType -> 0 to value.name.lowercase()
+                        else -> throw IllegalArgumentException("Unsupported native field: $field")
+                    }
             }
-        }
         if (target is MdHeading && field == "depth") require(value is Int && value in 1..6)
         commands.setNamed(14, id, wire.first, field, wire.second)
     }
+
     override fun property(target: HastElement, name: String, value: HastProperty) {
         val (kind, wire) = propertyWire(value)
         commands.setNamed(12, id(target), kind, name, wire)
     }
+
     override fun attribute(target: MdNode, name: String, value: String) {
         commands.setNamed(15, id(target), 0, name, value)
     }
@@ -373,7 +607,11 @@ private class Pass(
     }
 
     private fun prefetch(refs: List<ChildRef>) {
-        val missing = refs.map { it.copy(type = it.type and 127) }.filter { it.id !in records && it.id !in edits }.distinctBy { it.id }
+        val missing =
+            refs
+                .map { it.copy(type = it.type and 127) }
+                .filter { it.id !in records && it.id !in edits }
+                .distinctBy { it.id }
         // Bound each crossing; unrelated branches are never fetched eagerly.
         for (batch in missing.chunked(256)) {
             val expected = batch.associateBy { it.id }
@@ -397,7 +635,9 @@ private class Pass(
         return nodes.getOrPut(ref.id) {
             val record = record(ref)
             val payload = WalkPayload(record.wire, record.match.offset, positions)
-            payload.children.forEachIndexed { index, child -> relations.getOrPut(child.id) { Relation(ref.id, ref.type, index) } }
+            payload.children.forEachIndexed { index, child ->
+                relations.getOrPut(child.id) { Relation(ref.id, ref.type, index) }
+            }
             if (hast) decodeHast(record.type, payload)
             else decodeMdast(record.type, record.match.metadata, payload)
         }
@@ -406,10 +646,10 @@ private class Pass(
     private inline fun <reified T : Any> children(refs: List<ChildRef>): List<T> {
         val readers = refs.flatMap { ref ->
             edits[ref.id]?.map { value -> { value as T } }
-                    ?: listOf({
-                        prefetch(refs)
-                        node(ref.copy(type = ref.type and 127)) as T
-                    })
+                ?: listOf({
+                    prefetch(refs)
+                    node(ref.copy(type = ref.type and 127)) as T
+                })
         }
         return object : AbstractList<T>() {
             override val size: Int
@@ -481,9 +721,24 @@ private class Pass(
                 val alt = d.str16().ifEmpty { null }
                 MdImage(url, alt, d.str16().ifEmpty { null }, m)
             }
-            17 -> MdLinkReference(d.str16(), d.str16().ifEmpty { null }, referenceType(d.byte()), children(p.children), m)
-            18 -> MdImageReference(d.str16(), d.str16().ifEmpty { null }, referenceType(d.byte()), d.str16().ifEmpty { null }, m)
-            19 -> MdFootnoteDefinition(d.str16(), d.str16().ifEmpty { null }, children(p.children), m)
+            17 ->
+                MdLinkReference(
+                    d.str16(),
+                    d.str16().ifEmpty { null },
+                    referenceType(d.byte()),
+                    children(p.children),
+                    m,
+                )
+            18 ->
+                MdImageReference(
+                    d.str16(),
+                    d.str16().ifEmpty { null },
+                    referenceType(d.byte()),
+                    d.str16().ifEmpty { null },
+                    m,
+                )
+            19 ->
+                MdFootnoteDefinition(d.str16(), d.str16().ifEmpty { null }, children(p.children), m)
             20 -> MdFootnoteReference(d.str16(), d.str16().ifEmpty { null }, m)
             21 -> {
                 val align =
@@ -550,9 +805,18 @@ private class Pass(
                         put(name, propertyValue(kind, value))
                     }
                 }
-                val contentRef = if (tag == "template") p.children.lastOrNull()?.takeIf { (it.type and 127) == 0 } else null
+                val contentRef =
+                    if (tag == "template")
+                        p.children.lastOrNull()?.takeIf { (it.type and 127) == 0 }
+                    else null
                 val content = contentRef?.let { node(ChildRef(it.id, 0)) as HastRoot }
-                HastElement(tag, properties, children(if (contentRef == null) p.children else p.children.dropLast(1)), content, m)
+                HastElement(
+                    tag,
+                    properties,
+                    children(if (contentRef == null) p.children else p.children.dropLast(1)),
+                    content,
+                    m,
+                )
             }
             2 -> HastText(d.str32(), m)
             3 -> HastComment(d.str32(), m)
@@ -572,8 +836,7 @@ private fun detached(node: Any): Any =
         is MdBlockQuote -> node.copy(children = node.children.map { detached(it) as MdBlock })
         is MdList -> node.copy(items = node.items.map { detached(it) as MdListItem })
         is MdListItem -> node.copy(children = node.children.map { detached(it) as MdBlock })
-        is MdTable ->
-            node.copy(rows = node.rows.map { detached(it) as MdTableRow })
+        is MdTable -> node.copy(rows = node.rows.map { detached(it) as MdTableRow })
         is MdTableRow -> node.copy(cells = node.cells.map { detached(it) as MdTableCell })
         is MdTableCell -> node.copy(children = node.children.map { detached(it) as MdInline })
         is MdLinkReference -> node.copy(children = node.children.map { detached(it) as MdInline })
@@ -596,6 +859,10 @@ private fun detached(node: Any): Any =
         is MdDescriptionDetails ->
             node.copy(children = node.children.map { detached(it) as MdBlock })
         is HastRoot -> node.copy(children = node.children.map { detached(it) as HastNode })
-        is HastElement -> node.copy(children = node.children.map { detached(it) as HastNode }, content = node.content?.let { detached(it) as HastRoot })
+        is HastElement ->
+            node.copy(
+                children = node.children.map { detached(it) as HastNode },
+                content = node.content?.let { detached(it) as HastRoot },
+            )
         else -> node
     }

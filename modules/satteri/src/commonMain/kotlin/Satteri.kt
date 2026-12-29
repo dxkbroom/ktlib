@@ -51,12 +51,17 @@ internal constructor(
     }
 
     private fun trackedFlags(includeMdast: Boolean, includeHast: Boolean): Int {
-        val track = (includeMdast && mdastPlugins.any { it.position }) ||
-            (includeHast && hastPlugins.any { it.position })
+        val track =
+            (includeMdast && mdastPlugins.any { it.position }) ||
+                (includeHast && hastPlugins.any { it.position })
         return if (track) flags and ParseFlags.SKIP_POSITIONS.inv() else flags
     }
 
-    private inline fun <T> withMdast(source: String, parseFlags: Int = flags, action: (NativeMdastArena) -> T): T {
+    private inline fun <T> withMdast(
+        source: String,
+        parseFlags: Int = flags,
+        action: (NativeMdastArena) -> T,
+    ): T {
         val arena = NativeMdastArena.parse(input(source), parseFlags, binding)
         return try {
             action(arena)
@@ -65,7 +70,11 @@ internal constructor(
         }
     }
 
-    private inline fun <T> withHast(source: String, document: DocumentContext, action: (NativeHastArena) -> T): T =
+    private inline fun <T> withHast(
+        source: String,
+        document: DocumentContext,
+        action: (NativeHastArena) -> T,
+    ): T =
         withMdast(source, trackedFlags(true, true)) { mdast ->
             val edits = mdast.applyPlugins(mdastPlugins, document, deferLast = true)
             val hast = mdast.convert(conversion, edits)
@@ -96,22 +105,28 @@ internal constructor(
         render(source, DocumentContext(source.removePrefix("\uFEFF")))
 
     /** Compile once, returning HTML, extracted frontmatter, shared data and visitor reports. */
-    public fun compile(source: String, fileURL: String? = null, data: Map<String, Any?> = emptyMap()): MarkdownResult {
+    public fun compile(
+        source: String,
+        fileURL: String? = null,
+        data: Map<String, Any?> = emptyMap(),
+    ): MarkdownResult {
         val document = DocumentContext(source.removePrefix("\uFEFF"), fileURL, data.toMutableMap())
         return withMdast(source, trackedFlags(true, true)) { mdast ->
             // Rich compilation queries metadata after all MDAST edits. The simple HTML path
             // continues to defer/fuse its final pass and never pays this extra crossing.
             mdast.applyPlugins(mdastPlugins, document)
             val frontmatter = mdast.frontmatter()
-            val html = if (hastPlugins.isEmpty()) mdast.compile(conversion) else {
-                val hast = mdast.convert(conversion)
-                try {
-                    val edits = hast.applyPlugins(hastPlugins, document, deferLast = true)
-                    hast.html(edits)
-                } finally {
-                    hast.close()
+            val html =
+                if (hastPlugins.isEmpty()) mdast.compile(conversion)
+                else {
+                    val hast = mdast.convert(conversion)
+                    try {
+                        val edits = hast.applyPlugins(hastPlugins, document, deferLast = true)
+                        hast.html(edits)
+                    } finally {
+                        hast.close()
+                    }
                 }
-            }
             MarkdownResult(html, document.data.toMap(), document.diagnostics.toList(), frontmatter)
         }
     }

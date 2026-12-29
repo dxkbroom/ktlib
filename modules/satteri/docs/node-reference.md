@@ -113,8 +113,7 @@ is not a TeX engine.
 
 | Kotlin type | Fields | Meaning |
 | --- | --- | --- |
-| MdCustomBlock | name: String; value: String? = null; children: List<MdNode>? = null | Plugin-defined block type. |
-| MdCustomInline | name: String; value: String? = null; children: List<MdNode>? = null | Plugin-defined phrasing type. |
+| MdCustom | name: String; value: String? = null; children: List<MdNode>? = null | Plugin-defined node implementing both MdBlock and MdInline; its parent slot determines the usage. |
 
 The type name is the custom node name in the upstream model. Optional value
 and children support custom schemas. A null children list is distinct from
