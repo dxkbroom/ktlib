@@ -12,7 +12,6 @@ plugins {
     id("org.jetbrains.compose.hot-reload") version "1.3.0" apply false
     alias(libs.plugins.android.kmp) apply false
     alias(libs.plugins.kotlin.multiplatform) apply false
-    alias(libs.plugins.android.library) apply false
     alias(libs.plugins.android.application) apply false
     alias(libs.plugins.testballoon) apply false
     alias(libs.plugins.detekt) apply false
@@ -25,6 +24,13 @@ allprojects {
 
     // Use mise-managed Node.js instead of downloading a Gradle-local distribution.
     val nodeProject = this
+    // Resolve wasm-opt through the settings repository for production Wasm builds.
+    plugins.withType<org.jetbrains.kotlin.gradle.targets.wasm.binaryen.BinaryenPlugin> {
+        nodeProject
+            .the<org.jetbrains.kotlin.gradle.targets.wasm.binaryen.BinaryenEnvSpec>()
+            .downloadBaseUrl
+            .unset()
+    }
     plugins.withType<org.jetbrains.kotlin.gradle.targets.js.nodejs.NodeJsPlugin> {
         nodeProject.the<org.jetbrains.kotlin.gradle.targets.js.nodejs.NodeJsEnvSpec>().download =
             false
@@ -51,9 +57,6 @@ spotless {
 
 val publishedModules =
     listOf(
-        ":modules:text",
-        ":modules:measure",
-        ":modules:android",
         ":modules:satteri",
         ":modules:satteri-compose",
         ":tooling:detekt-testballoon",
@@ -104,7 +107,7 @@ abstract class AndroidHostJniArgument : CommandLineArgumentProvider {
 }
 
 subprojects {
-    if (path in setOf(":modules:satteri-compose", ":examples:multiplatform")) {
+    if (path in setOf(":modules:satteri-compose", ":examples:satteri-playground")) {
         val hostJniDependencies = configurations.dependencyScope("satteriHostJniDependencies")
         val hostJni =
             configurations.resolvable("satteriHostJni") {
@@ -134,16 +137,10 @@ tasks.register("syntaxLint") {
     group = "verification"
     description = "Run Detekt's syntax-only lint on library, example and lint tooling modules."
     dependsOn(
-        ":modules:text:detekt",
-        ":modules:measure:detekt",
         ":modules:satteri:detekt",
         ":modules:satteri-compose:detekt",
-        ":modules:android:detekt",
-        ":examples:cli:detekt",
-        ":examples:rust-native:detekt",
-        ":examples:android:detekt",
-        ":examples:multiplatform:detekt",
-        ":examples:multiplatform:androidApp:detekt",
+        ":examples:satteri-playground:detekt",
+        ":examples:satteri-playground:androidApp:detekt",
         ":tooling:lint-rules:detekt",
         ":tooling:detekt-testballoon:detekt",
     )
@@ -155,12 +152,6 @@ val semanticLint =
         description =
             "Run type-resolved Detekt on main and test JVM, KMP JVM and Android debug compilations; verify custom lint fixture."
         dependsOn(
-            ":modules:text:detektMain",
-            ":modules:text:detektTest",
-            ":modules:measure:detektMainJvm",
-            ":modules:measure:detektTestJvm",
-            ":modules:measure:detektMainAndroid",
-            ":modules:measure:detektHostTestAndroid",
             ":modules:satteri:detektMainJvm",
             ":modules:satteri:detektTestJvm",
             ":modules:satteri:detektMainAndroid",
@@ -169,21 +160,11 @@ val semanticLint =
             ":modules:satteri-compose:detektMainAndroid",
             ":modules:satteri-compose:detektTestJvm",
             ":modules:satteri-compose:detektHostTestAndroid",
-            ":modules:android:detektDebug",
-            ":modules:android:detektDebugUnitTest",
-            ":examples:cli:detektMain",
-            ":examples:cli:detektTest",
-            ":examples:rust-native:detektMainJvm",
-            ":examples:rust-native:detektTestJvm",
-            ":examples:rust-native:detektMainAndroid",
-            ":examples:rust-native:detektHostTestAndroid",
-            ":examples:android:detektDebug",
-            ":examples:android:detektDebugUnitTest",
-            ":examples:multiplatform:detektMainDesktop",
-            ":examples:multiplatform:detektTestDesktop",
-            ":examples:multiplatform:detektMainAndroid",
-            ":examples:multiplatform:detektHostTestAndroid",
-            ":examples:multiplatform:androidApp:detektDebug",
+            ":examples:satteri-playground:detektMainDesktop",
+            ":examples:satteri-playground:detektTestDesktop",
+            ":examples:satteri-playground:detektMainAndroid",
+            ":examples:satteri-playground:detektHostTestAndroid",
+            ":examples:satteri-playground:androidApp:detektDebug",
             ":tooling:lint-rules:detektMain",
             ":tooling:lint-rules:detektTest",
             ":tooling:detekt-testballoon:detektMain",

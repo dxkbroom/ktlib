@@ -19,8 +19,10 @@ kotlin {
         withHostTestBuilder { sourceSetTreeName = "test" }
     }
     wasmJs { browser() }
-    iosArm64()
-    iosSimulatorArm64()
+    if (System.getProperty("os.name").startsWith("Mac", ignoreCase = true)) {
+        iosArm64()
+        iosSimulatorArm64()
+    }
 
     sourceSets {
         commonTest.dependencies {

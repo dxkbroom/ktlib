@@ -35,3 +35,7 @@ The semantic fixture records expected rule IDs and source line numbers in
 `tooling/lint-fixtures/semantic-expected.tsv` instead of embedding tooling
 markers in Kotlin source. Rule behavior is exercised through the existing
 TestBalloon Detekt fixture's syntax-only parser entry point.
+
+## Gradle integration test
+
+Run `./gradlew :tooling:lint-fixtures:verifySemanticLint` to load the plugin JAR through ServiceLoader and compare Checkstyle findings against the expected rule IDs and lines. Both missing and unexpected findings fail the check.

@@ -1,7 +1,7 @@
 [tools]
 java = "temurin-17"
 node = "24"
-rust = { version = "1.99.0", targets = ["wasm32-unknown-unknown"] }
+rust = { version = "1.99.0", targets = ["wasm32-unknown-unknown", "aarch64-linux-android"] }
 
 [tasks.fmt]
 description = "Format Kotlin sources and Gradle scripts with Spotless"
@@ -15,13 +15,6 @@ run = "./gradlew spotlessCheck syntaxLint semanticLint"
 description = "Run all project tests available on this host (excluding Apple targets)"
 run = '''
 ./gradlew \
-  :modules:text:test \
-  :modules:android:testDebugUnitTest \
-  :modules:measure:jvmTest \
-  :modules:measure:jsNodeTest \
-  :modules:measure:wasmJsNodeTest \
-  :modules:measure:linuxX64Test \
-  :modules:measure:testAndroidHostTest \
   :modules:satteri:jvmTest \
   :modules:satteri:jsNodeTest \
   :modules:satteri:wasmJsNodeTest \
@@ -30,17 +23,10 @@ run = '''
   :modules:satteri-compose:jvmTest \
   :modules:satteri-compose:testAndroidHostTest \
   :modules:satteri-compose:wasmJsBrowserTest \
-  :examples:cli:test \
-  :examples:android:testDebugUnitTest \
-  :examples:rust-native:jvmTest \
-  :examples:rust-native:jsNodeTest \
-  :examples:rust-native:wasmJsNodeTest \
-  :examples:rust-native:linuxX64Test \
-  :examples:rust-native:testAndroidHostTest \
-  :examples:multiplatform:desktopTest \
-  :examples:multiplatform:testAndroidHostTest \
-  :examples:multiplatform:wasmJsBrowserTest \
-  :examples:multiplatform:androidApp:testDebugUnitTest \
+  :examples:satteri-playground:desktopTest \
+  :examples:satteri-playground:testAndroidHostTest \
+  :examples:satteri-playground:wasmJsBrowserTest \
+  :examples:satteri-playground:androidApp:testDebugUnitTest \
   :tooling:detekt-testballoon:test \
   :tooling:lint-rules:test \
   :tooling:lint-fixtures:test \

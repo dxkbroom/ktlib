@@ -44,9 +44,8 @@ versus 31,587,312 in debug; aggregate DEX bytes cannot be attributed exactly to
 individual inlined or merged library classes. The prior verified debug artifact
 was 33,959,525 bytes, for context only (not a controlled same-revision delta).
 
-The [measured APK size evolution](../../examples/multiplatform/docs/apk-size.md)
-records exact sizes, verification commands, signing identity caveats and the
-historical debug baseline. The example APK is an experimental signed ARM64 demo,
+The [APK guide](../../examples/satteri-playground/docs/apk-size.md) covers size measurement and signing.
+The example APK is an experimental signed ARM64 demo,
 not a production Android release identity. Only the component Maven coordinates
 move to `0.2.0`; other ktlib modules remain on their own version. Packages are
 published to the local smoke repository for validation, not a remote Maven server.
@@ -66,5 +65,6 @@ both components were published, and independent Maven-only consumers passed
 Final APK SHA-256: `55659f90780ea6d28ed2e1fa88280d46ad58e7051d3c97a2201ce4593531d103`.
 The actual optimized demo passed v2 signature, same experimental local signer,
 16KiB alignment, arm64-only ABI, exact 16 JNI DEX descriptors and ELF exports.
-No physical Android device or Apple runtime execution is claimed. Full
-[verification notes](../../modules/satteri-compose/docs/verification-0.2.0.md).
+No physical Android device or Apple runtime execution is claimed.
+The test-only host JNI artifact was excluded from published Gradle metadata.
+The Compose consumer loaded the parser through the published root coordinate.

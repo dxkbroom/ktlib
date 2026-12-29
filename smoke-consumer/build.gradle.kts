@@ -1,18 +1,10 @@
 plugins {
     kotlin("jvm") version "2.5.0"
     id("de.infix.testBalloon") version "1.2.1"
-    id("com.android.application") apply false
-    application
 }
 
 kotlin {
     jvmToolchain(17)
-    sourceSets.named("main") {
-        dependencies {
-            implementation("io.github.dxkbroom:text:0.1.0-SNAPSHOT")
-            implementation("io.github.dxkbroom:measure:0.1.0-SNAPSHOT")
-        }
-    }
     sourceSets.named("test") {
         dependencies {
             implementation(kotlin("test"))
@@ -25,6 +17,6 @@ kotlin {
     }
 }
 
-tasks.withType<Test>().configureEach { systemProperty("compile-test-snippets", "true") }
-
-application { mainClass.set("io.github.dxkbroom.smoke.MainKt") }
+tasks.withType<Test>().configureEach {
+    systemProperty("compile-test-snippets", "true")
+}

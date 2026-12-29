@@ -1,5 +1,6 @@
 import io.github.dxkbroom.rust.gradle.AndroidAbi
 import io.github.dxkbroom.rust.gradle.CargoBuild
+import io.github.dxkbroom.rust.gradle.RustTarget
 import java.util.Base64
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.RegularFileProperty
@@ -37,9 +38,12 @@ kotlin {
     }
     js { nodejs() }
     wasmJs { nodejs() }
-    linuxX64()
-    iosArm64()
-    iosSimulatorArm64()
+    if (RustTarget.host() == RustTarget.LinuxX64) linuxX64()
+    if (System.getProperty("os.name").startsWith("Mac", ignoreCase = true)) {
+        iosArm64()
+        iosSimulatorArm64()
+    }
+
     sourceSets {
         commonMain.dependencies { api(libs.serialization.json) }
         commonTest.dependencies {
@@ -247,15 +251,21 @@ rust {
         minSdk = 28
         hostTestJni = true
     }
-    native {
-        cinteropName = "satteri"
-        definitionFile = layout.projectDirectory.file("src/nativeInterop/cinterop/satteri.def")
-        includeDirectories.from(layout.projectDirectory.dir("rust/include"))
-        bindingsSource.from(layout.projectDirectory.dir("src/nativeBridge/kotlin"))
-        bindingsSource.from(
-            files(layout.buildDirectory.dir("generated/satteriBindings/nativeBridge"))
-                .builtBy(generateSatteriBindings),
-        )
+    if (
+        kotlin.targets.any {
+            it.platformType == org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType.native
+        }
+    ) {
+        native {
+            cinteropName = "satteri"
+            definitionFile = layout.projectDirectory.file("src/nativeInterop/cinterop/satteri.def")
+            includeDirectories.from(layout.projectDirectory.dir("rust/include"))
+            bindingsSource.from(layout.projectDirectory.dir("src/nativeBridge/kotlin"))
+            bindingsSource.from(
+                files(layout.buildDirectory.dir("generated/satteriBindings/nativeBridge"))
+                    .builtBy(generateSatteriBindings),
+            )
+        }
     }
     web {}
 }

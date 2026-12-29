@@ -1,5 +1,0 @@
-headers = checked_math_core.h
-headerFilter = checked_math_core.h
-package = io.github.dxkbroom.rustfixture.internal.cinterop
-staticLibraries = libchecked_math_core.a
-linkerOpts.linux = -ldl -lpthread -lm -lrt -lutil

@@ -274,3 +274,7 @@ it is not a promise of JavaScript ABI compatibility.
 ### Deliberate differences from upstream TypeScript
 
 Visitors are synchronous Kotlin callbacks with explicit queued mutations. Invalid or conflicting native edits fail rather than silently dropping commands. The JavaScript plugin factory/Promise machinery and warning-suppression option are not currently exposed. No MDX or arbitrary JavaScript evaluation is performed.
+
+## Testing a visitor
+
+Use the common tests in [the parser module](../src/commonTest/kotlin) to check tree shape, source positions and edits across JVM, Android host, JS, Wasm and Linux. Include a second pass to check that edits are visible and handles from the previous pass cannot be reused. Run `mise run test` from the repository root to exercise the native bridges and renderer together.

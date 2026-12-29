@@ -1,0 +1,70 @@
+plugins {
+    alias(libs.plugins.kotlin.multiplatform)
+    alias(libs.plugins.android.kmp)
+    alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.compose.multiplatform)
+    alias(libs.plugins.testballoon)
+}
+
+kotlin {
+    jvmToolchain(17)
+    jvm("desktop")
+    android {
+        namespace = "io.github.dxkbroom.examples.multiplatform.shared"
+        compileSdk = 36
+        minSdk = 28
+        withHostTestBuilder { sourceSetTreeName = "test" }
+    }
+    wasmJs {
+        browser {
+            commonWebpackConfig { outputFileName = "multiplatform.js" }
+        }
+        binaries.executable()
+    }
+    if (System.getProperty("os.name").startsWith("Mac", ignoreCase = true)) {
+        listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
+            target.binaries.framework {
+                baseName = "Shared"
+                isStatic = true
+            }
+        }
+    }
+
+    sourceSets {
+        commonMain.dependencies {
+            implementation(project(":modules:satteri-compose"))
+            implementation(libs.compose.mp.runtime)
+            implementation(libs.coroutines.core)
+            implementation(libs.compose.mp.foundation)
+            implementation(libs.compose.mp.ui)
+            implementation(libs.compose.mp.material3)
+        }
+        commonTest.dependencies {
+            implementation(kotlin("test"))
+            implementation(libs.testballoon.core)
+        }
+        named("desktopMain") {
+            dependencies { implementation(compose.desktop.currentOs) }
+        }
+        named("androidHostTest") {
+            dependencies { implementation(libs.junit4) }
+        }
+    }
+}
+
+compose.desktop {
+    application {
+        mainClass = "io.github.dxkbroom.examples.multiplatform.DesktopMainKt"
+        nativeDistributions {
+            packageName = "ktlib-playground"
+            packageVersion = "0.2.1"
+        }
+    }
+}
+
+// Both Wasm variants stage their JS and Wasm files in the same Kotlin package directory.
+tasks
+    .matching { it.name == "wasmJsProductionExecutableCompileSync" }
+    .configureEach {
+        mustRunAfter("wasmJsBrowserDevelopmentWebpack")
+    }

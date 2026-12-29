@@ -21,6 +21,13 @@ pluginManagement {
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
+        ivy("https://github.com/WebAssembly/binaryen/releases/download") {
+            content { includeModule("com.github.webassembly", "binaryen") }
+            patternLayout {
+                artifact("version_[revision]/binaryen-version_[revision]-[classifier].[ext]")
+            }
+            metadataSources { artifact() }
+        }
         mavenCentral {
             content {
                 excludeGroupByRegex("com\\.android.*")
@@ -40,16 +47,10 @@ dependencyResolutionManagement {
 rootProject.name = "ktlib"
 
 include(
-    ":modules:text",
-    ":modules:android",
-    ":modules:measure",
     ":modules:satteri",
     ":modules:satteri-compose",
-    ":examples:cli",
-    ":examples:rust-native",
-    ":examples:android",
-    ":examples:multiplatform",
-    ":examples:multiplatform:androidApp",
+    ":examples:satteri-playground",
+    ":examples:satteri-playground:androidApp",
     ":tooling:detekt-testballoon",
     ":tooling:lint-rules",
     ":tooling:lint-fixtures",

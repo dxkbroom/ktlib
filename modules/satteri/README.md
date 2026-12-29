@@ -39,7 +39,6 @@ The typed model includes the basic Markdown nodes plus optional footnote, YAML/T
 
 - [Typed node reference](docs/node-reference.md): every currently exposed Kotlin node, properties, metadata, ownership and upstream mapping.
 - [Visitor and context reference](docs/visitor-reference.md): subscriptions, tag filters, root hooks, native edit/query methods, pass lifetimes, document data and diagnostics, examples, and explicit limitations.
-- [Visitor verification](docs/visitor-verification.md): real cross-platform, native ABI and integration results.
 
 `processor.compile(source, fileURL = "notes.md")` returns HTML, document data and diagnostics rather than HTML alone. Read-only traversal and native mutations use sparse queries; only explicit tree consumers materialize the entire arena. JavaScript-specific MDX execution, arbitrary JS function-valued options and unsafe raw HAST parsing are not part of this Kotlin API.
 
@@ -123,7 +122,7 @@ Do not remove a test merely to lower the count if it covers a distinct responsib
 
 ## Build and publication
 
-Consumers resolving a built artifact need no JNI or JavaScript setup. The source build needs JDK17, Kotlin2.5/Gradle wrapper, Rust 1.95+ with `wasm32-unknown-unknown`, and Android NDK r29 plus `aarch64-linux-android` if building Android. The default `cargo` comes from PATH (override `CARGO` if needed). Set `ANDROID_NDK_HOME`/`ANDROID_NDK_ROOT` for the linker. Kotlin JS/Wasm embeds generated Rust Wasm bytes and a static loader in the KLIB, with no extra network request. JVM JAR embeds the native library for the build host OS/architecture; Android AAR embeds ARM64 JNI. Kotlin/Native links target-specific archives into cinterop KLIB. Linux x64 and iOS ARM64/simulator are configured; Apple build/link requires an appropriate macOS host and Rust targets. No universal native fat JAR or other Android ABIs are promised by this experiment.
+Consumers resolving a built artifact need no JNI or JavaScript setup. The source build needs JDK17, Kotlin2.5/Gradle wrapper, Rust 1.95+ with `wasm32-unknown-unknown`, and Android NDK r28c or r29 plus `aarch64-linux-android` if building Android. The default `cargo` comes from PATH (override `CARGO` if needed). Set `ANDROID_NDK_HOME`/`ANDROID_NDK_ROOT` for the linker. Kotlin JS/Wasm embeds generated Rust Wasm bytes and a static loader in the KLIB, with no extra network request. JVM JAR embeds the native library for the build host OS/architecture; Android AAR embeds ARM64 JNI. Kotlin/Native links target-specific archives into cinterop KLIB. Linux x64 builds include the Linux target. macOS builds include iOS ARM64 and simulator ARM64 with the corresponding Rust targets installed. No universal native fat JAR or other Android ABIs are promised by this experiment.
 
 ```sh
 rustup target add wasm32-unknown-unknown aarch64-linux-android
@@ -133,6 +132,6 @@ rustup target add wasm32-unknown-unknown aarch64-linux-android
 ./gradlew :modules:satteri:publishAllPublicationsToSmokeRepository
 ```
 
-Use Maven coordinates `io.github.dxkbroom:satteri:0.2.0` from the local `build/maven-repo`; Compose consumers add `io.github.dxkbroom:satteri-compose:0.2.0` (or project dependencies inside ktlib). Nothing is published externally. Check [verification](../../docs/verification.md) for actual tested targets and limitations. The [Rust bridge](rust/README.md) records the upstream ABI and smoke tests. Native binaries and generated WebAssembly source are built automatically, not committed.
+Use Maven coordinates `io.github.dxkbroom:satteri:0.2.0` from the local `build/maven-repo`; Compose consumers add `io.github.dxkbroom:satteri-compose:0.2.0` (or project dependencies inside ktlib). Nothing is published externally. The [Rust bridge](rust/README.md) records the upstream ABI and smoke tests. Native binaries and generated WebAssembly source are built automatically, not committed.
 
 Upstream code is MIT; see the [Sätteri repository license](https://github.com/bruits/satteri/blob/main/LICENSE). The Kotlin adapters in ktlib are MIT as well.

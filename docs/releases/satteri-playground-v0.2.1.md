@@ -90,8 +90,8 @@ path. The native Satteri SHA-256 remains
 `4fea3f157f31b35ae8a1233a5422da8b0d182123a29e947a09ee69f35432b28e`.
 The compressed DEX increase (49,528 bytes) is a shared optimized application
 measurement, not attributable solely to one Kotlin library; the Material
-dropdown/switch paths are used more extensively by this demo. The prior APK and
-library artifact breakdown is [here](../../examples/multiplatform/docs/apk-size.md).
+dropdown/switch paths are used more extensively by this demo. The current
+[APK guide](../../examples/satteri-playground/docs/apk-size.md) explains the measurement procedure.
 
 Optimized APK SHA-256:
 
@@ -112,41 +112,4 @@ This is an experimental signing identity, not a production distribution key.
 
 ## Reproduce the checks
 
-Use the repository-pinned Gradle, Kotlin 2.5, Compose, JDK17, Android SDK36,
-NDK29 and Rust toolchain. The Wasm linker required a 2.3 GiB heap on the
-Linux build host; the initial 1.1 GiB heap exhausted memory. The retry compiled
-and packaged the actual browser distribution (61 tasks, success).
-Final Android and focused check run: 213 tasks, success.
-
-```sh
-./gradlew spotlessCheck \
-  :examples:multiplatform:desktopTest \
-  :examples:multiplatform:testAndroidHostTest \
-  :examples:multiplatform:detekt \
-  :examples:multiplatform:detektMainDesktop \
-  :examples:multiplatform:detektTestDesktop \
-  :examples:multiplatform:detektMainAndroid \
-  :examples:multiplatform:detektHostTestAndroid \
-  :examples:multiplatform:androidApp:assembleDebug \
-  :examples:multiplatform:androidApp:assembleRelease \
-  -PplaygroundDebugKeystore=/path/to/debug.keystore
-
-./gradlew :examples:multiplatform:wasmJsBrowserDevelopmentExecutableDistribution \
-  -Dorg.gradle.jvmargs=-Xmx2300m
-
-apks=examples/multiplatform/androidApp/build/outputs/apk
-python3 examples/multiplatform/docs/apk-size.py \
-  "$apks/debug/androidApp-debug.apk" "$apks/release/androidApp-release.apk"
-python3 examples/multiplatform/docs/verify-apk.py \
-  "$apks/debug/androidApp-debug.apk" "$apks/release/androidApp-release.apk"
-```
-
-TestBalloon passed 9/9 desktop and 9/9 Android host tests, including the two
-new layout policy tests for height-aware split selection and portrait navigation.
-Spotless and all five targeted syntax/type-aware Detekt tasks passed, including
-the repository's KDoc-only rule. Android release lint-vital, R8, resource
-shrinking and both APK packages passed. Both APKs passed v2 signature checks,
-16 KiB native page/4-byte ZIP alignment, version/ABI validation, all 16 exact
-static native DEX descriptors and all 16 matching AArch64 ELF JNI exports.
-No Android emulator/physical device or iOS runtime was used. No remote Maven
-package publishing was performed.
+Use the [development checks](../../CONTRIBUTING.md) and [APK verification commands](../../examples/satteri-playground/docs/apk-size.md) for the current tree. For the historical layout and measurements, use the `satteri-playground-v0.2.1` tag.

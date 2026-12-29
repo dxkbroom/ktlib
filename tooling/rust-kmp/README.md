@@ -83,7 +83,7 @@ The web lane provides a lazy `rust.artifacts.webWasm: Provider<RegularFile>`.
 Connect it directly to the library's own managed generator input; this carries
 the producer dependency without a manual task name or eagerly reading a file.
 For example, Satteri has its binary arena JS bridge, whereas the independent
-checked-math example exports one i32 function. Both consume the same plugin.
+checked-math smoke fixture exports one i32 function. Both consume the same plugin.
 
 ## Build semantics
 
@@ -115,30 +115,23 @@ checked-math example exports one i32 function. Both consume the same plugin.
 ## Reproduce locally
 
 Tested toolchain: Gradle wrapper 9.8.1, Kotlin 2.5.0, AGP 9.4.1, JDK 17, Rust
-1.95+, Android NDK r29 for native Android. On Linux x64:
+1.95+, Android NDK r28c or r29 for native Android. On Linux x64:
 
 ```sh
 rustup target add wasm32-unknown-unknown aarch64-linux-android
 ./gradlew -p tooling/rust-kmp test
-./gradlew :examples:rust-native:jvmTest :examples:rust-native:jsNodeTest \
-  :examples:rust-native:wasmJsNodeTest :examples:rust-native:linuxX64Test \
-  :examples:rust-native:testAndroidHostTest
 ```
 
 Run the included build directly with `./gradlew -p tooling/rust-kmp test`, or
 from the root with `./gradlew :rust-kmp:test`. TestKit covers task graph
 laziness, custom JVM target names, artifact providers, invalid DSL settings
-and incremental source changes. The independent example tests real Rust behavior.
+and incremental source changes.
 Publish the plugin marker + implementation only to this repository's
 `build/maven-repo` with `./gradlew -p tooling/rust-kmp publishAllPublicationsToSmokeRepository`.
 No external package publication is necessary.
 
-See [Satteri](../../modules/satteri/README.md) and the independent
-[checked math fixture](../../examples/rust-native/README.md). See
-[verification](../../docs/verification.md) for actually exercised targets.
-
 To verify that the plugin marker works outside the included build, publish its
 local smoke artifacts first, then run
 `./gradlew -p smoke-consumer/rust-plugin desktopJar`. The standalone build uses
-only the Maven plugin marker and the existing independent Rust fixture's source,
+only the Maven plugin marker and the [checked-math crate](../../smoke-consumer/rust-plugin/rust),
 with a custom Kotlin JVM target name; no composite build or project dependency.

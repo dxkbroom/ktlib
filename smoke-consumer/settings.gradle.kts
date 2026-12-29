@@ -10,7 +10,6 @@ pluginManagement {
         }
         gradlePluginPortal()
     }
-    plugins { id("com.android.application") version "9.4.1" }
 }
 
 dependencyResolutionManagement {
@@ -32,5 +31,3 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "ktlib-smoke-consumer"
-
-include(":android")

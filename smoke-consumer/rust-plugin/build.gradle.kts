@@ -9,8 +9,7 @@ kotlin {
 }
 
 rust {
-    // Reuse the independent sample crate to avoid another implementation.
-    crateDirectory = layout.projectDirectory.dir("../../examples/rust-native/rust")
+    crateDirectory = layout.projectDirectory.dir("rust")
     libraryName = "checked_math_core"
     jvm { features = setOf("jni") }
 }
