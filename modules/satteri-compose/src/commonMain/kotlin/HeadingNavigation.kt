@@ -170,9 +170,11 @@ internal fun inlinePlainText(nodes: List<MdInline>): String = buildString {
             is MdImageReference -> append(node.alt.orEmpty())
             is MdFootnoteReference -> append(node.label ?: node.identifier)
             is MdBreak -> append(' ')
-            is MdCustom ->
-                if (node.children == null) append(node.value.orEmpty())
-                else node.children.forEach(::appendNode)
+            is MdCustom -> {
+                val children = node.children
+                if (children == null) append(node.value.orEmpty())
+                else children.forEach(::appendNode)
+            }
             else -> nodeChildren(node).forEach(::appendNode)
         }
     }
