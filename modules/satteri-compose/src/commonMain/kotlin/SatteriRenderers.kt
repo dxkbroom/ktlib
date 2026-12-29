@@ -13,7 +13,8 @@ import io.github.dxkbroom.satteri.MdNode
 import kotlin.reflect.KClass
 
 /** Exact typed native render overrides, with separate block and inline presentation slots. */
-class SatteriRenderers private constructor(
+class SatteriRenderers
+private constructor(
     private val blocks: Map<KClass<*>, @Composable (MdNode, SatteriBlockScope) -> Unit>,
     private val inlines: Map<KClass<*>, (MdInline, SatteriInlineScope) -> Unit>,
 ) {
@@ -24,25 +25,28 @@ class SatteriRenderers private constructor(
         inlines[node::class]
 
     class Builder internal constructor() {
-        private val blocks = mutableMapOf<KClass<*>, @Composable (MdNode, SatteriBlockScope) -> Unit>()
+        private val blocks =
+            mutableMapOf<KClass<*>, @Composable (MdNode, SatteriBlockScope) -> Unit>()
         private val inlines = mutableMapOf<KClass<*>, (MdInline, SatteriInlineScope) -> Unit>()
 
         /** Overrides native block/structural presentation for the exact node type. */
-        fun <T : MdNode> block(type: KClass<T>, render: @Composable (T, SatteriBlockScope) -> Unit) {
+        fun <T : MdNode> block(
+            type: KClass<T>,
+            render: @Composable (T, SatteriBlockScope) -> Unit,
+        ) {
             blocks[type] = { node, scope ->
-                @Suppress("UNCHECKED_CAST")
-                render(node as T, scope)
+                @Suppress("UNCHECKED_CAST") render(node as T, scope)
             }
         }
 
-        inline fun <reified T : MdNode> block(noinline render: @Composable (T, SatteriBlockScope) -> Unit) =
-            block(T::class, render)
+        inline fun <reified T : MdNode> block(
+            noinline render: @Composable (T, SatteriBlockScope) -> Unit,
+        ) = block(T::class, render)
 
         /** Overrides inline text rendering; preserves a single selectable AnnotatedString. */
         fun <T : MdInline> inline(type: KClass<T>, render: (T, SatteriInlineScope) -> Unit) {
             inlines[type] = { node, scope ->
-                @Suppress("UNCHECKED_CAST")
-                render(node as T, scope)
+                @Suppress("UNCHECKED_CAST") render(node as T, scope)
             }
         }
 
@@ -60,8 +64,12 @@ class SatteriRenderers private constructor(
     }
 }
 
-/** Scope for a native composable override. Default bypasses this override without bypassing descendants. */
-class SatteriBlockScope internal constructor(
+/**
+ * Scope for a native composable override. Default bypasses this override without bypassing
+ * descendants.
+ */
+class SatteriBlockScope
+internal constructor(
     val style: SatteriMarkdownStyle,
     /** Content modifier. Host node modifiers are applied once by the outer node wrapper. */
     val modifier: Modifier,
@@ -70,7 +78,9 @@ class SatteriBlockScope internal constructor(
     private val inline: @Composable (List<MdInline>, TextStyle, Modifier) -> Unit,
 ) {
     @Composable fun Default() = default()
+
     @Composable fun Blocks(children: List<MdBlock>) = blocks(children)
+
     @Composable
     fun Inline(
         children: List<MdInline>,
@@ -79,8 +89,11 @@ class SatteriBlockScope internal constructor(
     ) = inline(children, textStyle, modifier)
 }
 
-/** Inline overrides write into the existing text buffer rather than composing nested text widgets. */
-class SatteriInlineScope internal constructor(
+/**
+ * Inline overrides write into the existing text buffer rather than composing nested text widgets.
+ */
+class SatteriInlineScope
+internal constructor(
     val builder: AnnotatedString.Builder,
     val linkColor: Color,
     val codeBackground: Color,
@@ -88,8 +101,13 @@ class SatteriInlineScope internal constructor(
     private val children: (List<MdInline>) -> Unit,
 ) {
     fun Default() = default()
+
     fun Children(nodes: List<MdInline>) = children(nodes)
-    fun append(value: String) { builder.append(value) }
+
+    fun append(value: String) {
+        builder.append(value)
+    }
+
     fun styled(style: SpanStyle, content: SatteriInlineScope.() -> Unit) {
         builder.withStyle(style) { content(this@SatteriInlineScope) }
     }

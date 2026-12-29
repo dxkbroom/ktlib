@@ -3,8 +3,8 @@ package io.github.dxkbroom.examples.multiplatform
 import de.infix.testBalloon.framework.core.testSuite
 import io.github.dxkbroom.satteri.MdHeading
 import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 val MarkdownPlaygroundTest by testSuite {
     test("sample includes distinct Markdown and HTML inspector trees") {
@@ -26,7 +26,9 @@ val MarkdownPlaygroundTest by testSuite {
         assertFalse(inspect(modified).any { it.label.contains("MdInlineCode") })
     }
     test("inspector is bounded") {
-        val root = sampleProcessor(false).markdownToMdast((1..1000).joinToString("\n\n") { "paragraph $it" })
+        val root =
+            sampleProcessor(false)
+                .markdownToMdast((1..1000).joinToString("\n\n") { "paragraph $it" })
         val rows = inspect(root)
         assertEquals(751, rows.size)
         assertTrue(rows.last().label.contains("truncated"))

@@ -94,12 +94,19 @@ internal val sampleMarkdown =
     [docs]: https://satteri.bruits.org/docs/
 
     [^units]: This example uses binary units; H~2~O demonstrates subscript.
-    """.trimIndent()
+    """
+        .trimIndent()
 
 private enum class PlaygroundTab(val label: String) {
-    Editor("Editor"), Preview("Preview"), Ast("AST inspector")
+    Editor("Editor"),
+    Preview("Preview"),
+    Ast("AST inspector"),
 }
-private enum class AstMode { MDAST, HAST }
+
+private enum class AstMode {
+    MDAST,
+    HAST,
+}
 
 /** Live native playground. Only settled editor content is parsed, once per processor change. */
 @Composable
@@ -117,59 +124,109 @@ internal fun MarkdownPreview(modifier: Modifier = Modifier) {
         delay(220)
         settled = source
     }
-    val processor = remember(stripCode, demoteHeadings) { sampleProcessor(stripCode, demoteHeadings) }
+    val processor =
+        remember(stripCode, demoteHeadings) { sampleProcessor(stripCode, demoteHeadings) }
     val result = remember(settled, processor) { runCatching { processor.markdownToMdast(settled) } }
     val selected = PlaygroundTab.entries[tabIndex]
     val astMode = AstMode.entries[astModeIndex]
-    val hastResult = remember(settled, processor, selected, astMode) {
-        if (selected == PlaygroundTab.Ast && astMode == AstMode.HAST)
-            runCatching { processor.markdownToHast(settled) }
-        else null
-    }
+    val hastResult =
+        remember(settled, processor, selected, astMode) {
+            if (selected == PlaygroundTab.Ast && astMode == AstMode.HAST)
+                runCatching { processor.markdownToHast(settled) }
+            else null
+        }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Markdown playground", style = MaterialTheme.typography.headlineSmall)
                 Text(
-                    if (settled != source) "Updating preview…" else "Native Sätteri · ${source.length} characters",
+                    if (settled != source) "Updating preview…"
+                    else "Native Sätteri · ${source.length} characters",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            TextButton(onClick = {
-                source = sampleMarkdown
-                settled = sampleMarkdown
-                stripCode = false
-                demoteHeadings = false
-                customRenderers = false
-                clickedLink = null
-            }) { Text("Reset sample") }
+            TextButton(
+                onClick = {
+                    source = sampleMarkdown
+                    settled = sampleMarkdown
+                    stripCode = false
+                    demoteHeadings = false
+                    customRenderers = false
+                    clickedLink = null
+                },
+            ) {
+                Text("Reset sample")
+            }
         }
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             FilterChip(stripCode, { stripCode = !stripCode }, label = { Text("Strip inline code") })
-            FilterChip(demoteHeadings, { demoteHeadings = !demoteHeadings }, label = { Text("Demote headings") })
-            FilterChip(customRenderers, { customRenderers = !customRenderers }, label = { Text("Custom renderers") })
+            FilterChip(
+                demoteHeadings,
+                { demoteHeadings = !demoteHeadings },
+                label = { Text("Demote headings") },
+            )
+            FilterChip(
+                customRenderers,
+                { customRenderers = !customRenderers },
+                label = { Text("Custom renderers") },
+            )
         }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val wide = maxWidth >= 900.dp
-            val panel = if (wide && selected == PlaygroundTab.Editor) PlaygroundTab.Preview else selected
+            val panel =
+                if (wide && selected == PlaygroundTab.Editor) PlaygroundTab.Preview else selected
             if (wide) {
                 Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    SourceEditor(source, { if (it.length <= 64_000) source = it }, Modifier.weight(1f).fillMaxHeight())
-                    Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        PlaygroundTabs(panel, listOf(PlaygroundTab.Preview, PlaygroundTab.Ast)) { tabIndex = it.ordinal }
-                        ResultPanel(panel, result, hastResult, astMode, { astModeIndex = it.ordinal },
-                            customRenderers, clickedLink, { clickedLink = it }, Modifier.weight(1f).fillMaxWidth())
+                    SourceEditor(
+                        source,
+                        { if (it.length <= 64_000) source = it },
+                        Modifier.weight(1f).fillMaxHeight(),
+                    )
+                    Column(
+                        Modifier.weight(1f).fillMaxHeight(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        PlaygroundTabs(panel, listOf(PlaygroundTab.Preview, PlaygroundTab.Ast)) {
+                            tabIndex = it.ordinal
+                        }
+                        ResultPanel(
+                            panel,
+                            result,
+                            hastResult,
+                            astMode,
+                            { astModeIndex = it.ordinal },
+                            customRenderers,
+                            clickedLink,
+                            { clickedLink = it },
+                            Modifier.weight(1f).fillMaxWidth(),
+                        )
                     }
                 }
             } else {
                 Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     PlaygroundTabs(panel, PlaygroundTab.entries) { tabIndex = it.ordinal }
                     if (panel == PlaygroundTab.Editor) {
-                        SourceEditor(source, { if (it.length <= 64_000) source = it }, Modifier.weight(1f).fillMaxWidth())
+                        SourceEditor(
+                            source,
+                            { if (it.length <= 64_000) source = it },
+                            Modifier.weight(1f).fillMaxWidth(),
+                        )
                     } else {
-                        ResultPanel(panel, result, hastResult, astMode, { astModeIndex = it.ordinal },
-                            customRenderers, clickedLink, { clickedLink = it }, Modifier.weight(1f).fillMaxWidth())
+                        ResultPanel(
+                            panel,
+                            result,
+                            hastResult,
+                            astMode,
+                            { astModeIndex = it.ordinal },
+                            customRenderers,
+                            clickedLink,
+                            { clickedLink = it },
+                            Modifier.weight(1f).fillMaxWidth(),
+                        )
                     }
                 }
             }
@@ -178,8 +235,15 @@ internal fun MarkdownPreview(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun PlaygroundTabs(selected: PlaygroundTab, tabs: List<PlaygroundTab>, onSelect: (PlaygroundTab) -> Unit) {
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+private fun PlaygroundTabs(
+    selected: PlaygroundTab,
+    tabs: List<PlaygroundTab>,
+    onSelect: (PlaygroundTab) -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         tabs.forEach { tab ->
             FilterChip(selected == tab, { onSelect(tab) }, label = { Text(tab.label) })
         }
@@ -212,8 +276,11 @@ private fun ResultPanel(
     val root = result.getOrNull()
     if (root == null) {
         Card(modifier) {
-            Text("Parse failed: ${result.exceptionOrNull()?.message.orEmpty()}",
-                Modifier.padding(16.dp), color = MaterialTheme.colorScheme.error)
+            Text(
+                "Parse failed: ${result.exceptionOrNull()?.message.orEmpty()}",
+                Modifier.padding(16.dp),
+                color = MaterialTheme.colorScheme.error,
+            )
         }
         return
     }
@@ -226,22 +293,35 @@ private fun ResultPanel(
                     FilterChip(mode == it, { onMode(it) }, label = { Text(it.name) })
                 }
             }
-            val rows = remember(root, hastResult, mode) {
-                if (mode == AstMode.MDAST) inspect(root)
-                else hastResult?.getOrNull()?.let(::inspect).orEmpty()
-            }
+            val rows =
+                remember(root, hastResult, mode) {
+                    if (mode == AstMode.MDAST) inspect(root)
+                    else hastResult?.getOrNull()?.let(::inspect).orEmpty()
+                }
             if (mode == AstMode.HAST && hastResult?.isFailure == true) {
-                Text("HAST conversion failed: ${hastResult.exceptionOrNull()?.message.orEmpty()}", color = MaterialTheme.colorScheme.error)
+                Text(
+                    "HAST conversion failed: ${hastResult.exceptionOrNull()?.message.orEmpty()}",
+                    color = MaterialTheme.colorScheme.error,
+                )
             } else {
                 Card(Modifier.weight(1f).fillMaxWidth()) {
                     SelectionContainer(
                         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Text("${rows.size} shown nodes", style = MaterialTheme.typography.labelMedium)
+                            Text(
+                                "${rows.size} shown nodes",
+                                style = MaterialTheme.typography.labelMedium,
+                            )
                             for (row in rows) {
-                                Text(row.label, Modifier.padding(start = (row.depth.coerceAtMost(12) * 12).dp),
-                                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace))
+                                Text(
+                                    row.label,
+                                    Modifier.padding(start = (row.depth.coerceAtMost(12) * 12).dp),
+                                    style =
+                                        MaterialTheme.typography.bodySmall.copy(
+                                            fontFamily = FontFamily.Monospace,
+                                        ),
+                                )
                             }
                         }
                     }
@@ -252,7 +332,13 @@ private fun ResultPanel(
 }
 
 @Composable
-private fun PreviewPane(root: MdRoot, custom: Boolean, clickedLink: String?, onLink: (String) -> Unit, modifier: Modifier) {
+private fun PreviewPane(
+    root: MdRoot,
+    custom: Boolean,
+    clickedLink: String?,
+    onLink: (String) -> Unit,
+    modifier: Modifier,
+) {
     val outline = remember(root) { HeadingOutline.from(root) }
     val navigation = rememberHeadingNavigationState(outline)
     var showOutline by rememberSaveable { mutableStateOf(false) }
@@ -260,12 +346,27 @@ private fun PreviewPane(root: MdRoot, custom: Boolean, clickedLink: String?, onL
     val renderers = remember(custom) { playgroundRenderers(custom) }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            FilterChip(showOutline, { showOutline = !showOutline }, label = { Text("On this page") })
+            FilterChip(
+                showOutline,
+                { showOutline = !showOutline },
+                label = { Text("On this page") },
+            )
             clickedLink?.let {
-                Text("Link requested: $it", Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.labelSmall)
+                Text(
+                    "Link requested: $it",
+                    Modifier.weight(1f).padding(start = 8.dp),
+                    style = MaterialTheme.typography.labelSmall,
+                )
             }
         }
-        if (showOutline) HeadingToc(outline, navigation, Modifier.fillMaxWidth().heightIn(max = 170.dp).verticalScroll(rememberScrollState()))
+        if (showOutline)
+            HeadingToc(
+                outline,
+                navigation,
+                Modifier.fillMaxWidth()
+                    .heightIn(max = 170.dp)
+                    .verticalScroll(rememberScrollState()),
+            )
         Surface(
             color = MaterialTheme.colorScheme.surfaceContainerLow,
             shape = MaterialTheme.shapes.medium,
@@ -288,7 +389,13 @@ private fun PreviewPane(root: MdRoot, custom: Boolean, clickedLink: String?, onL
 private fun playgroundRenderers(custom: Boolean): SatteriRenderers = SatteriRenderers {
     if (custom) {
         inline<MdInlineCode> { node, scope ->
-            scope.styled(SpanStyle(background = scope.codeBackground, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)) {
+            scope.styled(
+                SpanStyle(
+                    background = scope.codeBackground,
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.Bold,
+                ),
+            ) {
                 append("‹" + node.value + "›")
             }
         }
@@ -303,9 +410,18 @@ private fun playgroundRenderers(custom: Boolean): SatteriRenderers = SatteriRend
             }
         }
         block<MdCode> { node, scope ->
-            Surface(color = MaterialTheme.colorScheme.tertiaryContainer, shape = MaterialTheme.shapes.medium) {
-                Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Custom code block · ${node.language ?: "text"}", style = MaterialTheme.typography.labelLarge)
+            Surface(
+                color = MaterialTheme.colorScheme.tertiaryContainer,
+                shape = MaterialTheme.shapes.medium,
+            ) {
+                Column(
+                    Modifier.fillMaxWidth().padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        "Custom code block · ${node.language ?: "text"}",
+                        style = MaterialTheme.typography.labelLarge,
+                    )
                     scope.Default()
                 }
             }
@@ -313,23 +429,36 @@ private fun playgroundRenderers(custom: Boolean): SatteriRenderers = SatteriRend
     }
 }
 
-internal fun sampleProcessor(stripCode: Boolean, demoteHeadings: Boolean = false): Satteri = Satteri {
-    parser {
-        positions = true
-        gfm { footnotes = true }
-        frontmatter { yaml = true }
-        math { singleDollarText = true }
-        directives { container = true; leaf = true; text = false }
-        definitionLists = true
-        superscript = true
-        subscript = true
-        attributes = true
+internal fun sampleProcessor(stripCode: Boolean, demoteHeadings: Boolean = false): Satteri =
+    Satteri {
+        parser {
+            positions = true
+            gfm { footnotes = true }
+            frontmatter { yaml = true }
+            math { singleDollarText = true }
+            directives {
+                container = true
+                leaf = true
+                text = false
+            }
+            definitionLists = true
+            superscript = true
+            subscript = true
+            attributes = true
+        }
+        mdast(obsidianCallouts())
+        if (stripCode)
+            mdast(
+                defineMdastPlugin("strip-inline-code") {
+                    inlineCode { node, context -> context.replaceNode(node, MdText(node.value)) }
+                },
+            )
+        if (demoteHeadings)
+            mdast(
+                defineMdastPlugin("demote-headings") {
+                    heading { node, context ->
+                        context.setField(node, MdHeading::depth, (node.depth + 1).coerceAtMost(6))
+                    }
+                },
+            )
     }
-    mdast(obsidianCallouts())
-    if (stripCode) mdast(defineMdastPlugin("strip-inline-code") {
-        inlineCode { node, context -> context.replaceNode(node, MdText(node.value)) }
-    })
-    if (demoteHeadings) mdast(defineMdastPlugin("demote-headings") {
-        heading { node, context -> context.setField(node, MdHeading::depth, (node.depth + 1).coerceAtMost(6)) }
-    })
-}

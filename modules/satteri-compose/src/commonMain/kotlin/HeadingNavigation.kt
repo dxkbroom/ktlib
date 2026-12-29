@@ -36,14 +36,16 @@ public data class HeadingEntry(
 )
 
 /** Source-order inventory, including headings inside quotes, lists, and directives. */
-public class HeadingOutline private constructor(
+public class HeadingOutline
+private constructor(
     private val root: MdRoot,
     public val entries: List<HeadingEntry>,
 ) {
     internal fun matches(document: MdRoot): Boolean = root === document
 
-    public fun entryFor(heading: MdHeading): HeadingEntry? =
-        entries.firstOrNull { it.heading === heading }
+    public fun entryFor(heading: MdHeading): HeadingEntry? = entries.firstOrNull {
+        it.heading === heading
+    }
 
     /** Resolve only same-document fragment links, never full URLs containing a fragment. */
     public fun resolveFragment(url: String): HeadingEntry? {
@@ -59,14 +61,30 @@ public class HeadingOutline private constructor(
             fun visit(node: MdNode, path: List<Int>) {
                 if (node is MdHeading) {
                     val title = inlinePlainText(node.children).trim()
-                    val explicit = ((node.metadata.data?.get("hProperties") as? JsonObject)?.get("id") as? JsonPrimitive)
-                        ?.takeIf { it.isString }?.content
-                        ?.takeIf { it.isNotBlank() && it.none { char -> char.isWhitespace() || char == '#' || char.code < 32 } }
+                    val explicit =
+                        ((node.metadata.data?.get("hProperties") as? JsonObject)?.get("id")
+                                as? JsonPrimitive)
+                            ?.takeIf { it.isString }
+                            ?.content
+                            ?.takeIf {
+                                it.isNotBlank() &&
+                                    it.none { char ->
+                                        char.isWhitespace() || char == '#' || char.code < 32
+                                    }
+                            }
                     val base = explicit ?: headingSlug(title)
                     var id = base
                     var suffix = 2
                     while (!used.add(id)) id = "$base-${suffix++}"
-                    entries.add(HeadingEntry(id, title.ifEmpty { "Untitled heading" }, node.depth, path, node))
+                    entries.add(
+                        HeadingEntry(
+                            id,
+                            title.ifEmpty { "Untitled heading" },
+                            node.depth,
+                            path,
+                            node,
+                        ),
+                    )
                 }
                 nodeChildren(node).forEachIndexed { index, child -> visit(child, path + index) }
             }
@@ -93,7 +111,8 @@ private fun decodeFragment(value: String): String? = runCatching {
             append(bytes.toByteArray().decodeToString(throwOnInvalidSequence = true))
         }
     }
-}.getOrNull()
+}
+    .getOrNull()
 
 /** Locale-independent, Unicode-friendly anchor slug. A non-letter/digit run is one separator. */
 public fun headingSlug(title: String): String = buildString {
@@ -108,35 +127,37 @@ public fun headingSlug(title: String): String = buildString {
             else -> separator = true
         }
     }
-}.ifEmpty { "heading" }
-
-internal fun nodeChildren(node: MdNode): List<MdNode> = when (node) {
-    is MdRoot -> node.children
-    is MdParagraph -> node.children
-    is MdHeading -> node.children
-    is MdBlockQuote -> node.children
-    is MdList -> node.items
-    is MdListItem -> node.children
-    is MdTable -> node.rows
-    is MdTableRow -> node.cells
-    is MdTableCell -> node.children
-    is MdDescriptionList -> node.children
-    is MdDescriptionTerm -> node.children
-    is MdDescriptionDetails -> node.children
-    is MdFootnoteDefinition -> node.children
-    is MdContainerDirective -> node.children
-    is MdLeafDirective -> node.children
-    is MdTextDirective -> node.children
-    is MdLink -> node.children
-    is MdLinkReference -> node.children
-    is MdStrong -> node.children
-    is MdEmphasis -> node.children
-    is MdDelete -> node.children
-    is MdSuperscript -> node.children
-    is MdSubscript -> node.children
-    is MdCustom -> node.children.orEmpty()
-    else -> emptyList()
 }
+    .ifEmpty { "heading" }
+
+internal fun nodeChildren(node: MdNode): List<MdNode> =
+    when (node) {
+        is MdRoot -> node.children
+        is MdParagraph -> node.children
+        is MdHeading -> node.children
+        is MdBlockQuote -> node.children
+        is MdList -> node.items
+        is MdListItem -> node.children
+        is MdTable -> node.rows
+        is MdTableRow -> node.cells
+        is MdTableCell -> node.children
+        is MdDescriptionList -> node.children
+        is MdDescriptionTerm -> node.children
+        is MdDescriptionDetails -> node.children
+        is MdFootnoteDefinition -> node.children
+        is MdContainerDirective -> node.children
+        is MdLeafDirective -> node.children
+        is MdTextDirective -> node.children
+        is MdLink -> node.children
+        is MdLinkReference -> node.children
+        is MdStrong -> node.children
+        is MdEmphasis -> node.children
+        is MdDelete -> node.children
+        is MdSuperscript -> node.children
+        is MdSubscript -> node.children
+        is MdCustom -> node.children.orEmpty()
+        else -> emptyList()
+    }
 
 internal fun inlinePlainText(nodes: List<MdInline>): String = buildString {
     fun appendNode(node: MdNode) {
@@ -149,14 +170,18 @@ internal fun inlinePlainText(nodes: List<MdInline>): String = buildString {
             is MdImageReference -> append(node.alt.orEmpty())
             is MdFootnoteReference -> append(node.label ?: node.identifier)
             is MdBreak -> append(' ')
-            is MdCustom -> if (node.children == null) append(node.value.orEmpty()) else node.children.forEach(::appendNode)
+            is MdCustom ->
+                if (node.children == null) append(node.value.orEmpty())
+                else node.children.forEach(::appendNode)
             else -> nodeChildren(node).forEach(::appendNode)
         }
     }
     nodes.forEach(::appendNode)
 }
 
-/** Document-scoped relocation controller. A scrollable Compose parent supplies actual positioning. */
+/**
+ * Document-scoped relocation controller. A scrollable Compose parent supplies actual positioning.
+ */
 public class HeadingNavigationState internal constructor(public val outline: HeadingOutline) {
     private val requesters = mutableMapOf<String, BringIntoViewRequester>()
     private val revealers = mutableMapOf<String, MutableList<() -> Unit>>()
@@ -176,7 +201,7 @@ public class HeadingNavigationState internal constructor(public val outline: Hea
             val actions = revealers[key]?.toList().orEmpty()
             if (actions.isEmpty()) return false
             actions.forEach { it() }
-            withFrameNanos { }
+            withFrameNanos {}
         }
         return false
     }
@@ -189,7 +214,9 @@ public class HeadingNavigationState internal constructor(public val outline: Hea
         return anchor(entry)
     }
 
-    /** Exact entry overload for renderers that render the same heading instance at multiple paths. */
+    /**
+     * Exact entry overload for renderers that render the same heading instance at multiple paths.
+     */
     @Composable
     public fun anchor(entry: HeadingEntry): Modifier {
         val requester = remember(this, entry.id) { BringIntoViewRequester() }
@@ -221,15 +248,18 @@ public class HeadingNavigationState internal constructor(public val outline: Hea
     /** Register a native fold revealer for descendant headings while a callout is composed. */
     @Composable
     internal fun revealDescendants(node: MdNode, reveal: () -> Unit) {
-        val ids = remember(this, node) {
-            val headings = mutableListOf<MdHeading>()
-            fun collect(child: MdNode) {
-                if (child is MdHeading) headings.add(child)
-                nodeChildren(child).forEach(::collect)
+        val ids =
+            remember(this, node) {
+                val headings = mutableListOf<MdHeading>()
+                fun collect(child: MdNode) {
+                    if (child is MdHeading) headings.add(child)
+                    nodeChildren(child).forEach(::collect)
+                }
+                collect(node)
+                outline.entries
+                    .filter { entry -> headings.any { it === entry.heading } }
+                    .map { it.id }
             }
-            collect(node)
-            outline.entries.filter { entry -> headings.any { it === entry.heading } }.map { it.id }
-        }
         DisposableEffect(this, ids, reveal) {
             for (id in ids) revealers.getOrPut(id) { mutableListOf() }.add(reveal)
             onDispose {
@@ -259,8 +289,10 @@ public fun HeadingToc(
         for (entry in outline.entries) {
             TextButton(
                 onClick = { scope.launch { navigation.navigateTo(entry.id) } },
-                modifier = Modifier.fillMaxWidth().padding(start = ((entry.depth - minimumDepth) * 12).dp)
-                    .semantics { selected = navigation.selectedId == entry.id },
+                modifier =
+                    Modifier.fillMaxWidth()
+                        .padding(start = ((entry.depth - minimumDepth) * 12).dp)
+                        .semantics { selected = navigation.selectedId == entry.id },
             ) {
                 Text(entry.title, modifier = Modifier.fillMaxWidth())
             }

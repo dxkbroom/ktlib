@@ -33,6 +33,7 @@ data class SatteriMarkdownStyle(
         require(headings.size == 6) { "Supply one style per Markdown heading depth" }
         require(tableMinColumnWidth > 0.dp)
     }
+
     fun heading(depth: Int): TextStyle = headings[depth.coerceIn(1, 6) - 1]
 }
 
@@ -45,14 +46,16 @@ object SatteriMarkdownDefaults {
             body = typography.bodyLarge,
             smallBody = typography.bodyMedium,
             label = typography.labelLarge,
-            headings = listOf(
-                typography.headlineLarge,
-                typography.headlineMedium,
-                typography.headlineSmall,
-                typography.titleLarge,
-                typography.titleMedium,
-                typography.titleSmall,
-            ).map { it.copy(fontWeight = FontWeight.SemiBold) },
+            headings =
+                listOf(
+                        typography.headlineLarge,
+                        typography.headlineMedium,
+                        typography.headlineSmall,
+                        typography.titleLarge,
+                        typography.titleMedium,
+                        typography.titleSmall,
+                    )
+                    .map { it.copy(fontWeight = FontWeight.SemiBold) },
             linkColor = color.primary,
             panelColor = color.surfaceVariant,
             panelContentColor = color.onSurfaceVariant,

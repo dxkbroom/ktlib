@@ -87,10 +87,10 @@ import io.github.dxkbroom.satteri.isSafeLink
  * Displays an already parsed and transformed MDAST document as native Compose UI.
  *
  * Links never open a browser automatically. A supplied [navigation] handles known local heading
- * fragments. Other safe destinations go to [onLinkClick]; executable schemes are plain text.
- * An Obsidian callout transformed by the opt-in plugin uses the native default callout card.
- * Raw HTML and code fences are literal, not executable content. Images render their alternative
- * text rather than fetching remote resources.
+ * fragments. Other safe destinations go to [onLinkClick]; executable schemes are plain text. An
+ * Obsidian callout transformed by the opt-in plugin uses the native default callout card. Raw HTML
+ * and code fences are literal, not executable content. Images render their alternative text rather
+ * than fetching remote resources.
  */
 @Composable
 public fun SatteriMarkdown(
@@ -150,15 +150,18 @@ private class MarkdownRenderer(
             if (customRenderer == null) {
                 default()
             } else {
-                customRenderer(node, SatteriBlockScope(
-                    style = style,
-                    modifier = Modifier,
-                    default = default,
-                    blocks = { children -> Blocks(children, onLinkClick) },
-                    inline = { children, textStyle, innerModifier ->
-                        InlineText(children, textStyle, innerModifier, onLinkClick)
-                    },
-                ))
+                customRenderer(
+                    node,
+                    SatteriBlockScope(
+                        style = style,
+                        modifier = Modifier,
+                        default = default,
+                        blocks = { children -> Blocks(children, onLinkClick) },
+                        inline = { children, textStyle, innerModifier ->
+                            InlineText(children, textStyle, innerModifier, onLinkClick)
+                        },
+                    ),
+                )
             }
         }
     }
@@ -192,8 +195,7 @@ private class MarkdownRenderer(
                     onLinkClick,
                 )
             }
-            is MdParagraph ->
-                InlineText(block.children, style.body, onLinkClick = onLinkClick)
+            is MdParagraph -> InlineText(block.children, style.body, onLinkClick = onLinkClick)
             is MdBlockQuote -> {
                 val callout = calloutInfo(block)
                 if (callout != null) {
@@ -218,7 +220,10 @@ private class MarkdownRenderer(
             }
             is MdList -> {
                 Column(
-                    verticalArrangement = Arrangement.spacedBy(if (block.spread) style.looseListSpacing else style.tightListSpacing),
+                    verticalArrangement =
+                        Arrangement.spacedBy(
+                            if (block.spread) style.looseListSpacing else style.tightListSpacing,
+                        ),
                 ) {
                     for ((index, item) in block.items.withIndex()) {
                         RenderNode(item, onLinkClick, Modifier.fillMaxWidth()) {
@@ -228,17 +233,22 @@ private class MarkdownRenderer(
                                     true,
                                     false -> ""
                                     null ->
-                                        if (block.ordered) "${(block.start ?: 1L) + index}." else "•"
+                                        if (block.ordered) "${(block.start ?: 1L) + index}."
+                                        else "•"
                                 }
                             val markerModifier =
                                 when (item.checked) {
-                                    true -> Modifier.semantics { contentDescription = "Completed task" }
+                                    true ->
+                                        Modifier.semantics { contentDescription = "Completed task" }
                                     false ->
-                                        Modifier.semantics { contentDescription = "Incomplete task" }
+                                        Modifier.semantics {
+                                            contentDescription = "Incomplete task"
+                                        }
                                     null -> Modifier
                                 }
                             Row(
-                                horizontalArrangement = Arrangement.spacedBy(style.listMarkerSpacing),
+                                horizontalArrangement =
+                                    Arrangement.spacedBy(style.listMarkerSpacing),
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
                                 if (checked == null) {
@@ -257,7 +267,10 @@ private class MarkdownRenderer(
                                 Column(
                                     Modifier.weight(1f),
                                     verticalArrangement =
-                                        Arrangement.spacedBy(if (item.spread) style.looseListSpacing else style.tightListSpacing),
+                                        Arrangement.spacedBy(
+                                            if (item.spread) style.looseListSpacing
+                                            else style.tightListSpacing,
+                                        ),
                                 ) {
                                     for (child in item.children) MarkdownBlock(child, onLinkClick)
                                 }
@@ -286,7 +299,10 @@ private class MarkdownRenderer(
                                     style.body,
                                     onLinkClick = onLinkClick,
                                 )
-                            else -> RenderNode(child, onLinkClick) { Text(plainNode(child), style = style.body) }
+                            else ->
+                                RenderNode(child, onLinkClick) {
+                                    Text(plainNode(child), style = style.body)
+                                }
                         }
                     }
                 }
@@ -315,11 +331,18 @@ private class MarkdownRenderer(
                                     )
                                 is MdDescriptionDetails ->
                                     Column(
-                                        modifier = Modifier.padding(start = style.descriptionIndent),
+                                        modifier =
+                                            Modifier.padding(start = style.descriptionIndent),
                                         verticalArrangement =
-                                            Arrangement.spacedBy(if (item.spread) style.looseListSpacing else style.tightListSpacing),
+                                            Arrangement.spacedBy(
+                                                if (item.spread) style.looseListSpacing
+                                                else style.tightListSpacing,
+                                            ),
                                     ) {
-                                        for (child in item.children) MarkdownBlock(child, onLinkClick)
+                                        for (child in item.children) MarkdownBlock(
+                                            child,
+                                            onLinkClick,
+                                        )
                                     }
                             }
                         }
@@ -351,12 +374,19 @@ private class MarkdownRenderer(
         val columns = table.rows.maxOfOrNull { it.cells.size } ?: 0
         if (columns == 0) return
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val cellWidth = if (maxWidth == Dp.Infinity) style.tableMinColumnWidth else
-                maxOf(style.tableMinColumnWidth, maxWidth / columns)
+            val cellWidth =
+                if (maxWidth == Dp.Infinity) style.tableMinColumnWidth
+                else maxOf(style.tableMinColumnWidth, maxWidth / columns)
             Column(Modifier.horizontalScroll(rememberScrollState()).width(cellWidth * columns)) {
                 for ((index, row) in table.rows.withIndex()) {
                     RenderNode(row, onLinkClick, Modifier.fillMaxWidth()) {
-                        MarkdownTableRow(row.cells, table.alignments, index == 0, cellWidth, onLinkClick)
+                        MarkdownTableRow(
+                            row.cells,
+                            table.alignments,
+                            index == 0,
+                            cellWidth,
+                            onLinkClick,
+                        )
                     }
                     HorizontalDivider()
                 }
@@ -381,7 +411,11 @@ private class MarkdownRenderer(
                         MdTableAlignment.Right -> TextAlign.Right
                         null -> TextAlign.Start
                     }
-                RenderNode(cell, onLinkClick, Modifier.width(cellWidth).padding(style.tableCellPadding)) {
+                RenderNode(
+                    cell,
+                    onLinkClick,
+                    Modifier.width(cellWidth).padding(style.tableCellPadding),
+                ) {
                     InlineText(
                         cell.children,
                         style.smallBody.copy(
@@ -420,7 +454,14 @@ private class MarkdownRenderer(
         onLinkClick: ((String) -> Unit)?,
     ) {
         val text =
-            inlineText(children, style.linkColor, style.inlineCodeBackground, onLinkClick, definitions, renderers)
+            inlineText(
+                children,
+                style.linkColor,
+                style.inlineCodeBackground,
+                onLinkClick,
+                definitions,
+                renderers,
+            )
         Text(text, modifier, style = textStyle)
     }
 }
@@ -449,12 +490,32 @@ private fun AnnotatedString.Builder.appendInlines(
     renderers: SatteriRenderers,
 ) {
     for (inline in children) {
-        val default = { appendInlineDefault(inline, linkColor, codeBackground, onLinkClick, definitions, renderers) }
+        val default = {
+            appendInlineDefault(
+                inline,
+                linkColor,
+                codeBackground,
+                onLinkClick,
+                definitions,
+                renderers,
+            )
+        }
         val customRenderer = renderers.inline(inline)
         if (customRenderer == null) default()
-        else customRenderer(inline, SatteriInlineScope(this, linkColor, codeBackground, default) {
-            appendInlines(it, linkColor, codeBackground, onLinkClick, definitions, renderers)
-        })
+        else
+            customRenderer(
+                inline,
+                SatteriInlineScope(this, linkColor, codeBackground, default) {
+                    appendInlines(
+                        it,
+                        linkColor,
+                        codeBackground,
+                        onLinkClick,
+                        definitions,
+                        renderers,
+                    )
+                },
+            )
     }
 }
 
@@ -466,151 +527,180 @@ private fun AnnotatedString.Builder.appendInlineDefault(
     definitions: Map<String, MdDefinition>,
     renderers: SatteriRenderers,
 ) {
-        when (inline) {
-            is MdText ->
-                append(inline.value.replace("\r\n", " ").replace('\n', ' ').replace('\r', ' '))
-            is MdBreak -> append('\n')
-            is MdInlineCode ->
-                withStyle(
-                    SpanStyle(fontFamily = FontFamily.Monospace, background = codeBackground),
-                ) {
-                    append(inline.value)
-                }
-            is MdEmphasis ->
-                withStyle(SpanStyle(fontStyle = FontStyle.Italic)) {
-                    appendInlines(
-                        inline.children,
-                        linkColor,
-                        codeBackground,
-                        onLinkClick,
-                        definitions,
-                        renderers,
-                    )
-                }
-            is MdStrong ->
-                withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
-                    appendInlines(
-                        inline.children,
-                        linkColor,
-                        codeBackground,
-                        onLinkClick,
-                        definitions,
-                        renderers,
-                    )
-                }
-            is MdDelete ->
-                withStyle(SpanStyle(textDecoration = TextDecoration.LineThrough)) {
-                    appendInlines(
-                        inline.children,
-                        linkColor,
-                        codeBackground,
-                        onLinkClick,
-                        definitions,
-                        renderers,
-                    )
-                }
-            is MdLink -> {
-                if (onLinkClick != null && isSafeLink(inline.url)) {
-                    withLink(
-                        LinkAnnotation.Clickable(
-                            tag = inline.url,
-                            styles =
-                                TextLinkStyles(
-                                    style =
-                                        SpanStyle(
-                                            color = linkColor,
-                                            textDecoration = TextDecoration.Underline,
-                                        ),
-                                ),
-                            linkInteractionListener = { onLinkClick(inline.url) },
-                        ),
-                    ) {
-                        appendInlines(inline.children, linkColor, codeBackground, null, definitions, renderers)
-                    }
-                } else appendInlines(inline.children, linkColor, codeBackground, null, definitions, renderers)
+    when (inline) {
+        is MdText -> append(inline.value.replace("\r\n", " ").replace('\n', ' ').replace('\r', ' '))
+        is MdBreak -> append('\n')
+        is MdInlineCode ->
+            withStyle(
+                SpanStyle(fontFamily = FontFamily.Monospace, background = codeBackground),
+            ) {
+                append(inline.value)
             }
-            is MdLinkReference -> {
-                val definition = definitions[inline.identifier]
-                if (definition != null) {
-                    appendInlineDefault(
-                        MdLink(definition.url, definition.title, inline.children),
-                        linkColor,
-                        codeBackground,
-                        onLinkClick,
-                        definitions,
-                        renderers,
-                    )
-                } else appendInlines(inline.children, linkColor, codeBackground, null, definitions, renderers)
+        is MdEmphasis ->
+            withStyle(SpanStyle(fontStyle = FontStyle.Italic)) {
+                appendInlines(
+                    inline.children,
+                    linkColor,
+                    codeBackground,
+                    onLinkClick,
+                    definitions,
+                    renderers,
+                )
             }
-            is MdImage -> append(inline.alt.orEmpty().ifBlank { "Image" })
-            is MdImageReference -> append(inline.alt.orEmpty().ifBlank { "Image" })
-            is MdCustom -> {
-                withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(inline.name) }
-                inline.value?.let {
-                    append(": ")
-                    append(it)
-                }
-                for (child in inline.children.orEmpty()) {
-                    append(" ")
-                    if (child is MdInline) {
-                        appendInlines(
-                            listOf(child),
-                            linkColor,
-                            codeBackground,
-                            onLinkClick,
-                            definitions,
-                            renderers,
-                        )
-                    } else append(plainNode(child))
-                }
+        is MdStrong ->
+            withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
+                appendInlines(
+                    inline.children,
+                    linkColor,
+                    codeBackground,
+                    onLinkClick,
+                    definitions,
+                    renderers,
+                )
             }
-            is MdInlineHtml -> append(inline.value)
-            is MdInlineMath ->
-                withStyle(
-                    SpanStyle(fontFamily = FontFamily.Monospace, background = codeBackground),
-                ) {
-                    append(inline.value)
-                }
-            is MdFootnoteReference ->
-                withStyle(
-                    SpanStyle(baselineShift = BaselineShift.Superscript, fontSize = 0.75.em),
-                ) {
-                    append("[${inline.label ?: inline.identifier}]")
-                }
-            is MdSuperscript ->
-                withStyle(
-                    SpanStyle(baselineShift = BaselineShift.Superscript, fontSize = 0.75.em),
+        is MdDelete ->
+            withStyle(SpanStyle(textDecoration = TextDecoration.LineThrough)) {
+                appendInlines(
+                    inline.children,
+                    linkColor,
+                    codeBackground,
+                    onLinkClick,
+                    definitions,
+                    renderers,
+                )
+            }
+        is MdLink -> {
+            if (onLinkClick != null && isSafeLink(inline.url)) {
+                withLink(
+                    LinkAnnotation.Clickable(
+                        tag = inline.url,
+                        styles =
+                            TextLinkStyles(
+                                style =
+                                    SpanStyle(
+                                        color = linkColor,
+                                        textDecoration = TextDecoration.Underline,
+                                    ),
+                            ),
+                        linkInteractionListener = { onLinkClick(inline.url) },
+                    ),
                 ) {
                     appendInlines(
                         inline.children,
                         linkColor,
                         codeBackground,
-                        onLinkClick,
+                        null,
                         definitions,
                         renderers,
                     )
                 }
-            is MdSubscript ->
-                withStyle(
-                    SpanStyle(baselineShift = BaselineShift.Subscript, fontSize = 0.75.em),
-                ) {
+            } else
+                appendInlines(
+                    inline.children,
+                    linkColor,
+                    codeBackground,
+                    null,
+                    definitions,
+                    renderers,
+                )
+        }
+        is MdLinkReference -> {
+            val definition = definitions[inline.identifier]
+            if (definition != null) {
+                appendInlineDefault(
+                    MdLink(definition.url, definition.title, inline.children),
+                    linkColor,
+                    codeBackground,
+                    onLinkClick,
+                    definitions,
+                    renderers,
+                )
+            } else
+                appendInlines(
+                    inline.children,
+                    linkColor,
+                    codeBackground,
+                    null,
+                    definitions,
+                    renderers,
+                )
+        }
+        is MdImage -> append(inline.alt.orEmpty().ifBlank { "Image" })
+        is MdImageReference -> append(inline.alt.orEmpty().ifBlank { "Image" })
+        is MdCustom -> {
+            withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(inline.name) }
+            inline.value?.let {
+                append(": ")
+                append(it)
+            }
+            for (child in inline.children.orEmpty()) {
+                append(" ")
+                if (child is MdInline) {
                     appendInlines(
-                        inline.children,
+                        listOf(child),
                         linkColor,
                         codeBackground,
                         onLinkClick,
                         definitions,
                         renderers,
                     )
-                }
-            is MdTextDirective -> {
-                withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) {
-                    append(directiveLabel(inline.name, inline.attributes))
-                    if (inline.children.isNotEmpty()) append(": ")
-                }
-                appendInlines(inline.children, linkColor, codeBackground, onLinkClick, definitions, renderers)
+                } else append(plainNode(child))
             }
         }
+        is MdInlineHtml -> append(inline.value)
+        is MdInlineMath ->
+            withStyle(
+                SpanStyle(fontFamily = FontFamily.Monospace, background = codeBackground),
+            ) {
+                append(inline.value)
+            }
+        is MdFootnoteReference ->
+            withStyle(
+                SpanStyle(baselineShift = BaselineShift.Superscript, fontSize = 0.75.em),
+            ) {
+                append("[${inline.label ?: inline.identifier}]")
+            }
+        is MdSuperscript ->
+            withStyle(
+                SpanStyle(baselineShift = BaselineShift.Superscript, fontSize = 0.75.em),
+            ) {
+                appendInlines(
+                    inline.children,
+                    linkColor,
+                    codeBackground,
+                    onLinkClick,
+                    definitions,
+                    renderers,
+                )
+            }
+        is MdSubscript ->
+            withStyle(
+                SpanStyle(baselineShift = BaselineShift.Subscript, fontSize = 0.75.em),
+            ) {
+                appendInlines(
+                    inline.children,
+                    linkColor,
+                    codeBackground,
+                    onLinkClick,
+                    definitions,
+                    renderers,
+                )
+            }
+        is MdTextDirective -> {
+            withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) {
+                append(directiveLabel(inline.name, inline.attributes))
+                if (inline.children.isNotEmpty()) append(": ")
+            }
+            appendInlines(
+                inline.children,
+                linkColor,
+                codeBackground,
+                onLinkClick,
+                definitions,
+                renderers,
+            )
+        }
+    }
 }
 
 /** Definitions are lexical document metadata; duplicate identifiers retain the first definition. */

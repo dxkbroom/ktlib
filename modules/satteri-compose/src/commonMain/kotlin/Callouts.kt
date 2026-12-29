@@ -28,23 +28,45 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 /** Folding marker semantics taken from Obsidian's callout syntax. */
-public enum class CalloutFold { AlwaysOpen, InitiallyOpen, InitiallyClosed }
+public enum class CalloutFold {
+    AlwaysOpen,
+    InitiallyOpen,
+    InitiallyClosed,
+}
 
 /** Type identifier (including custom names), display title, and folding mode. */
 public data class CalloutInfo(val type: String, val title: String, val fold: CalloutFold) {
     public val styleType: String
-        get() = when (type.lowercase()) {
-            "abstract", "summary", "tldr" -> "abstract"
-            "tip", "hint", "important" -> "tip"
-            "success", "check", "done" -> "success"
-            "question", "help", "faq" -> "question"
-            "warning", "caution", "attention" -> "warning"
-            "failure", "fail", "missing" -> "failure"
-            "danger", "error" -> "danger"
-            "quote", "cite" -> "quote"
-            "info", "todo", "bug", "example" -> type.lowercase()
-            else -> "note"
-        }
+        get() =
+            when (type.lowercase()) {
+                "abstract",
+                "summary",
+                "tldr" -> "abstract"
+                "tip",
+                "hint",
+                "important" -> "tip"
+                "success",
+                "check",
+                "done" -> "success"
+                "question",
+                "help",
+                "faq" -> "question"
+                "warning",
+                "caution",
+                "attention" -> "warning"
+                "failure",
+                "fail",
+                "missing" -> "failure"
+                "danger",
+                "error" -> "danger"
+                "quote",
+                "cite" -> "quote"
+                "info",
+                "todo",
+                "bug",
+                "example" -> type.lowercase()
+                else -> "note"
+            }
 }
 
 private const val dataKey = "ktlib.callout"
@@ -53,7 +75,8 @@ private val marker = Regex("^\\[!([A-Za-z][A-Za-z0-9_-]*)\\]([+-])?[ \\t]*")
 /** Read only typed metadata produced by the plugin or explicitly constructed by the caller. */
 public fun calloutInfo(node: MdBlockQuote): CalloutInfo? {
     val data = node.metadata.data?.get(dataKey) as? JsonObject ?: return null
-    fun string(name: String): String? = (data[name] as? JsonPrimitive)?.takeIf { it.isString }?.content
+    fun string(name: String): String? =
+        (data[name] as? JsonPrimitive)?.takeIf { it.isString }?.content
     val type = string("type") ?: return null
     val title = string("title") ?: return null
     val fold = CalloutFold.entries.firstOrNull { it.name == string("fold") } ?: return null
@@ -61,20 +84,21 @@ public fun calloutInfo(node: MdBlockQuote): CalloutInfo? {
 }
 
 /** Typed MDAST plugin: recognizes a literal marker on the first line of an actual blockquote. */
-public fun obsidianCallouts(): MdastPlugin = defineMdastPlugin("ktlib-obsidian-callouts") {
-    blockQuote { node, context ->
-        val transformed = transformCallout(node) ?: return@blockQuote
-        // Edit only the marker paragraph plus the quote's metadata. Replacing the
-        // entire ancestor would compete with a nested callout's postorder edits.
-        context.setData(node, transformed.metadata.data)
-        val markerParagraph = node.children.first()
-        if (transformed.children.size == node.children.size) {
-            context.replaceNode(markerParagraph, transformed.children.first())
-        } else {
-            context.removeNode(markerParagraph)
+public fun obsidianCallouts(): MdastPlugin =
+    defineMdastPlugin("ktlib-obsidian-callouts") {
+        blockQuote { node, context ->
+            val transformed = transformCallout(node) ?: return@blockQuote
+            // Edit only the marker paragraph plus the quote's metadata. Replacing the
+            // entire ancestor would compete with a nested callout's postorder edits.
+            context.setData(node, transformed.metadata.data)
+            val markerParagraph = node.children.first()
+            if (transformed.children.size == node.children.size) {
+                context.replaceNode(markerParagraph, transformed.children.first())
+            } else {
+                context.removeNode(markerParagraph)
+            }
         }
     }
-}
 
 internal fun transformCallout(node: MdBlockQuote): MdBlockQuote? {
     if (calloutInfo(node) != null) return null
@@ -82,14 +106,16 @@ internal fun transformCallout(node: MdBlockQuote): MdBlockQuote? {
     val initial = paragraph.children.firstOrNull() as? MdText ?: return null
     val match = marker.find(initial.value) ?: return null
     val type = match.groupValues[1].lowercase()
-    val fold = when (match.groupValues[2]) {
-        "+" -> CalloutFold.InitiallyOpen
-        "-" -> CalloutFold.InitiallyClosed
-        else -> CalloutFold.AlwaysOpen
-    }
+    val fold =
+        when (match.groupValues[2]) {
+            "+" -> CalloutFold.InitiallyOpen
+            "-" -> CalloutFold.InitiallyClosed
+            else -> CalloutFold.AlwaysOpen
+        }
     val tail = initial.value.substring(match.range.last + 1)
     val afterMarker = buildList {
-        if (tail.isNotEmpty()) add(initial.copy(value = tail, metadata = initial.metadata.copy(position = null)))
+        if (tail.isNotEmpty())
+            add(initial.copy(value = tail, metadata = initial.metadata.copy(position = null)))
         addAll(paragraph.children.drop(1))
     }
     val title = mutableListOf<MdInline>()
@@ -108,8 +134,20 @@ internal fun transformCallout(node: MdBlockQuote): MdBlockQuote? {
                 else {
                     val titlePart = inline.value.substring(0, newline).trimEnd('\r')
                     val bodyPart = inline.value.substring(newline + 1)
-                    if (titlePart.isNotEmpty()) title.add(inline.copy(value = titlePart, metadata = inline.metadata.copy(position = null)))
-                    if (bodyPart.isNotEmpty()) body.add(inline.copy(value = bodyPart, metadata = inline.metadata.copy(position = null)))
+                    if (titlePart.isNotEmpty())
+                        title.add(
+                            inline.copy(
+                                value = titlePart,
+                                metadata = inline.metadata.copy(position = null),
+                            ),
+                        )
+                    if (bodyPart.isNotEmpty())
+                        body.add(
+                            inline.copy(
+                                value = bodyPart,
+                                metadata = inline.metadata.copy(position = null),
+                            ),
+                        )
                     lineEnded = true
                 }
             }
@@ -120,14 +158,23 @@ internal fun transformCallout(node: MdBlockQuote): MdBlockQuote? {
     val info = CalloutInfo(type, inlinePlainText(title).trim().ifEmpty { defaultTitle }, fold)
     val data = buildJsonObject {
         node.metadata.data?.forEach { (key, value) -> put(key, value) }
-        put(dataKey, buildJsonObject {
-            put("type", info.type)
-            put("title", info.title)
-            put("fold", info.fold.name)
-        })
+        put(
+            dataKey,
+            buildJsonObject {
+                put("type", info.type)
+                put("title", info.title)
+                put("fold", info.fold.name)
+            },
+        )
     }
     val children = buildList {
-        if (body.isNotEmpty()) add(paragraph.copy(children = body, metadata = paragraph.metadata.copy(position = null)))
+        if (body.isNotEmpty())
+            add(
+                paragraph.copy(
+                    children = body,
+                    metadata = paragraph.metadata.copy(position = null),
+                ),
+            )
         addAll(node.children.drop(1))
     }
     return node.copy(children = children, metadata = node.metadata.copy(data = data))
@@ -142,37 +189,64 @@ public fun CalloutCard(
     node: MdBlockQuote? = null,
     content: @Composable () -> Unit,
 ) {
-    var expanded by rememberSaveable(info) { mutableStateOf(info.fold != CalloutFold.InitiallyClosed) }
+    var expanded by
+        rememberSaveable(info) { mutableStateOf(info.fold != CalloutFold.InitiallyClosed) }
     val foldable = info.fold != CalloutFold.AlwaysOpen
-    if (navigation != null && node != null && foldable) navigation.revealDescendants(node) { expanded = true }
+    if (navigation != null && node != null && foldable)
+        navigation.revealDescendants(node) { expanded = true }
     val colors = MaterialTheme.colorScheme
-    val background = when (info.styleType) {
-        "failure", "danger", "bug" -> colors.errorContainer
-        "tip", "success", "example" -> colors.tertiaryContainer
-        else -> colors.secondaryContainer
-    }
-    val foreground = when (info.styleType) {
-        "failure", "danger", "bug" -> colors.onErrorContainer
-        "tip", "success", "example" -> colors.onTertiaryContainer
-        else -> colors.onSecondaryContainer
-    }
-    Surface(color = background, contentColor = foreground, shape = MaterialTheme.shapes.medium, modifier = modifier.fillMaxWidth()) {
+    val background =
+        when (info.styleType) {
+            "failure",
+            "danger",
+            "bug" -> colors.errorContainer
+            "tip",
+            "success",
+            "example" -> colors.tertiaryContainer
+            else -> colors.secondaryContainer
+        }
+    val foreground =
+        when (info.styleType) {
+            "failure",
+            "danger",
+            "bug" -> colors.onErrorContainer
+            "tip",
+            "success",
+            "example" -> colors.onTertiaryContainer
+            else -> colors.onSecondaryContainer
+        }
+    Surface(
+        color = background,
+        contentColor = foreground,
+        shape = MaterialTheme.shapes.medium,
+        modifier = modifier.fillMaxWidth(),
+    ) {
         Column {
-            val header = if (foldable) Modifier.clickable(role = Role.Button) { expanded = !expanded }
-                .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" }
-            else Modifier
+            val header =
+                if (foldable)
+                    Modifier.clickable(role = Role.Button) { expanded = !expanded }
+                        .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" }
+                else Modifier
             Row(
                 header.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(info.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Text(
+                    info.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f),
+                )
                 if (foldable) Text(if (expanded) "▾" else "▸")
             }
-            if (expanded) Column(
-                Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) { content() }
+            if (expanded)
+                Column(
+                    Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    content()
+                }
         }
     }
 }

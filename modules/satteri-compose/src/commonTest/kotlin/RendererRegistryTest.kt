@@ -44,15 +44,22 @@ val RendererRegistryTest by testSuite {
             }
             inline<MdInlineCode> { node, scope ->
                 seen += "code"
-                scope.styled(SpanStyle(fontWeight = FontWeight.Bold)) { append(node.value.uppercase()) }
+                scope.styled(SpanStyle(fontWeight = FontWeight.Bold)) {
+                    append(node.value.uppercase())
+                }
             }
         }
-        val text = inlineText(
-            listOf(MdText("start "), MdEmphasis(listOf(MdInlineCode("inside"))), MdText(" end")),
-            Color.Blue,
-            Color.Gray,
-            renderers = renderers,
-        )
+        val text =
+            inlineText(
+                listOf(
+                    MdText("start "),
+                    MdEmphasis(listOf(MdInlineCode("inside"))),
+                    MdText(" end"),
+                ),
+                Color.Blue,
+                Color.Gray,
+                renderers = renderers,
+            )
         assertEquals("start [INSIDE] end", text.text)
         assertEquals(listOf("emphasis", "code"), seen)
         assertTrue(text.spanStyles.any { it.item.fontWeight == FontWeight.Bold })
@@ -62,6 +69,9 @@ val RendererRegistryTest by testSuite {
             inline<MdText> { _, scope -> scope.append("first") }
             inline<MdText> { _, scope -> scope.append("second") }
         }
-        assertEquals("second", inlineText(listOf(MdText("x")), Color.Blue, Color.Gray, renderers = renderers).text)
+        assertEquals(
+            "second",
+            inlineText(listOf(MdText("x")), Color.Blue, Color.Gray, renderers = renderers).text,
+        )
     }
 }
