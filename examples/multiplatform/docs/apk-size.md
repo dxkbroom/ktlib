@@ -85,7 +85,7 @@ Satteri's JNI library is 2,107,896 bytes, and the Compose graphics path library
 is 10,096 bytes. This is useful evidence that the measured size reduction did
 not result from discarding the Rust functionality. The earlier PR 6 debug
 measurement (33,959,525 bytes) had a different source revision. The current
-debug APK is 311,020 bytes (about 0.92%) larger, but this is a historical
+debug APK is 533,471 bytes (about 1.57%) larger, but this is a historical
 comparison, not an isolated measurement of the renderer additions.
 
 The actual APK verification passed for both variants: app version 0.2.0/code 2,
