@@ -9,7 +9,7 @@ kotlin {
         dependencies {
             implementation(kotlin("test"))
             implementation("de.infix.testBalloon:testBalloon-framework-core:1.2.1")
-            implementation("io.github.dxkbroom:satteri:0.1.0-SNAPSHOT")
+            implementation("io.github.dxkbroom:satteri:0.2.0")
         }
     }
 }

@@ -32,6 +32,7 @@ kotlin {
             implementation(project(":modules:measure"))
             implementation(project(":modules:satteri-compose"))
             implementation(libs.compose.mp.runtime)
+            implementation(libs.coroutines.core)
             implementation(libs.compose.mp.foundation)
             implementation(libs.compose.mp.ui)
             implementation(libs.compose.mp.material3)

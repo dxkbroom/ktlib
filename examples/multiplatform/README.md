@@ -1,9 +1,20 @@
-# Shared storage converter
+# Shared Markdown playground and storage converter
 
 One common Material 3 Compose UI and exact integer conversion logic, backed by
 `modules/measure`. The readout includes rounded binary units and the exact
 unrounded byte count. Four common TestBalloon tests cover normal inputs,
 invalid inputs, and signed 64-bit overflow.
+
+The default Markdown Playground tab is a responsive native Compose screen:
+edit Markdown, see the debounced parsed result, view MDAST/HAST, toggle native
+plugins and custom rendering, expand callouts, navigate the duplicate-aware
+heading outline, and select/copy rendered text. Wide layouts show editor and
+preview/inspector side by side; narrow layouts switch among Editor, Preview and
+AST Inspector. The independent Storage tab preserves the converter behavior.
+Links are delegated to a displayed host callback instead of a browser navigation.
+
+The [APK size and optimized release instructions](docs/apk-size.md) explain the
+release/demo APK, local debug signing and reproducible compressed size accounting.
 
 ## Platforms
 

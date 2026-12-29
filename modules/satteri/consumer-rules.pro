@@ -1,4 +1,5 @@
-# Rust resolves this exact Java class and static JNI method by symbol name.
--keepclasseswithmembernames,includedescriptorclasses class io.github.dxkbroom.satteri.internal.NativeSatteri {
+# JNI resolves the generated Kotlin class and its native methods by exported symbol name.
+# Limit the retention rule to that boundary; other Kotlin/Compose classes can be optimized.
+-keepclasseswithmembers,allowoptimization,includedescriptorclasses class io.github.dxkbroom.satteri.internal.NativeSatteri {
     native <methods>;
 }
