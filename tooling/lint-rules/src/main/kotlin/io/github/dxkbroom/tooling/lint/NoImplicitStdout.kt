@@ -14,14 +14,14 @@ import org.jetbrains.kotlin.analysis.api.session.analyze
 import org.jetbrains.kotlin.analysis.api.symbols.KaCallableSymbol
 import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtCallableReferenceExpression
-import org.jetbrains.kotlin.psi.KtExpression
 import org.jetbrains.kotlin.psi.KtExperimentalApi
+import org.jetbrains.kotlin.psi.KtExpression
 import org.jetbrains.kotlin.resolution.KtResolvable
 
 /**
- * Library code must not implicitly choose the application's standard output.
- * Resolve the actual Kotlin callable, not its spelling, to support alias imports,
- * overloads, local declarations and arbitrary receiver methods.
+ * Library code must not implicitly choose the application's standard output. Resolve the actual
+ * Kotlin callable, not its spelling, to support alias imports, overloads, local declarations and
+ * arbitrary receiver methods.
  */
 class NoImplicitStdout(config: Config) :
     Rule(config, "Use an injected output sink or logger instead of Kotlin's implicit stdout."),
@@ -39,11 +39,14 @@ class NoImplicitStdout(config: Config) :
 
     @OptIn(KaExperimentalApi::class, KtExperimentalApi::class)
     private fun check(expression: KtExpression) {
-        val prohibited = analyze(expression) {
-            val symbol = expression.resolveToCall()?.successfulFunctionCallOrNull()?.symbol
-                ?: (expression as? KtResolvable)?.resolveSuccessfulSymbol() as? KaCallableSymbol
-            symbol?.callableId?.asSingleFqName()?.asString() in implicitStdout
-        }
+        val prohibited =
+            analyze(expression) {
+                val symbol =
+                    expression.resolveToCall()?.successfulFunctionCallOrNull()?.symbol
+                        ?: (expression as? KtResolvable)?.resolveSuccessfulSymbol()
+                            as? KaCallableSymbol
+                symbol?.callableId?.asSingleFqName()?.asString() in implicitStdout
+            }
         if (prohibited) {
             report(Finding(Entity.from(expression), description))
         }

@@ -10,13 +10,19 @@ val appStorageTests by testSuite {
 
     test("rejects invalid capacity") {
         check(runCatching { StorageSnapshot(-1, 0) }.exceptionOrNull() is IllegalArgumentException)
-        check(runCatching { StorageSnapshot(100, 101) }.exceptionOrNull() is IllegalArgumentException)
-        check(runCatching { StorageSnapshot(100, -1) }.exceptionOrNull() is IllegalArgumentException)
+        check(
+            runCatching { StorageSnapshot(100, 101) }.exceptionOrNull() is IllegalArgumentException,
+        )
+        check(
+            runCatching { StorageSnapshot(100, -1) }.exceptionOrNull() is IllegalArgumentException,
+        )
     }
 
     test("report composes text and measurement modules") {
-        check(storageReport("App Storage", StorageSnapshot(2048, 1536)) ==
-            "app-storage\nTotal: 2 KiB\nAvailable: 1.5 KiB\nUnavailable: 512 B")
+        check(
+            storageReport("App Storage", StorageSnapshot(2048, 1536)) ==
+                "app-storage\nTotal: 2 KiB\nAvailable: 1.5 KiB\nUnavailable: 512 B",
+        )
     }
 
     test("empty normalized title falls back to storage") {

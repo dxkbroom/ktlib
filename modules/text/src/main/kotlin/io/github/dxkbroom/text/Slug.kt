@@ -6,13 +6,12 @@ import java.util.Locale
 /**
  * Turns text into an ASCII slug, stripping decomposable accents.
  *
- * Runs of characters outside ASCII letters and digits become a single hyphen.
- * An input with no supported characters produces the empty string. This is a
- * deliberately lossy identifier helper, not full transliteration or URL escaping.
+ * Runs of characters outside ASCII letters and digits become a single hyphen. An input with no
+ * supported characters produces the empty string. This is a deliberately lossy identifier helper,
+ * not full transliteration or URL escaping.
  */
 public fun slugify(input: String): String {
-    val normalized = Normalizer.normalize(input, Normalizer.Form.NFKD)
-        .lowercase(Locale.ROOT)
+    val normalized = Normalizer.normalize(input, Normalizer.Form.NFKD).lowercase(Locale.ROOT)
     return buildString(normalized.length) {
         var separatorPending = false
         for (character in normalized) {
@@ -29,9 +28,10 @@ public fun slugify(input: String): String {
     }
 }
 
-private fun isCombiningMark(character: Char): Boolean = when (Character.getType(character)) {
-    Character.NON_SPACING_MARK.toInt(),
-    Character.COMBINING_SPACING_MARK.toInt(),
-    Character.ENCLOSING_MARK.toInt() -> true
-    else -> false
-}
+private fun isCombiningMark(character: Char): Boolean =
+    when (Character.getType(character)) {
+        Character.NON_SPACING_MARK.toInt(),
+        Character.COMBINING_SPACING_MARK.toInt(),
+        Character.ENCLOSING_MARK.toInt() -> true
+        else -> false
+    }

@@ -12,18 +12,21 @@ public data class StorageSnapshot(
 ) {
     init {
         require(totalBytes >= 0) { "Total bytes must be non-negative." }
-        require(availableBytes in 0..totalBytes) { "Available bytes must be within volume capacity." }
+        require(availableBytes in 0..totalBytes) {
+            "Available bytes must be within volume capacity."
+        }
     }
 
-    public val unavailableBytes: Long get() = totalBytes - availableBytes
+    public val unavailableBytes: Long
+        get() = totalBytes - availableBytes
 }
 
 /**
  * Reads filesystem capacity for this app's private files directory.
  *
- * This does not scan the app's own files or request a storage permission. "Available"
- * is the space accessible to the app as reported by Android's StatFs, not app-owned
- * bytes. The result describes a point in time and can change.
+ * This does not scan the app's own files or request a storage permission. "Available" is the space
+ * accessible to the app as reported by Android's StatFs, not app-owned bytes. The result describes
+ * a point in time and can change.
  */
 public fun Context.appStorageSnapshot(): StorageSnapshot {
     val stats = StatFs(filesDir.absolutePath)

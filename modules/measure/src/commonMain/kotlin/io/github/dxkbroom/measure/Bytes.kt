@@ -5,9 +5,9 @@ private val units = listOf("B", "KiB", "MiB", "GiB", "TiB", "PiB", "EiB")
 /**
  * Formats a non-negative byte count using binary units.
  *
- * Values below one KiB are exact. Larger values are rounded half-up to one
- * decimal place; trailing ".0" is omitted. Unit promotion occurs if rounding
- * reaches 1024. Negative values are rejected. Output is locale-independent.
+ * Values below one KiB are exact. Larger values are rounded half-up to one decimal place; trailing
+ * ".0" is omitted. Unit promotion occurs if rounding reaches 1024. Negative values are rejected.
+ * Output is locale-independent.
  */
 public fun formatBytes(bytes: Long): String {
     require(bytes >= 0) { "Byte count must be non-negative" }
@@ -38,6 +38,5 @@ public fun formatBytes(bytes: Long): String {
         index++
         whole = 1
     }
-    return if (tenths == 0) "$whole ${units[index]}"
-    else "$whole.$tenths ${units[index]}"
+    return if (tenths == 0) "$whole ${units[index]}" else "$whole.$tenths ${units[index]}"
 }
