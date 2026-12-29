@@ -7,7 +7,7 @@ private val units = listOf("B", "KiB", "MiB", "GiB", "TiB", "PiB", "EiB")
  *
  * Values below one KiB are exact. Larger values are rounded half-up to one decimal place; trailing
  * ".0" is omitted. Unit promotion occurs if rounding reaches 1024. Negative values are rejected.
- * Output is locale-independent.
+ * Output is locale-independent. Rounding thresholds avoid overflow even for EiB.
  */
 public fun formatBytes(bytes: Long): String {
     require(bytes >= 0) { "Byte count must be non-negative" }
@@ -21,8 +21,6 @@ public fun formatBytes(bytes: Long): String {
     }
     var whole = bytes / unit
     val remainder = bytes % unit
-    // A tenth rounds up at (2 * n + 1) / 20 of a unit. Compute
-    // ceil(unit * factor / 20) without overflowing even for EiB.
     var tenths = 0
     while (tenths < 10) {
         val factor = 2 * tenths + 1

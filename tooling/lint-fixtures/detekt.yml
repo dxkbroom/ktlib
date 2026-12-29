@@ -4,3 +4,5 @@ ktlib:
     active: true
   NoJupiterTest:
     active: true
+  NoOrdinaryComments:
+    active: true

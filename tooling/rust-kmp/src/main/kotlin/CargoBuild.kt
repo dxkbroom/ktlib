@@ -32,7 +32,7 @@ abstract class CargoBuild : DefaultTask() {
 
     @get:Internal abstract val crateDirectory: DirectoryProperty
 
-    // Cargo and rustc can embed absolute source paths, especially for debug builds.
+    /** Cargo and rustc can embed absolute source paths, especially for debug builds. */
     @get:Input
     val cratePath: String
         get() = crateDirectory.get().asFile.absolutePath
@@ -204,7 +204,6 @@ abstract class CargoBuild : DefaultTask() {
                 "(cdylib for shared and Wasm outputs)."
         }
 
-        // Staging directories belong to one task only; remove obsolete artifact names.
         if (output.exists())
             check(output.deleteRecursively()) { "Cannot clean Cargo output $output" }
         check(staged.parentFile.mkdirs() || staged.parentFile.isDirectory) {

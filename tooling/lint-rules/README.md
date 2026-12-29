@@ -22,3 +22,16 @@ fixture from the reusable `:tooling:detekt-testballoon` adapter and strict snipp
 adapter invokes Detekt's actual `createEnvironment` and `lintWithContext`
 helpers; it does not run JUnit extensions or simulate a compiler.
 
+
+
+`NoOrdinaryComments` is a syntax-only PSI rule. It rejects ordinary line and
+block comment tokens, including inline and nested comments, and permits Kotlin
+KDoc. URLs, string literals, raw strings and character literals containing
+comment delimiters are not comments. It has no special marker/region exceptions.
+Useful public declaration documentation belongs in KDoc, while implementation
+narration should be removed or expressed by clear names and structure.
+
+The semantic fixture records expected rule IDs and source line numbers in
+`tooling/lint-fixtures/semantic-expected.tsv` instead of embedding tooling
+markers in Kotlin source. Rule behavior is exercised through the existing
+TestBalloon Detekt fixture's syntax-only parser entry point.
