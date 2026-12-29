@@ -84,8 +84,9 @@ Both ARM64 native libraries are **byte-identical** across the variants:
 Satteri's JNI library is 2,107,896 bytes, and the Compose graphics path library
 is 10,096 bytes. This is useful evidence that the measured size reduction did
 not result from discarding the Rust functionality. The earlier PR 6 debug
-measurement (33,959,525 bytes) had a different source revision and is not part
-of this controlled comparison.
+measurement (33,959,525 bytes) had a different source revision. The current
+debug APK is 311,020 bytes (about 0.92%) larger, but this is a historical
+comparison, not an isolated measurement of the renderer additions.
 
 The actual APK verification passed for both variants: app version 0.2.0/code 2,
 min SDK 28, target SDK 36, only `arm64-v8a`, 16 KiB ZIP alignment, and v2
