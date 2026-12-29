@@ -37,6 +37,32 @@ val html: String = processor.markdownToHtml("Use `let` instead of `var`.")
 
 The typed model covers headings, paragraphs, blockquotes, nested ordered/unordered and task lists, tables, breaks, fenced code AST, text, emphasis/strong/deletion, inline code, links/images and source HTML. References are resolved against definitions before visitors; source positions and exact mdast round-trip fidelity are not exposed. MDX, executable JSX, footnotes, math and frontmatter are intentionally not enabled. Raw HTML is emitted as escaped literal text, not executable markup; the native HAST safety filter rejects unsafe tags, URL schemes and attributes even after plugins. Kotlin plugins themselves should be trusted host code. Native Compose renders Markdown via `modules/satteri-compose`, not a WebView.
 
+## Testing responsibility
+
+Satteri already owns Markdown parsing, conversion and rendering conformance. This
+binding tests **our boundary**, not another copy of the upstream conformance suite.
+A Markdown fixture is justified when it exercises a distinct wire field, typed
+mapping, configuration flag, callback or mutation, lifetime, safety policy,
+error translation, resource limit, or platform-specific packaging seam. Assertions
+should target that behavior instead of recording a full upstream output snapshot.
+
+Examples:
+- A single mixed AST fixture covers UTF-8 byte references and distinct native
+  type-data layouts (fenced-code language/meta, table alignment, task flags).
+  It is not a CommonMark/GFM feature matrix.
+- A spy on the actual Kotlin bridge verifies fused dispatch, GFM flag forwarding,
+  filtered/lazy reads, command order and explicit raw materialization.
+- Rust tests verify our C ABI allocation/status contract, native handle invalidation,
+  command application boundaries and our sanitizer. Direct JNI and Wasm smokes
+  verify separate platform transports.
+- Standalone Kotlin AST helpers are ktlib-owned implementations; their direct
+  synthetic AST tests remain appropriate. The independent Maven consumer and
+  Compose example validate packaging, plugin integration and our UI presentation,
+  not upstream parser conformance.
+
+Prefer a focused representative fixture or a regression for a defect at the seam.
+Do not remove a test merely to lower the count if it covers a distinct responsibility.
+
 ## Build and publication
 
 Consumers resolving a built artifact need no JNI or JavaScript setup. The source build needs JDK17, Kotlin2.5/Gradle wrapper, Rust 1.95+ with `wasm32-unknown-unknown`, and Android NDK r29 plus `aarch64-linux-android` if building Android. The default `cargo` comes from PATH (override `CARGO` if needed). Set `ANDROID_NDK_HOME`/`ANDROID_NDK_ROOT` for the linker. Kotlin JS/Wasm embeds generated Rust Wasm bytes and a static loader in the KLIB, with no extra network request. JVM JAR embeds the native library for the build host OS/architecture; Android AAR embeds ARM64 JNI. Kotlin/Native links target-specific archives into cinterop KLIB. Linux x64 and iOS ARM64/simulator are configured; Apple build/link requires an appropriate macOS host and Rust targets. No universal native fat JAR or other Android ABIs are promised by this experiment.

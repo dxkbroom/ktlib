@@ -223,21 +223,26 @@ pub fn render_safe(arena: &Arena<Hast>) -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use satteri_ast::hast::mdast_arena_to_hast_arena;
 
     #[test]
-    fn native_parse_filter_render() {
-        let md = satteri_parser::parse("<script>alert(1)</script>\n\n[x](javascript:alert%281%29) [ok](https://example.com)\n\n- [x] Task\n", satteri_parser::Options::ENABLE_GFM | satteri_parser::Options::ENABLE_TASKLISTS).0;
-        let html = render_safe(&mdast_arena_to_hast_arena(&md)).unwrap();
+    fn fused_boundary_escapes_raw_html_and_filters_unsafe_links() {
+        let html = String::from_utf8(
+            crate::arena_dispatch(
+                9,
+                0,
+                b"\x01<script>alert(1)</script>\n\n[x](javascript:alert%281%29) [ok](https://example.com)\n",
+            )
+            .unwrap(),
+        )
+        .unwrap();
         assert!(!html.contains("<script>"));
         assert!(html.contains("&lt;script>") || html.contains("&lt;script&gt;"));
         assert!(!html.contains("javascript:"));
         assert!(html.contains("href=\"https://example.com\""));
-        assert!(html.contains("disabled") && html.contains("checked"));
     }
 
     #[test]
-    fn plugin_unsafe_hast_properties() {
+    fn sanitizer_filters_plugin_added_hast_properties() {
         let mut b = ArenaBuilder::<Hast>::new(String::new());
         b.open_node(Kind::Root as u8);
         let tag = b.alloc_string("a");

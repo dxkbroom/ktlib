@@ -67,3 +67,47 @@ pub unsafe extern "C" fn ktlib_satteri_arena_op(
     }
     into_owned(bytes)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // Exercise the exported C ownership/status contract rather than the internal dispatcher.
+    fn call(op: u32, handle: u32, bytes: &[u8]) -> (u32, Vec<u8>) {
+        let mut len = usize::MAX;
+        let mut status = u32::MAX;
+        let input = ktlib_satteri_alloc(bytes.len());
+        assert!(!input.is_null());
+        unsafe {
+            ptr::copy_nonoverlapping(bytes.as_ptr(), input, bytes.len());
+            let output =
+                ktlib_satteri_arena_op(op, handle, input, bytes.len(), &mut len, &mut status);
+            assert!(!output.is_null());
+            let copy = slice::from_raw_parts(output, len).to_vec();
+            ktlib_satteri_free(output, len);
+            ktlib_satteri_free(input, bytes.len());
+            (status, copy)
+        }
+    }
+
+    #[test]
+    fn c_abi_owns_buffers_and_reports_invalid_handle_or_input() {
+        assert!(ktlib_satteri_alloc(MAX_OUTPUT + 1).is_null());
+        let (status, bytes) = call(1, 0, b"\x01hello");
+        assert_eq!(status, 0);
+        let handle = u32::from_le_bytes(bytes.try_into().unwrap());
+        assert_eq!(call(2, handle, &[]), (0, vec![]));
+        let (status, error) = call(8, handle, &[]);
+        assert_eq!(status, 1);
+        assert_eq!(String::from_utf8(error).unwrap(), "Unknown arena handle");
+        for bad in [
+            &b"\x02invalid flag"[..],
+            &b"\x01\xff"[..],
+            &vec![1; 1024 * 1024 + 2],
+        ] {
+            let (status, error) = call(1, 0, bad);
+            assert_eq!(status, 1);
+            assert!(!String::from_utf8(error).unwrap().is_empty());
+        }
+    }
+}

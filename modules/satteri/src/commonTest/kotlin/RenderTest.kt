@@ -8,8 +8,9 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-val renderTest by testSuite {
-    test("converts typed Markdown into HAST and HTML") {
+// These helpers operate solely on caller-supplied Kotlin ASTs, not on upstream parsing/rendering.
+val standaloneKotlinRenderTest by testSuite {
+    test("standalone helpers convert caller-supplied ASTs and escape text") {
         val root =
             MdRoot(
                 listOf(
@@ -134,7 +135,7 @@ val renderTest by testSuite {
         assertContains(html, "class=\"heading\"")
         assertFalse(html.contains("id=\"document\""))
     }
-    test("handles tight loose ordered and task lists") {
+    test("standalone list projection retains Kotlin list and checkbox fields") {
         val item = MdListItem(listOf(MdParagraph(listOf(MdText("task")))), true)
         val tight = renderHtml(MdRoot(listOf(MdList(true, 3, listOf(item)))))
         assertContains(tight, "<ol start=\"3\" class=\"contains-task-list\">")
@@ -145,7 +146,7 @@ val renderTest by testSuite {
         val loose = renderHtml(MdRoot(listOf(MdList(false, null, listOf(item), true))))
         assertContains(loose, "<p><input")
     }
-    test("tables maintain alignment and code preserves the syntactic newline") {
+    test("standalone table and code projection retains Kotlin fields") {
         val cell = MdTableCell(listOf(MdText("A")))
         val table =
             MdTable(listOf(cell), listOf(MdTableRow(listOf(cell))), listOf(MdTableAlignment.Right))
