@@ -54,8 +54,9 @@ class DetektFixture internal constructor(private val environment: KotlinEnvironm
     }
 
     /** Run a syntax-only rule using Detekt's parser and return durable source locations. */
-    suspend fun lintSyntax(rule: Rule, code: String): List<DetektFinding> =
-        analysisMutex.withLock { rule.lint(code).map(::snapshot) }
+    suspend fun lintSyntax(rule: Rule, code: String): List<DetektFinding> = analysisMutex.withLock {
+        rule.lint(code).map(::snapshot)
+    }
 
     private fun snapshot(finding: Finding): DetektFinding {
         val location = finding.entity.location

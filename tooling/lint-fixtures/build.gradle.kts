@@ -45,7 +45,8 @@ val analyzeFixture =
 val verifySemanticLint =
     tasks.register("verifySemanticLint") {
         group = "verification"
-        description = "Checks actual Detekt Gradle findings against the explicit semantic fixture expectations."
+        description =
+            "Checks actual Detekt Gradle findings against the explicit semantic fixture expectations."
         dependsOn(analyzeFixture)
         inputs.file(fixtureSource)
         inputs.file(fixtureExpected)

@@ -16,11 +16,9 @@ fun fixture(output: Output) {
     println("local declaration; allowed")
 }
 
-@JupiterTest
-fun aliasedJupiterAnnotation() = Unit
+@JupiterTest fun aliasedJupiterAnnotation() = Unit
 
-@org.junit.jupiter.api.Test
-fun qualifiedJupiterAnnotation() = Unit
+@org.junit.jupiter.api.Test fun qualifiedJupiterAnnotation() = Unit
 
 annotation class Test
 

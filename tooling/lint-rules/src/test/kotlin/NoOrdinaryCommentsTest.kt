@@ -11,7 +11,8 @@ private suspend fun DetektFixture.commentLocations(code: String): List<Pair<Int,
 
 val NoOrdinaryCommentsTest by testSuite {
     detektFixture().asParameterForEach {
-        test("reports standalone, trailing and inline block comments at their own positions") { detekt ->
+        test("reports standalone, trailing and inline block comments at their own positions") {
+            detekt ->
             assertEquals(
                 listOf(1 to 1, 2 to 17, 3 to 9),
                 detekt.commentLocations(
