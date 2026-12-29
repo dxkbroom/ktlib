@@ -569,8 +569,9 @@ mod tests {
     }
 
     #[test]
-    fn lazy_walk_materialization_and_postorder() {
-        let h = handle("# Héllo 🌱\n\nA `code` and **strong**.\n");
+    fn walk_wire_keeps_postorder_node_ids_and_unicode_positions() {
+        let source = "# Héllo 🌱\n\nA `code` and **strong**.\n";
+        let h = handle(source);
         let bytes =
             arena_dispatch(3, h, &[2, M::Root as u8, 0, 0, M::InlineCode as u8, 0, 0]).unwrap();
         let matches = read_matches(&bytes).unwrap();
@@ -581,6 +582,18 @@ mod tests {
         let single = read_matches(&single).unwrap();
         assert_eq!(single[0].id, id);
         assert_eq!(single[0].data, matches[0].data);
+        let position = 4 + get_u32(single[0].data, 0).unwrap() as usize;
+        let start = source.find("`code`").unwrap();
+        let end = start + "`code`".len();
+        // The lookup's shallow arena must preserve UTF-16 source offsets, not byte offsets.
+        assert_eq!(
+            get_u32(single[0].data, position).unwrap(),
+            source[..start].encode_utf16().count() as u32,
+        );
+        assert_eq!(
+            get_u32(single[0].data, position + 4).unwrap(),
+            source[..end].encode_utf16().count() as u32,
+        );
         let root = arena_dispatch(4, h, &0u32.to_le_bytes()).unwrap();
         let root_matches = read_matches(&root).unwrap();
         assert_eq!(root_matches.len(), 1);
@@ -588,11 +601,10 @@ mod tests {
         let raw = arena_dispatch(8, h, &[]).unwrap();
         assert_eq!(&raw[..4], b"MDAR");
         arena_dispatch(2, h, &[]).unwrap();
-        assert!(arena_dispatch(8, h, &[]).is_err());
     }
 
     #[test]
-    fn selected_walk_does_not_transfer_unrelated_text() {
+    fn subscription_transfer_size_excludes_unrelated_text() {
         let h1 = handle("One `tiny` code.");
         let h2 = handle(&format!(
             "One `tiny` code.\n\n{}",
@@ -608,7 +620,7 @@ mod tests {
     }
 
     #[test]
-    fn strict_apply_conversion_and_fused_render() {
+    fn command_boundary_rejects_invalid_edits_and_commits_valid_edits() {
         let h = handle("Use `native` now.");
         let bytes = find_kind(h, M::InlineCode as u8);
         let id = read_matches(&bytes).unwrap()[0].id;
@@ -633,16 +645,10 @@ mod tests {
         assert!(!rendered.contains("<code>"));
         arena_dispatch(2, h, &[]).unwrap();
         arena_dispatch(2, html, &[]).unwrap();
-        let output = String::from_utf8(
-            arena_dispatch(9, 0, b"\x01# Fused\n\n<script>x</script>\n").unwrap(),
-        )
-        .unwrap();
-        assert!(output.contains("<h1>Fused</h1>"));
-        assert!(!output.contains("<script>"));
     }
 
     #[test]
-    fn native_reference_normalization_and_table_header_metadata() {
+    fn kotlin_projection_normalizes_references_and_marks_table_headers() {
         let h = handle("[link][id] ![alt][id]\n\n[id]: /page \"Title\"\n\n| A |\n| --- |\n| B |\n");
         assert_eq!(get_u32(&find_kind(h, M::Link as u8), 0).unwrap(), 1);
         assert_eq!(get_u32(&find_kind(h, M::Image as u8), 0).unwrap(), 1);

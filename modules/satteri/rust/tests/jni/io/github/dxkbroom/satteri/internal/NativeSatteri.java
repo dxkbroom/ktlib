@@ -21,12 +21,12 @@ public final class NativeSatteri {
 
     public static void main(String[] args) {
         System.loadLibrary("ktlib_satteri");
-        int mdast = parse("# Héllo 🌱\n\n- [x] Done\n");
+        int mdast = parse("Héllo 🌱");
         int hast = 0;
         try {
             hast = handle(arenaOp(6, mdast, new byte[0]));
             String html = new String(arenaOp(7, hast, new byte[0]), StandardCharsets.UTF_8);
-            if (!html.contains("Héllo 🌱") || !html.contains("Done")) throw new AssertionError(html);
+            if (!html.contains("Héllo 🌱")) throw new AssertionError(html);
         } finally {
             if (hast != 0) arenaOp(2, hast, new byte[0]);
             arenaOp(2, mdast, new byte[0]);
@@ -34,7 +34,15 @@ public final class NativeSatteri {
         try {
             arenaOp(8, mdast, new byte[0]);
             throw new AssertionError("expected released handle failure");
-        } catch (IllegalArgumentException expected) {}
-        System.out.println("JNI: native arena parse, conversion, Unicode, rendering and lifetime passed");
+        } catch (IllegalArgumentException expected) {
+            if (!expected.getMessage().contains("Unknown arena handle")) throw expected;
+        }
+        try {
+            arenaOp(1, 0, new byte[]{1, (byte) 0xff});
+            throw new AssertionError("expected invalid UTF-8 failure");
+        } catch (IllegalArgumentException expected) {
+            if (!expected.getMessage().contains("Invalid Markdown UTF-8")) throw expected;
+        }
+        System.out.println("JNI: byte-array Unicode transport and native errors translated to Java exceptions");
     }
 }

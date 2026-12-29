@@ -1,11 +1,11 @@
 # Kotlin JS / Wasm browser backend
 
-The Rust bare wasm32 artifact exports allocation/free/parse. Generate Kotlin actuals from this reviewed static JavaScript adapter at Gradle build time. Merge the Gradle snippet into the module build script, aligning the Cargo task and artifact. The generated Kotlin source contains Base64 chunks; do not commit generated files or binaries. Consumers do not fetch a separate Wasm resource or JS adapter.
+The Rust bare wasm32 artifact exports allocation, free and the binary arena operation function. The Gradle generator embeds the reviewed JavaScript adapter and compiled Rust Wasm as Base64 chunks in Kotlin actuals. Consumers do not fetch a separate Wasm resource or JS adapter.
 
-The bridge uses a private module instance owned by the Kotlin lazy value, byte-based input limits, checked memory ranges, fresh views after memory growth, UTF-8 copies, and exact frees on valid results. A trap discards the instance rather than risking invalid frees. Native parse errors surface as IllegalArgumentException; protocol errors as IllegalStateException. Host requires atob, TextEncoder/TextDecoder and WebAssembly. No external or global parser cache.
+The bridge owns a private module instance, checks byte limits and buffer ranges, obtains fresh views after memory growth, copies UTF-8 diagnostics and frees valid output allocations. Native argument errors are framed as A (Kotlin IllegalArgumentException), adapter/protocol errors as I (IllegalStateException); O carries successful Base64 bytes. It requires atob, btoa, TextDecoder and WebAssembly. There is no global parser cache.
 
 ```sh
-node web/smoke.mjs rust/target/wasm32-unknown-unknown/release/ktlib_satteri.wasm
+node web/smoke.mjs build/generated/rust-kmp/cargoBuildWeb/ktlib_satteri.wasm
 ```
 
-Raw Node bridge smoke establishes the Rust ABI; Kotlin compiler/Gradle linkage is a separate test.
+This smoke exercises the JavaScript adapter we own: UTF-8, Base64 chunking, memory growth, status framing, private instance isolation and empty-result ownership. The direct Rust Wasm ABI and Kotlin compiler/Gradle linkage are tested separately. It does not rerun upstream CommonMark/GFM conformance.

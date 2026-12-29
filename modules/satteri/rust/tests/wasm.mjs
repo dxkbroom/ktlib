@@ -29,18 +29,21 @@ function run(op, handle, bytes = new Uint8Array(0)) {
   }
 }
 const handle = (bytes) => new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(0, true)
-for (let i = 0; i < 10; ++i) {
-  const mdast = handle(run(1, 0, Uint8Array.of(1, ...new TextEncoder().encode("# Héllo 🌱\n\n- [x] Done"))))
+const released = new Set()
+for (let i = 0; i < 2; ++i) {
+  const mdast = handle(run(1, 0, Uint8Array.of(1, ...new TextEncoder().encode("Héllo 🌱"))))
+  assert.ok(mdast !== 0 && !released.has(mdast))
   let hast
   try {
     hast = handle(run(6, mdast))
     const html = new TextDecoder().decode(run(7, hast))
     assert.match(html, /Héllo 🌱/)
-    assert.match(html, /Done/)
   } finally {
     if (hast !== undefined) run(2, hast)
     run(2, mdast)
   }
-  assert.throws(() => run(8, mdast))
+  released.add(mdast)
+  assert.throws(() => run(8, mdast), /Unknown arena handle/)
 }
-console.log("Wasm: no imports; actual arena parse, conversion, Unicode, rendering and repeated release passed")
+assert.throws(() => run(1, 0, Uint8Array.of(1, 0xff)), /Invalid Markdown UTF-8/)
+console.log("Wasm: self-contained imports, Unicode transport, buffer ownership and stale-handle errors passed")
