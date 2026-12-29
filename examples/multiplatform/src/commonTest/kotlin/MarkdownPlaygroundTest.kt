@@ -7,6 +7,26 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 val MarkdownPlaygroundTest by testSuite {
+    test("short landscape uses a single toolbar and a single content pane") {
+        val layout = PlaygroundLayout.forSize(853f, 480f)
+        assertTrue(layout.singleToolbar)
+        assertFalse(layout.allowSplit)
+        assertEquals(PlaygroundView.Preview, layout.effectiveView(PlaygroundView.SplitPreview))
+        assertEquals(PlaygroundView.Mdast, layout.effectiveView(PlaygroundView.SplitMdast))
+        assertEquals(PlaygroundView.Hast, layout.effectiveView(PlaygroundView.SplitHast))
+        assertEquals(PlaygroundView.Editor, layout.effectiveView(PlaygroundView.Editor))
+    }
+    test("portrait keeps controls on two rows and split is never forced") {
+        val portrait = PlaygroundLayout.forSize(390f, 844f)
+        val desktop = PlaygroundLayout.forSize(1400f, 900f)
+        assertFalse(portrait.singleToolbar)
+        assertFalse(portrait.allowSplit)
+        assertTrue(desktop.singleToolbar)
+        assertTrue(desktop.allowSplit)
+        assertEquals(PlaygroundView.Preview, desktop.effectiveView(PlaygroundView.Preview))
+        assertEquals(PlaygroundView.SplitPreview, desktop.effectiveView(PlaygroundView.SplitPreview))
+        assertEquals(PlaygroundView.Hast, desktop.effectiveView(PlaygroundView.Hast))
+    }
     test("sample includes distinct Markdown and HTML inspector trees") {
         val processor = sampleProcessor(false)
         val md = inspect(processor.markdownToMdast(sampleMarkdown))

@@ -13,9 +13,12 @@ android {
         applicationId = "io.github.dxkbroom.examples.multiplatform"
         minSdk = 28
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.2.1"
         ndk { abiFilters += "arm64-v8a" }
+    }
+    providers.gradleProperty("playgroundDebugKeystore").orNull?.let { keystore ->
+        signingConfigs.getByName("debug") { storeFile = file(keystore) }
     }
     buildTypes {
         release {

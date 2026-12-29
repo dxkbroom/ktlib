@@ -1,7 +1,7 @@
 package io.github.dxkbroom.examples.multiplatform
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -9,26 +9,36 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Switch
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -36,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import io.github.dxkbroom.satteri.*
 import io.github.dxkbroom.satteri.compose.*
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 internal val sampleMarkdown =
     """
@@ -97,157 +108,253 @@ internal val sampleMarkdown =
     """
         .trimIndent()
 
-private enum class PlaygroundTab(val label: String) {
-    Editor("Editor"),
+internal enum class PlaygroundView(val label: String) {
     Preview("Preview"),
-    Ast("AST inspector"),
+    Editor("Editor"),
+    Mdast("MDAST"),
+    Hast("HAST"),
+    SplitPreview("Split preview"),
+    SplitMdast("Split MDAST"),
+    SplitHast("Split HAST");
+
+    val split: Boolean get() = this == SplitPreview || this == SplitMdast || this == SplitHast
+    val preview: Boolean get() = this == Preview || this == SplitPreview
+    val editor: Boolean get() = this == Editor || split
+    val hast: Boolean get() = this == Hast || this == SplitHast
+
+    fun single(): PlaygroundView = when (this) {
+        SplitPreview -> Preview
+        SplitMdast -> Mdast
+        SplitHast -> Hast
+        else -> this
+    }
 }
 
-private enum class AstMode {
-    MDAST,
-    HAST,
+/** Width alone cannot decide whether side-by-side content is useful on a short phone. */
+internal data class PlaygroundLayout(val singleToolbar: Boolean, val allowSplit: Boolean) {
+    fun effectiveView(preference: PlaygroundView): PlaygroundView =
+        if (allowSplit) preference else preference.single()
+
+    companion object {
+        fun forSize(width: Float, height: Float): PlaygroundLayout =
+            PlaygroundLayout(singleToolbar = width >= 620f, allowSplit = width >= 840f && height >= 540f)
+    }
 }
 
 /** Live native playground. Only settled editor content is parsed, once per processor change. */
 @Composable
-internal fun MarkdownPreview(modifier: Modifier = Modifier) {
+internal fun MarkdownPreview(navigation: @Composable () -> Unit, modifier: Modifier = Modifier) {
     var source by rememberSaveable { mutableStateOf(sampleMarkdown) }
     var stripCode by rememberSaveable { mutableStateOf(false) }
     var demoteHeadings by rememberSaveable { mutableStateOf(false) }
     var customRenderers by rememberSaveable { mutableStateOf(false) }
-    var tabIndex by rememberSaveable { mutableStateOf(PlaygroundTab.Editor.ordinal) }
-    var astModeIndex by rememberSaveable { mutableStateOf(AstMode.MDAST.ordinal) }
-    var clickedLink by rememberSaveable { mutableStateOf<String?>(null) }
+    var viewIndex by rememberSaveable { mutableStateOf(PlaygroundView.Preview.ordinal) }
     var settled by remember { mutableStateOf(source) }
+    val paneState = rememberSaveableStateHolder()
+    val previewScroll = rememberScrollState()
+    val astScroll = rememberScrollState()
+    val scope = rememberCoroutineScope()
+    val messages = remember { SnackbarHostState() }
 
     LaunchedEffect(source) {
         delay(220)
         settled = source
     }
-    val processor =
-        remember(stripCode, demoteHeadings) { sampleProcessor(stripCode, demoteHeadings) }
+    val processor = remember(stripCode, demoteHeadings) { sampleProcessor(stripCode, demoteHeadings) }
     val result = remember(settled, processor) { runCatching { processor.markdownToMdast(settled) } }
-    val selected = PlaygroundTab.entries[tabIndex]
-    val astMode = AstMode.entries[astModeIndex]
-    val hastResult =
-        remember(settled, processor, selected, astMode) {
-            if (selected == PlaygroundTab.Ast && astMode == AstMode.HAST)
-                runCatching { processor.markdownToHast(settled) }
-            else null
-        }
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Markdown playground", style = MaterialTheme.typography.headlineSmall)
-                Text(
-                    if (settled != source) "Updating preview…"
-                    else "Native Sätteri · ${source.length} characters",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+    val root = result.getOrNull()
+    val outline = remember(root) { root?.let(HeadingOutline::from) }
+    val headingNavigation = outline?.let { rememberHeadingNavigationState(it) }
+    BoxWithConstraints(modifier) {
+        val layout = PlaygroundLayout.forSize(maxWidth.value, maxHeight.value)
+        val selected = layout.effectiveView(PlaygroundView.entries[viewIndex])
+        val hastResult =
+            remember(settled, processor, selected.hast) {
+                if (selected.hast) runCatching { processor.markdownToHast(settled) } else null
             }
-            TextButton(
-                onClick = {
+        val viewControls: @Composable () -> Unit = {
+            ViewSelector(selected, layout.allowSplit) { viewIndex = it.ordinal }
+            if (selected.preview && headingNavigation != null && outline != null) {
+                OutlineMenu(outline, headingNavigation, maxHeight.value)
+            }
+        }
+        val options: @Composable () -> Unit = {
+            PlaygroundOptions(
+                updating = settled != source,
+                length = source.length,
+                stripCode = stripCode,
+                onStripCode = { stripCode = it },
+                demoteHeadings = demoteHeadings,
+                onDemoteHeadings = { demoteHeadings = it },
+                customRenderers = customRenderers,
+                onCustomRenderers = { customRenderers = it },
+                onReset = {
                     source = sampleMarkdown
                     settled = sampleMarkdown
                     stripCode = false
                     demoteHeadings = false
                     customRenderers = false
-                    clickedLink = null
+                    scope.launch { previewScroll.scrollTo(0); astScroll.scrollTo(0) }
                 },
-            ) {
-                Text("Reset sample")
-            }
-        }
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            FilterChip(stripCode, { stripCode = !stripCode }, label = { Text("Strip inline code") })
-            FilterChip(
-                demoteHeadings,
-                { demoteHeadings = !demoteHeadings },
-                label = { Text("Demote headings") },
-            )
-            FilterChip(
-                customRenderers,
-                { customRenderers = !customRenderers },
-                label = { Text("Custom renderers") },
             )
         }
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            val wide = maxWidth >= 900.dp
-            val panel =
-                if (wide && selected == PlaygroundTab.Editor) PlaygroundTab.Preview else selected
-            if (wide) {
-                Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    SourceEditor(
-                        source,
-                        { if (it.length <= 64_000) source = it },
-                        Modifier.weight(1f).fillMaxHeight(),
-                    )
-                    Column(
-                        Modifier.weight(1f).fillMaxHeight(),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        PlaygroundTabs(panel, listOf(PlaygroundTab.Preview, PlaygroundTab.Ast)) {
-                            tabIndex = it.ordinal
-                        }
-                        ResultPanel(
-                            panel,
-                            result,
-                            hastResult,
-                            astMode,
-                            { astModeIndex = it.ordinal },
-                            customRenderers,
-                            clickedLink,
-                            { clickedLink = it },
-                            Modifier.weight(1f).fillMaxWidth(),
-                        )
-                    }
+        Column(Modifier.fillMaxSize()) {
+            if (layout.singleToolbar) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    navigation()
+                    Box(Modifier.weight(1f))
+                    viewControls()
+                    options()
                 }
             } else {
-                Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PlaygroundTabs(panel, PlaygroundTab.entries) { tabIndex = it.ordinal }
-                    if (panel == PlaygroundTab.Editor) {
-                        SourceEditor(
-                            source,
-                            { if (it.length <= 64_000) source = it },
-                            Modifier.weight(1f).fillMaxWidth(),
-                        )
-                    } else {
-                        ResultPanel(
-                            panel,
-                            result,
-                            hastResult,
-                            astMode,
-                            { astModeIndex = it.ordinal },
-                            customRenderers,
-                            clickedLink,
-                            { clickedLink = it },
-                            Modifier.weight(1f).fillMaxWidth(),
-                        )
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    navigation()
+                    Box(Modifier.weight(1f))
+                    options()
+                }
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) { viewControls() }
+            }
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                Row(
+                    Modifier.fillMaxSize(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (selected.editor) {
+                        paneState.SaveableStateProvider("editor") {
+                            SourceEditor(
+                                source,
+                                { if (it.length <= 64_000) source = it },
+                                Modifier.weight(1f).fillMaxHeight(),
+                            )
+                        }
+                    }
+                    if (selected != PlaygroundView.Editor) {
+                        val panel = Modifier.weight(1f).fillMaxHeight()
+                        if (root == null) {
+                            Card(panel) {
+                                Text(
+                                    "Parse failed: ${result.exceptionOrNull()?.message.orEmpty()}",
+                                    Modifier.padding(12.dp),
+                                    color = MaterialTheme.colorScheme.error,
+                                )
+                            }
+                        } else if (selected.preview && headingNavigation != null) {
+                            paneState.SaveableStateProvider("preview") {
+                                PreviewPane(
+                                    root,
+                                    customRenderers,
+                                    { url -> scope.launch { messages.showSnackbar("Link requested: $url") } },
+                                    headingNavigation,
+                                    previewScroll,
+                                    panel,
+                                )
+                            }
+                        } else {
+                            InspectorPane(root, hastResult, selected.hast, astScroll, panel)
+                        }
                     }
                 }
+                SnackbarHost(messages, Modifier.align(Alignment.BottomCenter).padding(8.dp))
             }
         }
     }
 }
 
 @Composable
-private fun PlaygroundTabs(
-    selected: PlaygroundTab,
-    tabs: List<PlaygroundTab>,
-    onSelect: (PlaygroundTab) -> Unit,
-) {
-    Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        tabs.forEach { tab ->
-            FilterChip(selected == tab, { onSelect(tab) }, label = { Text(tab.label) })
+private fun ViewSelector(selected: PlaygroundView, allowSplit: Boolean, onSelect: (PlaygroundView) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        TextButton(onClick = { expanded = true }) { Text(selected.label) }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            Text("View", Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                style = MaterialTheme.typography.labelMedium)
+            PlaygroundView.entries.filter { allowSplit || !it.split }.forEach { view ->
+                DropdownMenuItem(
+                    text = { Text(view.label) },
+                    onClick = { expanded = false; onSelect(view) },
+                    modifier = Modifier.semantics { this.selected = selected == view },
+                )
+            }
         }
     }
+}
+
+@Composable
+private fun OutlineMenu(outline: HeadingOutline, navigation: HeadingNavigationState, availableHeight: Float) {
+    var expanded by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    Box {
+        TextButton(onClick = { expanded = true }, enabled = outline.entries.isNotEmpty()) { Text("Outline") }
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            modifier = Modifier.widthIn(max = 320.dp).heightIn(max = (availableHeight - 56).coerceAtLeast(100f).dp),
+        ) {
+            Text("On this page", Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                style = MaterialTheme.typography.labelMedium)
+            outline.entries.forEach { entry ->
+                DropdownMenuItem(
+                    text = { Text(entry.title, Modifier.padding(start = ((entry.depth - 1).coerceAtLeast(0) * 10).dp)) },
+                    onClick = {
+                        expanded = false
+                        scope.launch { navigation.navigateTo(entry.id) }
+                    },
+                    modifier = Modifier.semantics { selected = navigation.selectedId == entry.id },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlaygroundOptions(
+    updating: Boolean,
+    length: Int,
+    stripCode: Boolean,
+    onStripCode: (Boolean) -> Unit,
+    demoteHeadings: Boolean,
+    onDemoteHeadings: (Boolean) -> Unit,
+    customRenderers: Boolean,
+    onCustomRenderers: (Boolean) -> Unit,
+    onReset: () -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val enabledCount = listOf(stripCode, demoteHeadings, customRenderers).count { it }
+    Box {
+        TextButton(onClick = { expanded = true }) {
+            Text(if (enabledCount == 0) "Options" else "Options ($enabledCount)")
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            Text(
+                if (updating) "Updating preview…" else "Native Sätteri · $length characters",
+                Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            OptionItem("Strip inline code", stripCode, onStripCode)
+            OptionItem("Demote headings", demoteHeadings, onDemoteHeadings)
+            OptionItem("Custom renderers", customRenderers, onCustomRenderers)
+            HorizontalDivider()
+            DropdownMenuItem(
+                text = { Text("Reset sample") },
+                onClick = { expanded = false; onReset() },
+            )
+        }
+    }
+}
+
+@Composable
+private fun OptionItem(label: String, enabled: Boolean, onChange: (Boolean) -> Unit) {
+    DropdownMenuItem(
+        text = { Text(label) },
+        trailingIcon = { Switch(checked = enabled, onCheckedChange = null) },
+        onClick = { onChange(!enabled) },
+        modifier = Modifier.semantics { selected = enabled },
+    )
 }
 
 @Composable
@@ -262,68 +369,32 @@ private fun SourceEditor(source: String, onChange: (String) -> Unit, modifier: M
 }
 
 @Composable
-private fun ResultPanel(
-    panel: PlaygroundTab,
-    result: Result<MdRoot>,
+private fun InspectorPane(
+    root: MdRoot,
     hastResult: Result<HastRoot>?,
-    mode: AstMode,
-    onMode: (AstMode) -> Unit,
-    custom: Boolean,
-    clickedLink: String?,
-    onLink: (String) -> Unit,
+    hast: Boolean,
+    scroll: androidx.compose.foundation.ScrollState,
     modifier: Modifier,
 ) {
-    val root = result.getOrNull()
-    if (root == null) {
-        Card(modifier) {
-            Text(
-                "Parse failed: ${result.exceptionOrNull()?.message.orEmpty()}",
-                Modifier.padding(16.dp),
-                color = MaterialTheme.colorScheme.error,
-            )
-        }
-        return
+    val rows = remember(root, hastResult, hast) {
+        if (!hast) inspect(root) else hastResult?.getOrNull()?.let(::inspect).orEmpty()
     }
-    if (panel == PlaygroundTab.Preview) {
-        PreviewPane(root, custom, clickedLink, onLink, modifier)
+    if (hast && hastResult?.isFailure == true) {
+        Text(
+            "HAST conversion failed: ${hastResult.exceptionOrNull()?.message.orEmpty()}",
+            color = MaterialTheme.colorScheme.error,
+        )
     } else {
-        Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AstMode.entries.forEach {
-                    FilterChip(mode == it, { onMode(it) }, label = { Text(it.name) })
-                }
-            }
-            val rows =
-                remember(root, hastResult, mode) {
-                    if (mode == AstMode.MDAST) inspect(root)
-                    else hastResult?.getOrNull()?.let(::inspect).orEmpty()
-                }
-            if (mode == AstMode.HAST && hastResult?.isFailure == true) {
-                Text(
-                    "HAST conversion failed: ${hastResult.exceptionOrNull()?.message.orEmpty()}",
-                    color = MaterialTheme.colorScheme.error,
-                )
-            } else {
-                Card(Modifier.weight(1f).fillMaxWidth()) {
-                    SelectionContainer(
-                        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Text(
-                                "${rows.size} shown nodes",
-                                style = MaterialTheme.typography.labelMedium,
-                            )
-                            for (row in rows) {
-                                Text(
-                                    row.label,
-                                    Modifier.padding(start = (row.depth.coerceAtMost(12) * 12).dp),
-                                    style =
-                                        MaterialTheme.typography.bodySmall.copy(
-                                            fontFamily = FontFamily.Monospace,
-                                        ),
-                                )
-                            }
-                        }
+        Card(modifier) {
+            SelectionContainer(Modifier.fillMaxSize().verticalScroll(scroll).padding(12.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text("${rows.size} shown nodes", style = MaterialTheme.typography.labelMedium)
+                    for (row in rows) {
+                        Text(
+                            row.label,
+                            Modifier.padding(start = (row.depth.coerceAtMost(12) * 12).dp),
+                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                        )
                     }
                 }
             }
@@ -335,53 +406,27 @@ private fun ResultPanel(
 private fun PreviewPane(
     root: MdRoot,
     custom: Boolean,
-    clickedLink: String?,
     onLink: (String) -> Unit,
+    navigation: HeadingNavigationState,
+    scroll: androidx.compose.foundation.ScrollState,
     modifier: Modifier,
 ) {
-    val outline = remember(root) { HeadingOutline.from(root) }
-    val navigation = rememberHeadingNavigationState(outline)
-    var showOutline by rememberSaveable { mutableStateOf(false) }
     val style = SatteriMarkdownDefaults.style()
     val renderers = remember(custom) { playgroundRenderers(custom) }
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            FilterChip(
-                showOutline,
-                { showOutline = !showOutline },
-                label = { Text("On this page") },
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = MaterialTheme.shapes.medium,
+        modifier = modifier,
+    ) {
+        Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(12.dp)) {
+            SatteriMarkdown(
+                root = root,
+                modifier = Modifier.fillMaxWidth(),
+                onLinkClick = onLink,
+                renderers = renderers,
+                style = if (custom) style.copy(blockSpacing = 18.dp) else style,
+                navigation = navigation,
             )
-            clickedLink?.let {
-                Text(
-                    "Link requested: $it",
-                    Modifier.weight(1f).padding(start = 8.dp),
-                    style = MaterialTheme.typography.labelSmall,
-                )
-            }
-        }
-        if (showOutline)
-            HeadingToc(
-                outline,
-                navigation,
-                Modifier.fillMaxWidth()
-                    .heightIn(max = 170.dp)
-                    .verticalScroll(rememberScrollState()),
-            )
-        Surface(
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            shape = MaterialTheme.shapes.medium,
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-        ) {
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
-                SatteriMarkdown(
-                    root = root,
-                    modifier = Modifier.fillMaxWidth(),
-                    onLinkClick = onLink,
-                    renderers = renderers,
-                    style = if (custom) style.copy(blockSpacing = 18.dp) else style,
-                    navigation = navigation,
-                )
-            }
         }
     }
 }

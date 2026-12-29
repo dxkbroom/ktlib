@@ -66,7 +66,7 @@ def dex_native_methods(dump):
     return native
 
 
-def verify(apk_path, tools, readelf, expected, directory):
+def verify(apk_path, tools, readelf, expected, directory, version, version_code):
     print(f"\n== {apk_path.name}: {apk_path.stat().st_size:,} bytes ==")
     with apk_path.open("rb") as stream:
         print(f"APK SHA-256: {hashlib.file_digest(stream, 'sha256').hexdigest()}")
@@ -80,7 +80,7 @@ def verify(apk_path, tools, readelf, expected, directory):
         if line.startswith(("package:", "sdkVersion:", "targetSdkVersion:", "native-code:")):
             print(line)
     assert f"name='{PACKAGE}'" in badging
-    assert "versionCode='2'" in badging and "versionName='0.2.0'" in badging
+    assert f"versionCode='{version_code}'" in badging and f"versionName='{version}'" in badging
     assert "sdkVersion:'28'" in badging and "targetSdkVersion:'36'" in badging
     abi_line = next(line for line in badging.splitlines() if line.startswith("native-code:"))
     assert re.findall(r"'([^']+)'", abi_line) == ["arm64-v8a"], abi_line
@@ -118,6 +118,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("debug", type=Path)
     parser.add_argument("release", type=Path)
+    parser.add_argument("--version", default="0.2.1")
+    parser.add_argument("--version-code", type=int, default=3)
     parser.add_argument("--sdk", type=Path, default=os.environ.get("ANDROID_HOME"))
     parser.add_argument("--ndk", type=Path, default=os.environ.get("ANDROID_NDK_HOME"))
     args = parser.parse_args()
@@ -129,10 +131,10 @@ def main():
     with tempfile.TemporaryDirectory(prefix="ktlib-apk-verification-") as temp:
         root = Path(temp)
         # The same local signing key should cover both variants.
-        debug = verify(args.debug, tools, readelf, expected, root)
-        release = verify(args.release, tools, readelf, expected, root)
+        debug = verify(args.debug, tools, readelf, expected, root, args.version, args.version_code)
+        release = verify(args.release, tools, readelf, expected, root, args.version, args.version_code)
         assert debug == release, "Debug and optimized APK use different signing certificates"
-    print(f"\nPASS: signed, aligned, version 0.2.0, ARM64, all {len(expected)} JNI methods and exports.")
+    print(f"\nPASS: signed, aligned, version {args.version}, ARM64, all {len(expected)} JNI methods and exports.")
     print("Static artifact verification only; device launch not tested.")
 
 
