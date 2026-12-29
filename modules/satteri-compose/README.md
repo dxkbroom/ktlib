@@ -25,3 +25,12 @@ and description lists as terms with indented details. Directive title attributes
 are read as plain text only. Other attributes, node data, and source positions
 have no presentation or execution authority. Wiki links and alerts follow
 their ordinary resolved link/image/blockquote representations.
+
+References remain explicit AST nodes. The renderer indexes definitions in document
+order (first definition wins), hides the definition declarations, and makes
+resolved reference links clickable only through the host callback and safe URL
+policy. Unresolved references remain inert label text; direct/reference images
+display alt text or an Image placeholder. Custom nodes show their name and
+literal value/content; heterogeneous children fall back to readable text where
+native block/inline presentation is unavailable. The first table row is the
+header. None of these paths execute HTML or interpret arbitrary properties.
