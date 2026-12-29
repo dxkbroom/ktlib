@@ -59,6 +59,25 @@ unchanged heading, checkbox, metadata, directive, math and footnote regions.
 All assets returned HTTP 200; no page runtime exceptions (software WebGL
 warnings only).
 
+## Lint, local publication and independent consumer
+
+- All **10** targeted Detekt syntax and type-aware tasks passed across the
+  Satteri and Satteri Compose JVM/Android main and host-test compilations.
+  Final Spotless check passed.
+- All six Maven artifacts were published **only** to the local smoke repository:
+  root KMP metadata, JVM, Android AAR, JS, Wasm/JS and Linux x64. The AAR embeds
+  the exact 2,107,896-byte ARM64 native library. Initial AAR publication exposed
+  AGP's undeclared dependency on the generated binding directory while scanning
+  baseline profiles. The core stack member now explicitly orders the producer;
+  the corrected AAR publication and formatting check passed in 46s (32 tasks,
+  9 executed, 23 up-to-date). The visitor branch merges that core fix without
+  rewriting its history. No remote package release was made.
+- The independent Maven-coordinate-only consumer passed **2/2** TestBalloon
+  checks. It exercises both the original published plugin transform and the
+  new typed property edit, shared data, source-position report and native text
+  query through `io.github.dxkbroom:satteri:0.1.0-SNAPSHOT`. It does not use a
+  project dependency or unpack a native library manually.
+
 ## Reproduce
 
 ```sh
