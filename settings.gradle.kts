@@ -1,4 +1,5 @@
 pluginManagement {
+    includeBuild("tooling/rust-kmp")
     repositories {
         mavenCentral {
             content {
@@ -45,6 +46,7 @@ include(
     ":modules:satteri",
     ":modules:satteri-compose",
     ":examples:cli",
+    ":examples:rust-native",
     ":examples:android",
     ":examples:multiplatform",
     ":examples:multiplatform:androidApp",
