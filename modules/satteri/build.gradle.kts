@@ -381,17 +381,34 @@ abstract class GenerateSatteriWebBridge : DefaultTask() {
         for ((sourceSet, type) in listOf("jsMain" to "dynamic", "wasmJsMain" to "JsAny")) {
             val destination = outputDirectory.dir(sourceSet).get().asFile
             destination.mkdirs()
+            // JS IR may rename a Kotlin parameter that collides with an inner JavaScript name.
+            // Invoke the JS factory directly instead of referencing Kotlin names inside js().
+            val functions = if (sourceSet == "jsMain") {
+                """
+                private fun createParser(base64: String): dynamic {
+                    val factory: dynamic = js($tripleQuote$bridge$tripleQuote)
+                    return factory(base64)
+                }
+
+                private fun invokeParser(parser: dynamic, source: String, gfm: Boolean): String =
+                    parser(source, gfm) as String
+                """.trimIndent()
+            } else {
+                """
+                private fun createParser(base64: String): JsAny =
+                    js($tripleQuote$bridge(base64)$tripleQuote)
+
+                private fun invokeParser(parser: JsAny, source: String, gfm: Boolean): String =
+                    js("parser(source, gfm)")
+                """.trimIndent()
+            }
             destination
                 .resolve("SatteriWebBridge.kt")
                 .writeText(
                     """
                     package io.github.dxkbroom.satteri.internal
 
-                    private fun createParser(base64: String): $type =
-                        js($tripleQuote$bridge(base64)$tripleQuote)
-
-                    private fun invokeParser(parser: $type, source: String, gfm: Boolean): String =
-                        js("parser(source, gfm)")
+                    $functions
 
                     private val parser: $type by lazy {
                         arrayOf(
@@ -425,9 +442,13 @@ val generateSatteriWebBridge =
 
 kotlin {
     sourceSets.named("jsMain") {
-        kotlin.srcDir(generateSatteriWebBridge.flatMap { it.outputDirectory }.map { it.dir("jsMain") })
+        kotlin.srcDir(
+            generateSatteriWebBridge.flatMap { it.outputDirectory }.map { it.dir("jsMain") },
+        )
     }
     sourceSets.named("wasmJsMain") {
-        kotlin.srcDir(generateSatteriWebBridge.flatMap { it.outputDirectory }.map { it.dir("wasmJsMain") })
+        kotlin.srcDir(
+            generateSatteriWebBridge.flatMap { it.outputDirectory }.map { it.dir("wasmJsMain") },
+        )
     }
 }
