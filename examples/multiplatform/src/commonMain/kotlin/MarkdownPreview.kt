@@ -292,6 +292,16 @@ private fun playgroundRenderers(custom: Boolean): SatteriRenderers = SatteriRend
                 append("‹" + node.value + "›")
             }
         }
+        block<MdTableCell> { node, scope ->
+            if ((node.children.singleOrNull() as? MdText)?.value == "1024") {
+                Column {
+                    Text("Custom cell", style = MaterialTheme.typography.labelSmall)
+                    scope.Default()
+                }
+            } else {
+                scope.Default()
+            }
+        }
         block<MdCode> { node, scope ->
             Surface(color = MaterialTheme.colorScheme.tertiaryContainer, shape = MaterialTheme.shapes.medium) {
                 Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
