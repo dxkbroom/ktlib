@@ -260,8 +260,7 @@ rust {
     web {}
 }
 
-// Test-only host JNI artifact. This variant is not part of the library's published components
-// or Android runtime classpath, and resolves the current host's actual Cargo output.
+/** Test-only current-host JNI artifact, excluded from published/runtime components. */
 val androidHostJni = configurations.consumable("androidHostJni")
 val cargoHostJni = tasks.named<CargoBuild>("cargoBuildJvm")
 

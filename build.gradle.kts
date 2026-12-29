@@ -77,7 +77,7 @@ subprojects {
     }
 }
 
-// Android host tests execute on the actual host JVM, not the packaged ARM64 Android ABI.
+/** Current-host JNI argument for Android JVM tests. */
 abstract class AndroidHostJniArgument : CommandLineArgumentProvider {
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.NAME_ONLY)
@@ -105,7 +105,6 @@ subprojects {
             if (name == "testAndroidHostTest") {
                 val argument = objects.newInstance<AndroidHostJniArgument>()
                 argument.library.from(hostJni)
-                // File input carries the producer dependency without loading ARM64 into the JVM.
                 dependsOn(hostJni)
                 jvmArgumentProviders.add(argument)
             }
