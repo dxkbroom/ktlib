@@ -217,9 +217,11 @@ val generateSatteriBindings =
 // AGP scans sibling baselineProfiles under the generated Android source root
 // during AAR packaging, even though the binding generator creates Kotlin only.
 // Register the producer dependency explicitly for Gradle task validation.
-tasks.matching { it.name == "prepareAndroidMainArtProfile" }.configureEach {
-    dependsOn(generateSatteriBindings)
-}
+tasks
+    .matching { it.name == "prepareAndroidMainArtProfile" }
+    .configureEach {
+        dependsOn(generateSatteriBindings)
+    }
 
 kotlin {
     for (name in listOf("commonMain", "jvmMain", "androidMain")) {
