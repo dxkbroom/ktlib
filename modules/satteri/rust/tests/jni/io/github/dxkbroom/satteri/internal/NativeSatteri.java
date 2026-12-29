@@ -5,18 +5,19 @@ import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 
 public final class NativeSatteri {
-    public static native byte[] arenaOp(int op, int handle, byte[] input);
+    public static native byte[] parse(byte[] input, int flags);
+    public static native byte[] close(int handle);
+    public static native byte[] convert(int handle, byte[] options);
+    public static native byte[] render(int handle);
+    public static native byte[] materialize(int handle);
+    public static native byte[] parseRender(byte[] input, int flags, byte[] options);
 
     static int handle(byte[] bytes) {
         return ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).getInt();
     }
 
     static int parse(String markdown) {
-        byte[] input = markdown.getBytes(StandardCharsets.UTF_8);
-        byte[] payload = new byte[input.length + 1];
-        payload[0] = 1;
-        System.arraycopy(input, 0, payload, 1, input.length);
-        return handle(arenaOp(1, 0, payload));
+        return handle(parse(markdown.getBytes(StandardCharsets.UTF_8), 0));
     }
 
     public static void main(String[] args) {
@@ -24,25 +25,27 @@ public final class NativeSatteri {
         int mdast = parse("Héllo 🌱");
         int hast = 0;
         try {
-            hast = handle(arenaOp(6, mdast, new byte[0]));
-            String html = new String(arenaOp(7, hast, new byte[0]), StandardCharsets.UTF_8);
+            hast = handle(convert(mdast, new byte[0]));
+            String html = new String(render(hast), StandardCharsets.UTF_8);
             if (!html.contains("Héllo 🌱")) throw new AssertionError(html);
         } finally {
-            if (hast != 0) arenaOp(2, hast, new byte[0]);
-            arenaOp(2, mdast, new byte[0]);
+            if (hast != 0) close(hast);
+            close(mdast);
         }
         try {
-            arenaOp(8, mdast, new byte[0]);
+            materialize(mdast);
             throw new AssertionError("expected released handle failure");
         } catch (IllegalArgumentException expected) {
             if (!expected.getMessage().contains("Unknown arena handle")) throw expected;
         }
         try {
-            arenaOp(1, 0, new byte[]{1, (byte) 0xff});
+            parse(new byte[]{(byte) 0xff}, 0);
             throw new AssertionError("expected invalid UTF-8 failure");
         } catch (IllegalArgumentException expected) {
             if (!expected.getMessage().contains("Invalid Markdown UTF-8")) throw expected;
         }
+        byte[] fused = parseRender("Héllo 🌱".getBytes(StandardCharsets.UTF_8), Integer.MIN_VALUE, new byte[0]);
+        if (!new String(fused, StandardCharsets.UTF_8).contains("Héllo 🌱")) throw new AssertionError("fused transport");
         System.out.println("JNI: byte-array Unicode transport and native errors translated to Java exceptions");
     }
 }

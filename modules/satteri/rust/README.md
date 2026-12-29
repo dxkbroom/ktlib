@@ -2,25 +2,31 @@
 
 This crate wraps the official MIT-licensed [Satteri workspace](https://github.com/bruits/satteri/tree/3bc9a0f4505f6267da3dc67933f18c2d1f4f2656) at commit `3bc9a0f4505f6267da3dc67933f18c2d1f4f2656`. The pinned parser builds native arenas; the upstream walker supplies filtered binary records, and the upstream plug-in command engine applies edits in Rust. Conversion and HTML rendering use native Satteri. No Markdown grammar, full-tree JSON serializer or JavaScript plugin runtime is implemented here.
 
-## Native operation protocol
+## Named native boundary
 
-`ktlib_satteri_arena_op(op, handle, input, len, out_len, status)` returns an owned byte buffer. Handle IDs are opaque unsigned 32-bit integers; numeric fields use little-endian encoding. Status zero means success, other statuses contain UTF-8 diagnostics. Operations:
+Each named C function in `include/ktlib_satteri.h` returns an owned byte buffer with a length and status. Status zero means success; other statuses carry UTF-8 error messages. Numeric wire fields are little-endian. Handle IDs are opaque u32. The operation and parser flag descriptors in `operations.tsv` and `parse-options.tsv` are shared with platform bindings.
 
-| Op | Request | Result |
-|---:|---|---|
-| 1 | GFM flag byte (0/1), UTF-8 source; handle 0 | New MDAST handle (u32) |
-| 2 | Live handle, empty payload | Close, empty |
-| 3 | Subscription count u8, then type u8, tag-filter count u16, each filter UTF-8 length u16 + bytes | Upstream filtered walk records, ordered post-order |
-| 4 | Native node ID u32 | Single walk record, retaining original child IDs |
-| 5 | Upstream binary command stream | Transactional edits, empty |
-| 6 | MDAST handle, empty | New HAST handle (u32) |
-| 7 | HAST handle, empty | Native sanitized HTML (UTF-8) |
-| 8 | Handle, empty | Upstream MDAR raw buffer (byte offsets), explicit whole-tree materialization |
-| 9 | Same request as op 1 | Fused parse, conversion, safe native HTML, no handle |
+| Operation | Request | Result |
+|---|---|---|
+| parse | UTF-8 source, parser option bits | MDAST handle |
+| close | Handle | Empty |
+| walk | Handle; subscription count u8, then type u8, tag-filter count u16, each filter UTF-8 length u16 + bytes | Upstream filtered postorder walk records |
+| get_nodes | Handle, count u32 followed by node IDs u32 | Batched walk records, input order and original child IDs |
+| apply | Handle, upstream binary command stream | Empty; transactional edit |
+| convert | MDAST handle, conversion options | HAST handle |
+| render | HAST handle | Safe HTML UTF-8 |
+| apply_convert | MDAST handle, commands, conversion options | HAST handle; commits edits only after conversion |
+| apply_render | HAST handle, commands | HTML UTF-8; commits edits only after rendering |
+| compile | MDAST handle, conversion options | HTML UTF-8; no HAST handle |
+| apply_compile | MDAST handle, commands, conversion options | HTML UTF-8; transactional edits, no HAST handle |
+| materialize | Handle | Upstream MDAR raw buffer |
+| parse_render | UTF-8 source, flags, conversion options | Fused safe HTML UTF-8; no handle allocation |
 
-The walker uses upstream layouts; the normally reserved match pad byte carries parent-kind/header metadata required by Kotlin's existing typed model. Positions retain upstream UTF-16 metadata in matched records, but the public Kotlin node types do not expose it. Structural edits may reassign IDs; each plugin uses a fresh subscription walk and an overlay/batch of edits. No plugin callbacks run inside the Rust lock.
+Conversion options are empty for upstream defaults, otherwise four UTF-8 strings prefixed with u32 lengths: clobber prefix, footnote label, back-reference content template, back-reference label template. Safe clobber prefixes begin with `user-content-`, contain only ASCII identifier characters and are at most 128 bytes. Raw HTML remains literal escaped text. MDX is not supported. Parser bits match upstream, except bit 31 selects upstream `Positions::Skip` (zero lines/columns, byte offsets may remain). No plugin callbacks execute in Rust.
 
-Input is bounded to 1 MiB UTF-8 Markdown, buffer size 16 MiB, node count 100,000, and tree depth 128. The native registry bounds live arenas and retained bytes. These are boundary checks, not a complete execution-time or memory sandbox. Unwinding panics are caught; native abort or allocation failure cannot be recovered. Kotlin closes handles in finally blocks. Raw HTML is converted to literal escaped text and dangerous tags/attributes/URLs are removed in Rust before upstream rendering.
+Each live arena has a private mutex; the registry lock is held only for lookup, insertion and removal. An operation that has already acquired its arena before close may finish; no new lookup can succeed. Structural edits may reassign IDs; each plugin uses a fresh postorder walk. Original handles remain valid across fused operations and the caller closes them. Explicit AST materialization uses byte offsets; walks carry upstream UTF-16 positions when tracking is enabled.
+
+UTF-8 Markdown input is bounded to 1 MiB, operation buffers to 16 MiB, an arena to 100,000 nodes/depth 128/32 MiB retained bytes, and the registry to 32 live handles. These checks are not a complete execution-time or memory sandbox. Unwinding panics are caught; native abort/allocation failure are not recoverable.
 
 ## Build and check
 

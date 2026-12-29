@@ -4,11 +4,11 @@ use satteri_ast::{
     mdast::{self, MdastNodeType as M},
     walk::{Subscription, walk_hast, walk_mdast},
 };
-use satteri_parser::{Options, parse};
+use satteri_parser::{Options, Positions, parse_document as upstream_parse};
 use satteri_plugin_api::{apply_hast_commands, apply_mdast_commands};
 use std::{
     collections::{HashMap, HashSet},
-    sync::{Mutex, OnceLock},
+    sync::{Arc, Mutex, OnceLock},
 };
 
 const MAX_INPUT: usize = 1024 * 1024;
@@ -16,6 +16,7 @@ const MAX_NODES: usize = 100_000;
 const MAX_DEPTH: usize = 128;
 const MAX_OUTPUT: usize = 16 * 1024 * 1024;
 const MAX_HANDLES: usize = 32;
+const SKIP_POSITIONS: u32 = 1 << 31;
 const MAX_ARENA_BYTES: usize = 32 * 1024 * 1024;
 
 enum Tree {
@@ -26,7 +27,7 @@ enum Tree {
 #[derive(Default)]
 struct Registry {
     next: u32,
-    trees: HashMap<u32, Tree>,
+    trees: HashMap<u32, Arc<Mutex<Tree>>>,
 }
 
 impl Registry {
@@ -38,22 +39,69 @@ impl Registry {
             .next
             .checked_add(1)
             .ok_or("Satteri handle IDs exhausted")?;
-        self.trees.insert(self.next, tree);
+        self.trees.insert(self.next, Arc::new(Mutex::new(tree)));
         Ok(self.next)
     }
 }
 
 static HANDLES: OnceLock<Mutex<Registry>> = OnceLock::new();
 
-fn parse_options(gfm: bool) -> Options {
-    if gfm {
-        Options::ENABLE_GFM
-            | Options::ENABLE_TABLES
-            | Options::ENABLE_STRIKETHROUGH
-            | Options::ENABLE_TASKLISTS
-    } else {
-        Options::empty()
+fn parse_options(flags: u32) -> Result<Options, String> {
+    let opts = Options::from_bits(flags & !SKIP_POSITIONS).ok_or("Unknown parser option bits")?;
+    if opts.contains(Options::ENABLE_MDX) {
+        return Err("MDX is not supported by this bridge".into());
     }
+    Ok(opts)
+}
+
+fn conversion_options(bytes: &[u8]) -> Result<hast::ConvertOptions, String> {
+    if bytes.is_empty() {
+        return Ok(hast::ConvertOptions::default());
+    }
+    let mut offset = 0usize;
+    let mut string = || -> Result<String, String> {
+        let len = get_u32(bytes, offset)? as usize;
+        offset += 4;
+        if len > 4096 {
+            return Err("Conversion option exceeds 4096 bytes".into());
+        }
+        let end = offset
+            .checked_add(len)
+            .ok_or("Invalid conversion option length")?;
+        let text = std::str::from_utf8(
+            bytes
+                .get(offset..end)
+                .ok_or("Truncated conversion option")?,
+        )
+        .map_err(|_| "Invalid conversion option UTF-8")?
+        .to_owned();
+        offset = end;
+        Ok(text)
+    };
+    let clobber_prefix = string()?;
+    let footnote_label = string()?;
+    let footnote_back_content = hast::Backref::Template(string()?);
+    let footnote_back_label = hast::Backref::Template(string()?);
+    if offset != bytes.len() {
+        return Err("Unexpected conversion options suffix".into());
+    }
+    if !clobber_prefix.starts_with("user-content-")
+        || clobber_prefix.len() > 128
+        || !clobber_prefix
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+    {
+        return Err(
+            "Clobber prefix must start with user-content- and use ASCII identifier characters"
+                .into(),
+        );
+    }
+    Ok(hast::ConvertOptions {
+        clobber_prefix,
+        footnote_label,
+        footnote_back_content,
+        footnote_back_label,
+    })
 }
 
 fn validate<K: ArenaKind>(arena: &Arena<K>) -> Result<(), String> {
@@ -76,12 +124,20 @@ fn validate<K: ArenaKind>(arena: &Arena<K>) -> Result<(), String> {
     Ok(())
 }
 
-fn parse_arena(source: &str, opts: Options) -> Result<Arena<Mdast>, String> {
-    let (mut arena, errors) = parse(source, opts);
+fn positions(flags: u32) -> Positions {
+    if flags & SKIP_POSITIONS != 0 {
+        Positions::Skip
+    } else {
+        Positions::Track
+    }
+}
+fn parse_arena(source: &str, flags: u32) -> Result<Arena<Mdast>, String> {
+    let (doc, errors) = upstream_parse(source, parse_options(flags)?, positions(flags), None);
+    let mut arena = doc.into_owned();
     if let Some(error) = errors.first() {
         return Err(error.to_string());
     }
-    arena.parse_options = opts.bits();
+    arena.parse_options = flags;
     validate(&arena)?;
     normalize_references(&mut arena);
     Ok(arena)
@@ -404,154 +460,235 @@ fn literal_raw(arena: &mut Arena<Hast>) {
     }
 }
 
-pub(crate) fn arena_dispatch(op: u32, handle: u32, input: &[u8]) -> Result<Vec<u8>, String> {
-    if input.len() > MAX_OUTPUT {
-        return Err("Arena input too large".into());
-    }
-    let mut registry = HANDLES
-        .get_or_init(|| Mutex::new(Registry::default()))
+type ResultBytes = Result<Vec<u8>, String>;
+
+fn registry() -> &'static Mutex<Registry> {
+    HANDLES.get_or_init(|| Mutex::new(Registry::default()))
+}
+
+fn insert(tree: Tree) -> ResultBytes {
+    let id = registry()
         .lock()
-        .map_err(|_| "Arena registry poisoned")?;
-    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(
-        || -> Result<Vec<u8>, String> {
-            let result = match op {
-                1 => {
-                    if handle != 0 || input.len() > MAX_INPUT + 1 {
-                        return Err("Invalid parse request".into());
-                    }
-                    let flag = *input.first().ok_or("Missing GFM flag")?;
-                    if flag > 1 {
-                        return Err("Invalid GFM flag".into());
-                    }
-                    let source =
-                        std::str::from_utf8(&input[1..]).map_err(|_| "Invalid Markdown UTF-8")?;
-                    let arena = parse_arena(source, parse_options(flag != 0))?;
-                    registry
-                        .insert(Tree::Markdown(arena))?
-                        .to_le_bytes()
-                        .to_vec()
-                }
-                2 => {
-                    if !input.is_empty() {
-                        return Err("Unexpected close payload".into());
-                    }
-                    registry
-                        .trees
-                        .remove(&handle)
-                        .ok_or("Unknown arena handle")?;
-                    vec![]
-                }
-                3 => {
-                    let subs = read_subscriptions(input)?;
-                    match registry.trees.get(&handle).ok_or("Unknown arena handle")? {
-                        Tree::Markdown(a) => {
-                            check_walk_budget(a, &subs)?;
-                            postorder(a, &walk_mdast(a, &subs))?
-                        }
-                        Tree::Html(a) => {
-                            check_walk_budget(a, &subs)?;
-                            postorder(a, &walk_hast(a, &subs))?
-                        }
-                    }
-                }
-                4 => {
-                    if input.len() != 4 {
-                        return Err("Invalid node request".into());
-                    }
-                    let id = get_u32(input, 0)?;
-                    match registry.trees.get(&handle).ok_or("Unknown arena handle")? {
-                        Tree::Markdown(a) => one_node(a, id, walk_mdast)?,
-                        Tree::Html(a) => one_node(a, id, walk_hast)?,
-                    }
-                }
-                5 => {
-                    let tree = registry
-                        .trees
-                        .get_mut(&handle)
-                        .ok_or("Unknown arena handle")?;
-                    // Transactional: upstream consumes the old arena on error; clone only
-                    // when applying mutations, never on the no-plugin path.
-                    match tree {
-                        Tree::Markdown(a) => {
-                            let opts = Options::from_bits_truncate(a.parse_options);
-                            let mut updated = apply_mdast_commands(a.clone(), input, &|source| {
-                                parse(source, opts).0
-                            })
-                            .map_err(|e| e.to_string())?;
-                            updated.parse_options = opts.bits();
-                            validate(&updated)?;
-                            normalize_references(&mut updated);
-                            *a = updated;
-                        }
-                        Tree::Html(a) => {
-                            let updated =
-                                apply_hast_commands(a.clone(), input).map_err(|e| e.to_string())?;
-                            validate(&updated)?;
-                            *a = updated;
-                        }
-                    }
-                    vec![]
-                }
-                6 => {
-                    if !input.is_empty() {
-                        return Err("Unexpected convert payload".into());
-                    }
-                    let Tree::Markdown(a) =
-                        registry.trees.get(&handle).ok_or("Unknown arena handle")?
-                    else {
-                        return Err("MDAST required".into());
-                    };
-                    let mut html = hast::mdast_arena_to_hast_arena(a);
-                    validate(&html)?;
-                    literal_raw(&mut html);
-                    registry.insert(Tree::Html(html))?.to_le_bytes().to_vec()
-                }
-                7 => {
-                    if !input.is_empty() {
-                        return Err("Unexpected render payload".into());
-                    }
-                    let tree = registry.trees.get(&handle).ok_or("Unknown arena handle")?;
-                    let html = match tree {
-                        Tree::Markdown(a) => hast::mdast_arena_to_hast_arena(a),
-                        Tree::Html(a) => a.clone(),
-                    };
-                    validate(&html)?;
-                    crate::safe_html::render_safe(&html)?.into_bytes()
-                }
-                8 => {
-                    if !input.is_empty() {
-                        return Err("Unexpected materialize payload".into());
-                    }
-                    match registry.trees.get(&handle).ok_or("Unknown arena handle")? {
-                        Tree::Markdown(a) => a.to_raw_buffer_in(OffsetUnit::Byte),
-                        Tree::Html(a) => a.to_raw_buffer_in(OffsetUnit::Byte),
-                    }
-                }
-                9 => {
-                    if handle != 0 || input.len() > MAX_INPUT + 1 {
-                        return Err("Invalid fused parse request".into());
-                    }
-                    let flag = *input.first().ok_or("Missing GFM flag")?;
-                    if flag > 1 {
-                        return Err("Invalid GFM flag".into());
-                    }
-                    let source =
-                        std::str::from_utf8(&input[1..]).map_err(|_| "Invalid Markdown UTF-8")?;
-                    let arena = parse_arena(source, parse_options(flag != 0))?;
-                    let html = hast::mdast_arena_to_hast_arena(&arena);
-                    validate(&html)?;
-                    crate::safe_html::render_safe(&html)?.into_bytes()
-                }
-                _ => return Err("Unknown arena operation".into()),
-            };
-            if result.len() > MAX_OUTPUT {
-                return Err("Arena output too large".into());
-            }
-            Ok(result)
-        },
-    ))
-    .map_err(|_| "Satteri arena operation panicked".to_string())??;
-    Ok(result)
+        .map_err(|_| "Arena registry poisoned")?
+        .insert(tree)?;
+    Ok(id.to_le_bytes().to_vec())
+}
+
+// The registry mutex is released before locking the individual document. Once a
+// handle is closed, no new lookup can succeed; calls which already acquired its
+// Arc may finish. No global lock is held across parsing, traversal, or rendering.
+fn document(handle: u32, action: impl FnOnce(&mut Tree) -> ResultBytes) -> ResultBytes {
+    let doc = registry()
+        .lock()
+        .map_err(|_| "Arena registry poisoned")?
+        .trees
+        .get(&handle)
+        .cloned()
+        .ok_or("Unknown arena handle")?;
+    let mut tree = doc.lock().map_err(|_| "Arena document poisoned")?;
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| action(&mut tree)))
+        .map_err(|_| "Satteri arena operation panicked".to_owned())?
+}
+
+fn parsed(input: &[u8], flags: u32) -> Result<Arena<Mdast>, String> {
+    if input.len() > MAX_INPUT {
+        return Err("Markdown input exceeds 1 MiB".into());
+    }
+    let source = std::str::from_utf8(input).map_err(|_| "Invalid Markdown UTF-8")?;
+    parse_arena(source, flags)
+}
+
+pub(crate) fn parse_document(input: &[u8], flags: u32) -> ResultBytes {
+    insert(Tree::Markdown(parsed(input, flags)?))
+}
+
+pub(crate) fn close_document(handle: u32) -> ResultBytes {
+    registry()
+        .lock()
+        .map_err(|_| "Arena registry poisoned")?
+        .trees
+        .remove(&handle)
+        .ok_or("Unknown arena handle")?;
+    Ok(vec![])
+}
+
+pub(crate) fn walk_document(handle: u32, input: &[u8]) -> ResultBytes {
+    let subs = read_subscriptions(input)?;
+    document(handle, |tree| match tree {
+        Tree::Markdown(a) => {
+            check_walk_budget(a, &subs)?;
+            postorder(a, &walk_mdast(a, &subs))
+        }
+        Tree::Html(a) => {
+            check_walk_budget(a, &subs)?;
+            postorder(a, &walk_hast(a, &subs))
+        }
+    })
+}
+
+fn selected_nodes<K: ArenaKind>(
+    arena: &Arena<K>,
+    ids: &[u32],
+    walk: fn(&Arena<K>, &[Subscription]) -> Vec<u8>,
+) -> ResultBytes {
+    let mut buffers = Vec::with_capacity(ids.len());
+    let mut size = 4usize.saturating_add(ids.len().saturating_mul(10));
+    for &id in ids {
+        let buffer = one_node(arena, id, walk)?;
+        size = size.saturating_add(buffer.len() - 14);
+        if size > MAX_OUTPUT {
+            return Err("Arena selected node output exceeds 16 MiB budget".into());
+        }
+        buffers.push(buffer);
+    }
+    let matches = buffers
+        .iter()
+        .map(|buf| {
+            let entries = read_matches(buf)?;
+            entries
+                .into_iter()
+                .next()
+                .ok_or("Missing selected node".into())
+        })
+        .collect::<Result<Vec<_>, String>>()?;
+    Ok(encode_matches(arena, &matches))
+}
+
+pub(crate) fn get_nodes(handle: u32, input: &[u8]) -> ResultBytes {
+    let len = get_u32(input, 0)? as usize;
+    if len > MAX_NODES || input.len() != 4 + len * 4 {
+        return Err("Invalid selected node request".into());
+    }
+    let ids = (0..len)
+        .map(|i| get_u32(input, 4 + 4 * i))
+        .collect::<Result<Vec<_>, _>>()?;
+    document(handle, |tree| match tree {
+        Tree::Markdown(a) => selected_nodes(a, &ids, walk_mdast),
+        Tree::Html(a) => selected_nodes(a, &ids, walk_hast),
+    })
+}
+
+fn edited_markdown(a: &Arena<Mdast>, input: &[u8]) -> Result<Arena<Mdast>, String> {
+    let flags = a.parse_options;
+    let opts = parse_options(flags)?;
+    let mut updated = apply_mdast_commands(a.clone(), input, &|source| {
+        upstream_parse(source, opts, positions(flags), None)
+            .0
+            .into_owned()
+    })
+    .map_err(|e| e.to_string())?;
+    updated.parse_options = flags;
+    validate(&updated)?;
+    normalize_references(&mut updated);
+    Ok(updated)
+}
+
+fn edited_html(a: &Arena<Hast>, input: &[u8]) -> Result<Arena<Hast>, String> {
+    let updated = apply_hast_commands(a.clone(), input).map_err(|e| e.to_string())?;
+    validate(&updated)?;
+    Ok(updated)
+}
+
+pub(crate) fn apply_document(handle: u32, input: &[u8]) -> ResultBytes {
+    document(handle, |tree| {
+        match tree {
+            Tree::Markdown(a) => *a = edited_markdown(a, input)?,
+            Tree::Html(a) => *a = edited_html(a, input)?,
+        }
+        Ok(vec![])
+    })
+}
+
+fn converted(a: &Arena<Mdast>, options: &hast::ConvertOptions) -> Result<Arena<Hast>, String> {
+    let mut html = hast::mdast_arena_to_hast_arena_with_options(a, options);
+    validate(&html)?;
+    literal_raw(&mut html);
+    Ok(html)
+}
+
+pub(crate) fn convert_document(handle: u32, options: &[u8]) -> ResultBytes {
+    let options = conversion_options(options)?;
+    document(handle, |tree| {
+        let Tree::Markdown(a) = tree else {
+            return Err("MDAST required".into());
+        };
+        insert(Tree::Html(converted(a, &options)?))
+    })
+}
+
+pub(crate) fn render_document(handle: u32) -> ResultBytes {
+    document(handle, |tree| {
+        let Tree::Html(a) = tree else {
+            return Err("HAST required".into());
+        };
+        Ok(crate::safe_html::render_safe(a)?.into_bytes())
+    })
+}
+
+pub(crate) fn apply_convert(handle: u32, commands: &[u8], options: &[u8]) -> ResultBytes {
+    let options = conversion_options(options)?;
+    document(handle, |tree| {
+        let Tree::Markdown(a) = tree else {
+            return Err("MDAST required".into());
+        };
+        let updated = edited_markdown(a, commands)?;
+        let output = insert(Tree::Html(converted(&updated, &options)?))?;
+        *a = updated;
+        Ok(output)
+    })
+}
+
+pub(crate) fn apply_render(handle: u32, commands: &[u8]) -> ResultBytes {
+    document(handle, |tree| {
+        let Tree::Html(a) = tree else {
+            return Err("HAST required".into());
+        };
+        let updated = edited_html(a, commands)?;
+        let html = crate::safe_html::render_safe(&updated)?.into_bytes();
+        *a = updated;
+        Ok(html)
+    })
+}
+
+pub(crate) fn compile(handle: u32, options: &[u8]) -> ResultBytes {
+    let options = conversion_options(options)?;
+    document(handle, |tree| {
+        let Tree::Markdown(a) = tree else {
+            return Err("MDAST required".into());
+        };
+        let html = converted(a, &options)?;
+        Ok(crate::safe_html::render_safe(&html)?.into_bytes())
+    })
+}
+
+pub(crate) fn apply_compile(handle: u32, commands: &[u8], options: &[u8]) -> ResultBytes {
+    let options = conversion_options(options)?;
+    document(handle, |tree| {
+        let Tree::Markdown(a) = tree else {
+            return Err("MDAST required".into());
+        };
+        let updated = edited_markdown(a, commands)?;
+        let html = converted(&updated, &options)?;
+        let rendered = crate::safe_html::render_safe(&html)?.into_bytes();
+        *a = updated;
+        Ok(rendered)
+    })
+}
+
+pub(crate) fn materialize(handle: u32) -> ResultBytes {
+    document(handle, |tree| {
+        Ok(match tree {
+            Tree::Markdown(a) => a.to_raw_buffer_in(OffsetUnit::Byte),
+            Tree::Html(a) => a.to_raw_buffer_in(OffsetUnit::Byte),
+        })
+    })
+}
+
+pub(crate) fn parse_render(input: &[u8], flags: u32, options: &[u8]) -> ResultBytes {
+    let options = conversion_options(options)?;
+    let arena = parsed(input, flags)?;
+    let html = converted(&arena, &options)?;
+    Ok(crate::safe_html::render_safe(&html)?.into_bytes())
 }
 
 #[cfg(test)]
@@ -559,26 +696,27 @@ mod tests {
     use super::*;
 
     fn handle(source: &str) -> u32 {
-        let mut bytes = vec![1];
-        bytes.extend_from_slice(source.as_bytes());
-        get_u32(&arena_dispatch(1, 0, &bytes).unwrap(), 0).unwrap()
+        get_u32(
+            &parse_document(source.as_bytes(), Options::ENABLE_GFM.bits()).unwrap(),
+            0,
+        )
+        .unwrap()
     }
 
     fn find_kind(h: u32, kind: u8) -> Vec<u8> {
-        arena_dispatch(3, h, &[1, kind, 0, 0]).unwrap()
+        walk_document(h, &[1, kind, 0, 0]).unwrap()
     }
 
     #[test]
     fn walk_wire_keeps_postorder_node_ids_and_unicode_positions() {
         let source = "# Héllo 🌱\n\nA `code` and **strong**.\n";
         let h = handle(source);
-        let bytes =
-            arena_dispatch(3, h, &[2, M::Root as u8, 0, 0, M::InlineCode as u8, 0, 0]).unwrap();
+        let bytes = walk_document(h, &[2, M::Root as u8, 0, 0, M::InlineCode as u8, 0, 0]).unwrap();
         let matches = read_matches(&bytes).unwrap();
         assert_eq!(matches.len(), 2);
         assert_eq!(matches[1].id, 0);
         let id = matches[0].id;
-        let single = arena_dispatch(4, h, &id.to_le_bytes()).unwrap();
+        let single = get_nodes(h, &[1u32.to_le_bytes(), id.to_le_bytes()].concat()).unwrap();
         let single = read_matches(&single).unwrap();
         assert_eq!(single[0].id, id);
         assert_eq!(single[0].data, matches[0].data);
@@ -594,13 +732,23 @@ mod tests {
             get_u32(single[0].data, position + 4).unwrap(),
             source[..end].encode_utf16().count() as u32,
         );
-        let root = arena_dispatch(4, h, &0u32.to_le_bytes()).unwrap();
+        let batched = get_nodes(
+            h,
+            &[2u32.to_le_bytes(), 0u32.to_le_bytes(), id.to_le_bytes()].concat(),
+        )
+        .unwrap();
+        let batch = read_matches(&batched).unwrap();
+        assert_eq!(batch.len(), 2);
+        assert_eq!(batch[0].id, 0);
+        assert_eq!(batch[1].id, id);
+        assert_eq!(batch[1].data, single[0].data);
+        let root = get_nodes(h, &[1u32.to_le_bytes(), 0u32.to_le_bytes()].concat()).unwrap();
         let root_matches = read_matches(&root).unwrap();
         assert_eq!(root_matches.len(), 1);
         assert_eq!(root_matches[0].data, matches[1].data);
-        let raw = arena_dispatch(8, h, &[]).unwrap();
+        let raw = materialize(h).unwrap();
         assert_eq!(&raw[..4], b"MDAR");
-        arena_dispatch(2, h, &[]).unwrap();
+        close_document(h).unwrap();
     }
 
     #[test]
@@ -615,8 +763,8 @@ mod tests {
         assert_eq!(small.len(), large.len());
         assert_eq!(get_u32(&small, 0).unwrap(), 1);
         assert_eq!(get_u32(&large, 0).unwrap(), 1);
-        arena_dispatch(2, h1, &[]).unwrap();
-        arena_dispatch(2, h2, &[]).unwrap();
+        close_document(h1).unwrap();
+        close_document(h2).unwrap();
     }
 
     #[test]
@@ -624,7 +772,7 @@ mod tests {
         let h = handle("Use `native` now.");
         let bytes = find_kind(h, M::InlineCode as u8);
         let id = read_matches(&bytes).unwrap()[0].id;
-        assert!(arena_dispatch(5, h, &[0xff]).is_err());
+        assert!(apply_document(h, &[0xff]).is_err());
         assert_eq!(get_u32(&find_kind(h, M::InlineCode as u8), 0).unwrap(), 1);
         // Upstream replace command, typed text OPSTREAM.
         let mut ops = vec![1, M::Text as u8, 5, 0];
@@ -636,15 +784,44 @@ mod tests {
         command.push(0x14);
         command.extend_from_slice(&(ops.len() as u32).to_le_bytes());
         command.extend_from_slice(&ops);
-        arena_dispatch(5, h, &command).unwrap();
+        assert!(apply_convert(h, &command, &[0xff]).is_err());
+        assert_eq!(get_u32(&find_kind(h, M::InlineCode as u8), 0).unwrap(), 1);
+        let only_mdast = handle("Use `native` now.");
+        assert!(apply_compile(only_mdast, &[0xff], &[]).is_err());
+        assert!(
+            String::from_utf8(compile(only_mdast, &[]).unwrap())
+                .unwrap()
+                .contains("<code>")
+        );
+        assert!(apply_compile(only_mdast, &command, &[0xff]).is_err());
+        assert_eq!(
+            get_u32(&find_kind(only_mdast, M::InlineCode as u8), 0).unwrap(),
+            1
+        );
+        let compiled = apply_compile(only_mdast, &command, &[]).unwrap();
+        assert_eq!(
+            get_u32(&find_kind(only_mdast, M::InlineCode as u8), 0).unwrap(),
+            0
+        );
+        close_document(only_mdast).unwrap();
+        let converted = apply_convert(h, &command, &[]).unwrap();
         assert_eq!(get_u32(&find_kind(h, M::InlineCode as u8), 0).unwrap(), 0);
-        let converted = arena_dispatch(6, h, &[]).unwrap();
         let html = get_u32(&converted, 0).unwrap();
-        let rendered = String::from_utf8(arena_dispatch(7, html, &[]).unwrap()).unwrap();
+        let rendered = String::from_utf8(render_document(html).unwrap()).unwrap();
         assert!(rendered.contains("Use native now."));
+        assert_eq!(compiled, rendered.as_bytes());
+        assert!(compile(html, &[]).is_err());
+        assert!(apply_compile(html, &[], &[]).is_err());
         assert!(!rendered.contains("<code>"));
-        arena_dispatch(2, h, &[]).unwrap();
-        arena_dispatch(2, html, &[]).unwrap();
+        assert!(render_document(h).is_err());
+        assert!(convert_document(html, &[]).is_err());
+        assert!(apply_render(html, &[0xff]).is_err());
+        assert_eq!(
+            String::from_utf8(apply_render(html, &[]).unwrap()).unwrap(),
+            rendered
+        );
+        close_document(h).unwrap();
+        close_document(html).unwrap();
     }
 
     #[test]
@@ -660,6 +837,85 @@ mod tests {
         assert_eq!(get_u32(&rows, 0).unwrap(), 2);
         assert_ne!(rows[9] & 0x80, 0);
         assert_eq!(rows[19] & 0x80, 0);
-        arena_dispatch(2, h, &[]).unwrap();
+        close_document(h).unwrap();
+    }
+    #[test]
+    fn position_flag_and_conversion_options_cross_the_native_boundary() {
+        let flags = Options::ENABLE_FOOTNOTES.bits();
+        let h = get_u32(&parse_document(b"word", flags | SKIP_POSITIONS).unwrap(), 0).unwrap();
+        let root = get_nodes(h, &[1u32.to_le_bytes(), 0u32.to_le_bytes()].concat()).unwrap();
+        let records = read_matches(&root).unwrap();
+        let pos = 4 + get_u32(records[0].data, 0).unwrap() as usize;
+        assert_eq!(&records[0].data[pos + 8..pos + 24], &[0; 16]);
+        close_document(h).unwrap();
+
+        let options = [
+            "user-content-demo-",
+            "Notes",
+            "Return",
+            "Back to {reference}",
+        ];
+        let mut wire = Vec::new();
+        for option in options {
+            wire.extend_from_slice(&(option.len() as u32).to_le_bytes());
+            wire.extend_from_slice(option.as_bytes());
+        }
+        let html =
+            String::from_utf8(parse_render(b"Text[^a]\n\n[^a]: Note.", flags, &wire).unwrap())
+                .unwrap();
+        assert!(html.contains("id=\"user-content-demo-fn-a\""), "{html}");
+        assert!(
+            html.contains("Notes") && html.contains("Return") && html.contains("Back to 1"),
+            "{html}"
+        );
+        assert!(parse_render(b"hello", 1, &[]).is_err());
+    }
+
+    #[test]
+    fn unrelated_documents_do_not_share_an_operation_lock() {
+        use std::{sync::mpsc, time::Duration};
+        let h1 = handle("one");
+        let h2 = handle("two");
+        let (entered, ready) = mpsc::channel();
+        let (release, leave) = mpsc::channel();
+        let worker = std::thread::spawn(move || {
+            document(h1, |_| {
+                entered.send(()).unwrap();
+                leave.recv().unwrap();
+                Ok(vec![])
+            })
+        });
+        ready.recv().unwrap();
+        let (done, complete) = mpsc::channel();
+        let other = std::thread::spawn(move || done.send(materialize(h2)).unwrap());
+        let independent = complete.recv_timeout(Duration::from_secs(2));
+        release.send(()).unwrap();
+        worker.join().unwrap().unwrap();
+        other.join().unwrap();
+        assert!(independent.unwrap().is_ok());
+        close_document(h1).unwrap();
+        close_document(h2).unwrap();
+        assert!(materialize(h2).is_err());
+    }
+    #[test]
+    fn generated_parser_option_bits_match_pinned_upstream() {
+        let mut descriptors = HashMap::new();
+        for line in include_str!("../parse-options.tsv").lines().skip(1) {
+            let (name, bit) = line.split_once('\t').unwrap();
+            let value = 1u32 << bit.parse::<u32>().unwrap();
+            assert!(
+                descriptors.insert(name, value).is_none(),
+                "duplicate flag {name}"
+            );
+        }
+        assert_eq!(descriptors.remove("SKIP_POSITIONS"), Some(SKIP_POSITIONS));
+        let upstream = Options::all()
+            .iter_names()
+            .filter_map(|(name, flag)| {
+                let name = name.strip_prefix("ENABLE_").unwrap();
+                (name != "MDX").then_some((name, flag.bits()))
+            })
+            .collect::<HashMap<_, _>>();
+        assert_eq!(descriptors, upstream);
     }
 }
