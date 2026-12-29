@@ -90,10 +90,11 @@ abstract class AndroidHostJniArgument : CommandLineArgumentProvider {
 subprojects {
     if (path in setOf(":modules:satteri-compose", ":examples:multiplatform")) {
         val hostJniDependencies = configurations.dependencyScope("satteriHostJniDependencies")
-        val hostJni = configurations.resolvable("satteriHostJni") {
-            extendsFrom(hostJniDependencies.get())
-            isTransitive = false
-        }
+        val hostJni =
+            configurations.resolvable("satteriHostJni") {
+                extendsFrom(hostJniDependencies.get())
+                isTransitive = false
+            }
         dependencies.add(
             hostJniDependencies.name,
             dependencies.project(

@@ -264,6 +264,7 @@ rust {
 // or Android runtime classpath, and resolves the current host's actual Cargo output.
 val androidHostJni = configurations.consumable("androidHostJni")
 val cargoHostJni = tasks.named<CargoBuild>("cargoBuildJvm")
+
 artifacts.add(androidHostJni.name, cargoHostJni.flatMap { it.artifactFile }) {
     builtBy(cargoHostJni)
 }
