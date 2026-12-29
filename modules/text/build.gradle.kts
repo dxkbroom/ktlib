@@ -6,15 +6,16 @@ plugins {
 
 kotlin {
     jvmToolchain(17)
+    sourceSets.named("test") {
+        dependencies {
+            implementation(kotlin("test"))
+            implementation(libs.testballoon.core)
+        }
+    }
 }
 
 java {
     withSourcesJar()
-}
-
-dependencies {
-    testImplementation(kotlin("test"))
-    testImplementation(libs.testballoon.core)
 }
 
 publishing {
