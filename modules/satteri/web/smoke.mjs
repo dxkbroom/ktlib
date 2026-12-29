@@ -51,6 +51,9 @@ try {
   assert.equal(success(binding.materialize(md)).readUInt32LE(), 0x5241444d)
   assert.ok(success(binding.walk(md, Uint8Array.of(1, 13, 0, 0))).readUInt32LE() > 0)
   assert.equal(success(binding.getNodes(md, Uint8Array.of(1, 0, 0, 0, 0, 0, 0, 0))).readUInt32LE(), 1)
+  assert.deepEqual(success(binding.relation(md, new Uint8Array(4))), Buffer.alloc(9, 255))
+  assert.equal(success(binding.textContent(md, Uint8Array.of(0, 0, 0, 0, 3, 0, 0, 0))).toString("utf8"), "Héllo world")
+  assert.deepEqual(success(binding.frontmatter(md)), Buffer.alloc(5))
   assert.equal(success(binding.apply(md, empty)).length, 0)
   const html = handle(binding.convert(md, options))
   try {
@@ -61,6 +64,13 @@ try {
   try { assert.match(success(binding.render(another)).toString("utf8"), /<code>world<\/code>/) }
   finally { assert.equal(success(binding.close(another)).length, 0) }
 } finally { assert.equal(success(binding.close(md)).length, 0) }
+const frontmatter = handle(binding.parse(source("---\ntitle: Café 🦄\n---\n"), 1 << 7))
+try {
+  const meta = success(binding.frontmatter(frontmatter))
+  assert.equal(meta[0], 1)
+  assert.equal(meta.readUInt32LE(1), meta.length - 5)
+  assert.equal(meta.subarray(5).toString("utf8"), "title: Café 🦄")
+} finally { assert.equal(success(binding.close(frontmatter)).length, 0) }
 assert.equal(binding.materialize(md).status, 1)
 assert.ok(retained.toString("utf8").includes(text), "owned result survived later operations")
-console.log("PASS: named export table, typed bytes, bounded subviews, Unicode, memory growth, two-buffer conversion options, status/errors, empty-result ownership and private instance isolation")
+console.log("PASS: named export table, typed bytes, bounded subviews, Unicode, memory growth, two-buffer conversion options, relation/text/frontmatter, status/errors, empty-result ownership and private instance isolation")

@@ -54,6 +54,9 @@ for (let i = 0; i < 2; ++i) {
   assert.ok(mdast !== 0 && !released.has(mdast))
   let hast
   try {
+    assert.deepEqual(run("relation", mdast, new Uint8Array(4)), new Uint8Array(9).fill(255))
+    assert.equal(new TextDecoder().decode(run("text_content", mdast, Uint8Array.of(0, 0, 0, 0, 3, 0, 0, 0))), "Héllo 🌱")
+    assert.deepEqual(run("frontmatter", mdast), new Uint8Array(5))
     assert.throws(() => run("render", mdast), /HAST required/)
     hast = handle(run("convert", mdast, empty))
     const html = new TextDecoder().decode(run("render", hast))
@@ -68,5 +71,14 @@ for (let i = 0; i < 2; ++i) {
   released.add(mdast)
   assert.throws(() => run("materialize", mdast), /Unknown arena handle/)
 }
+const withFrontmatter = handle(run("parse", encode("---\ntitle: Héllo 🌱\n---\n"), skipPositions | (1 << 7)))
+try {
+  const metadata = run("frontmatter", withFrontmatter)
+  assert.equal(metadata[0], 1)
+  assert.equal(new DataView(metadata.buffer).getUint32(1, true), metadata.length - 5)
+  assert.equal(new TextDecoder().decode(metadata.subarray(5)), "title: Héllo 🌱")
+} finally {
+  run("close", withFrontmatter)
+}
 assert.throws(() => run("parse", Uint8Array.of(0xff), 0), /Invalid Markdown UTF-8/)
-console.log("Wasm: named exports, typed flags, Unicode transport, fused rendering and buffer/handle ownership passed")
+console.log("Wasm: named exports, typed flags, Unicode transport, relation/text/frontmatter, fused rendering and buffer/handle ownership passed")

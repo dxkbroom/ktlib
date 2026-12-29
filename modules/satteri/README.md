@@ -39,6 +39,7 @@ The typed model includes the basic Markdown nodes plus optional footnote, YAML/T
 
 - [Typed node reference](docs/node-reference.md): every currently exposed Kotlin node, properties, metadata, ownership and upstream mapping.
 - [Visitor and context reference](docs/visitor-reference.md): subscriptions, tag filters, root hooks, native edit/query methods, pass lifetimes, document data and diagnostics, examples, and explicit limitations.
+- [Visitor verification](docs/visitor-verification.md): real cross-platform, native ABI and integration results.
 
 `processor.compile(source, fileURL = "notes.md")` returns HTML, document data and diagnostics rather than HTML alone. Read-only traversal and native mutations use sparse queries; only explicit tree consumers materialize the entire arena. JavaScript-specific MDX execution, arbitrary JS function-valued options and unsafe raw HAST parsing are not part of this Kotlin API.
 
