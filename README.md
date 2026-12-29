@@ -15,7 +15,7 @@ An experimental MIT-licensed Kotlin library monorepo. The Maven group and source
 | `modules/satteri-compose` | Compose Multiplatform library | Native Markdown composable for transformed AST or source |
 | `examples/cli` | JVM executable | Exercises text and measure libraries |
 | `examples/android` | Jetpack Compose Material 3 application | Exercises Android library via actual device storage |
-| `examples/multiplatform` | Compose Multiplatform application | Shared storage converter on desktop, browser, Android and iOS |
+| `examples/multiplatform` | Compose Multiplatform application | Shared Markdown playground and storage converter on desktop, browser, Android and iOS |
 | `tooling/detekt-testballoon` | Kotlin/JVM library | Reusable TestBalloon adapter for real Detekt Analysis API tests |
 | `tooling/lint-rules` | Kotlin/JVM build tooling | Semantic stdout and Jupiter annotation bans |
 | `tooling/lint-fixtures` | Lint integration test | Real type-resolved source set with expected findings |
@@ -55,7 +55,7 @@ Install `examples/android/build/outputs/apk/debug/android-debug.apk` via `adb in
 
 ## Compose Multiplatform example
 
-One shared UI and common TestBalloon-tested converter uses the Measure KMP library. See [platform build and run instructions](examples/multiplatform/README.md) for desktop JVM, browser WebAssembly, Android and iOS. The project uses Compose Multiplatform 1.11.1 and aligned Material3 1.11.0-alpha07 because newer Compose versions require Android SDK 37 or 37.1; Kotlin stays at 2.5.0.
+One shared native Compose UI includes the Satteri Markdown playground and the TestBalloon-tested storage converter using Measure. See [platform build and run instructions](examples/multiplatform/README.md) for desktop JVM, browser WebAssembly, Android and iOS. The project uses Compose Multiplatform 1.11.1 and aligned Material3 1.11.0-alpha07 because newer Compose versions require Android SDK 37 or 37.1; Kotlin stays at 2.5.0.
 
 ## Rust-backed Kotlin Multiplatform libraries
 
@@ -63,7 +63,7 @@ The [Rust KMP Gradle plugin](tooling/rust-kmp/README.md) provides a typed `rust 
 
 ## Satteri Markdown and Kotlin plugins
 
-See [Satteri](modules/satteri/README.md) for the actual upstream Rust parser bridge, plugin API, supported Markdown and native build prerequisites. [Satteri Compose](modules/satteri-compose/README.md) adds native rendering without a WebView; the shared example includes a plugin toggle. Rust targets and Android NDK are required when building or publishing the parser from source.
+See [Satteri](modules/satteri/README.md) for the actual upstream Rust parser bridge, plugin API, supported Markdown and native build prerequisites. [Satteri Compose](modules/satteri-compose/README.md) adds native rendering without a WebView; the shared example includes live editing, native preview, AST inspection, renderer overrides and TOC navigation. Rust targets and Android NDK are required when building or publishing the parser from source.
 
 ## Fake publishing, never remote publishing
 

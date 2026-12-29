@@ -1,3 +1,9 @@
+import org.gradle.api.file.ConfigurableFileCollection
+import org.gradle.api.tasks.InputFiles
+import org.gradle.api.tasks.PathSensitive
+import org.gradle.api.tasks.PathSensitivity
+import org.gradle.process.CommandLineArgumentProvider
+
 plugins {
     base
     alias(libs.plugins.kotlin.jvm) apply false
@@ -68,6 +74,41 @@ subprojects {
                 mapOf("path" to ":tooling:lint-rules", "configuration" to "runtimeElements"),
             ),
         )
+    }
+}
+
+/** Current-host JNI argument for Android JVM tests. */
+abstract class AndroidHostJniArgument : CommandLineArgumentProvider {
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract val library: ConfigurableFileCollection
+
+    override fun asArguments(): List<String> =
+        listOf("-Djava.library.path=${library.singleFile.parentFile.absolutePath}")
+}
+
+subprojects {
+    if (path in setOf(":modules:satteri-compose", ":examples:multiplatform")) {
+        val hostJniDependencies = configurations.dependencyScope("satteriHostJniDependencies")
+        val hostJni =
+            configurations.resolvable("satteriHostJni") {
+                extendsFrom(hostJniDependencies.get())
+                isTransitive = false
+            }
+        dependencies.add(
+            hostJniDependencies.name,
+            dependencies.project(
+                mapOf("path" to ":modules:satteri", "configuration" to "androidHostJni"),
+            ),
+        )
+        tasks.withType<Test>().configureEach {
+            if (name == "testAndroidHostTest") {
+                val argument = objects.newInstance<AndroidHostJniArgument>()
+                argument.library.from(hostJni)
+                dependsOn(hostJni)
+                jvmArgumentProviders.add(argument)
+            }
+        }
     }
 }
 

@@ -1,4 +1,5 @@
 import io.github.dxkbroom.rust.gradle.AndroidAbi
+import io.github.dxkbroom.rust.gradle.CargoBuild
 import java.util.Base64
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.RegularFileProperty
@@ -16,6 +17,8 @@ plugins {
     id("io.github.dxkbroom.rust-kmp")
     `maven-publish`
 }
+
+version = "0.2.0"
 
 kotlin {
     jvmToolchain(17)
@@ -255,6 +258,14 @@ rust {
         )
     }
     web {}
+}
+
+/** Test-only current-host JNI artifact, excluded from published/runtime components. */
+val androidHostJni = configurations.consumable("androidHostJni")
+val cargoHostJni = tasks.named<CargoBuild>("cargoBuildJvm")
+
+artifacts.add(androidHostJni.name, cargoHostJni.flatMap { it.artifactFile }) {
+    builtBy(cargoHostJni)
 }
 
 plugins.withType<org.jetbrains.kotlin.gradle.targets.js.nodejs.NodeJsPlugin> {

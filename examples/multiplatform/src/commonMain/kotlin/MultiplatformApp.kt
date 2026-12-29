@@ -27,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,31 +43,59 @@ fun MultiplatformApp() {
     val colors = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()
     MaterialTheme(colorScheme = colors) {
         Surface(modifier = Modifier.fillMaxSize()) {
-            Box(
-                modifier = Modifier.fillMaxSize().safeDrawingPadding(),
-                contentAlignment = Alignment.TopCenter,
+            var showStorage by rememberSaveable { mutableStateOf(false) }
+            val pageState = rememberSaveableStateHolder()
+            Column(
+                Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Column(
-                    modifier =
-                        Modifier.widthIn(max = 640.dp)
-                            .fillMaxWidth()
-                            .verticalScroll(rememberScrollState())
-                            .padding(24.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "ktlib · Measure",
-                        style = MaterialTheme.typography.labelLarge,
+                        "ktlib",
+                        style = MaterialTheme.typography.titleLarge,
                         color = MaterialTheme.colorScheme.primary,
                     )
-                    Text("Storage converter", style = MaterialTheme.typography.headlineLarge)
-                    Text(
-                        text =
-                            "Convert a whole quantity into an exact byte count and a readable binary size.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    FilterChip(
+                        !showStorage,
+                        { showStorage = false },
+                        label = { Text("Markdown playground") },
                     )
-                    StorageConverter()
-                    MarkdownPreview()
+                    FilterChip(
+                        showStorage,
+                        { showStorage = true },
+                        label = { Text("Storage converter") },
+                    )
+                }
+                if (showStorage) {
+                    pageState.SaveableStateProvider("storage") {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                            Column(
+                                Modifier.widthIn(max = 640.dp)
+                                    .fillMaxWidth()
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(16.dp),
+                            ) {
+                                Text(
+                                    "Storage converter",
+                                    style = MaterialTheme.typography.headlineLarge,
+                                )
+                                Text(
+                                    "Convert a whole quantity into an exact byte count and a readable binary size.",
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                StorageConverter()
+                            }
+                        }
+                    }
+                } else {
+                    pageState.SaveableStateProvider("markdown") {
+                        MarkdownPreview(Modifier.weight(1f).fillMaxWidth())
+                    }
                 }
             }
         }
