@@ -57,3 +57,48 @@ Check the optimized DEX for the exact
 `io.github.dxkbroom.satteri.internal.NativeSatteri` JNI class and method names,
 and the packaged ELF for the corresponding exported JNI symbols. APK structure
 and signature verification do not substitute for launching the app on a device.
+
+## Actual 0.2.0 measurement
+
+Built both variants from the same source with Gradle 9.8.1, Kotlin 2.5.0,
+AGP 9.4.1 (R8 9.4.24), JDK 17, Android SDK 36 and ARM64 NDK r29.
+
+| ZIP payload (compressed bytes) | Debug | Optimized | Reduction |
+|---|---:|---:|---:|
+| Assets | 0 | 7,122 | −7,122 |
+| DEX | 31,587,332 | 2,181,996 | 29,405,336 |
+| META-INF | 18,408 | 18,555 | −147 |
+| Native | 2,117,992 | 2,117,992 | 0 |
+| Other | 14,835 | 14,817 | 18 |
+| Resources | 499,646 | 92,520 | 407,126 |
+| ZIP/signature/alignment overhead | 32,332 | 34,712 | −2,380 |
+| **APK file** | **34,270,545** | **4,467,714** | **29,802,831 (87.0%)** |
+
+DEX changed from nine files to one. Its bytes account for roughly 98.7% of
+the net APK reduction; both DEX and native ZIP entries were stored uncompressed
+in both variants. The R8 mapping identifies original class families but cannot
+reliably attribute optimized DEX bytes to individual dependencies or classes
+after inlining and class merging.
+
+Both ARM64 native libraries are **byte-identical** across the variants:
+Satteri's JNI library is 2,107,896 bytes, and the Compose graphics path library
+is 10,096 bytes. This is useful evidence that the measured size reduction did
+not result from discarding the Rust functionality. The earlier PR 6 debug
+measurement (33,959,525 bytes) had a different source revision and is not part
+of this controlled comparison.
+
+The actual APK verification passed for both variants: app version 0.2.0/code 2,
+min SDK 28, target SDK 36, only `arm64-v8a`, 16 KiB ZIP alignment, and v2
+signature using the same local experimental Android Debug certificate. All 16
+static JNI methods retained their exact class, names and JVM descriptors in
+the optimized DEX, and all corresponding symbols were present in the packaged
+AArch64 ELF. These were static artifact checks, not a device installation test.
+
+Optimized APK SHA-256:
+`1b988ecf1cb68c31589fa11a8ae9503946a5f65b5f16173efb7112fd0b106d55`
+
+Signing certificate SHA-256:
+`7fff45d3dc59cabcdafd958bad8c1be86b5928239cd9d507dcf6a40a4bb79d92`
+
+Packaged Satteri native library SHA-256 (same in both variants):
+`4fea3f157f31b35ae8a1233a5422da8b0d182123a29e947a09ee69f35432b28e`

@@ -19,7 +19,7 @@ PACKAGE = "io.github.dxkbroom.examples.multiplatform"
 
 def run(command, *, report=True):
     result = subprocess.run(
-        [str(part) for part in command], check=True, capture_output=True, text=True
+        [str(part) for part in command], check=True, capture_output=True, encoding="utf-8", errors="replace"
     )
     if report:
         print(result.stdout.strip())
