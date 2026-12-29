@@ -7,6 +7,7 @@ plugins {
 }
 
 group = "io.github.dxkbroom"
+
 version = "0.1.0-SNAPSHOT"
 
 kotlin {
@@ -34,11 +35,11 @@ gradlePlugin {
             id = "io.github.dxkbroom.rust-kmp"
             implementationClass = "io.github.dxkbroom.rust.gradle.RustKmpPlugin"
             displayName = "Rust for Kotlin Multiplatform"
-            description = "Build Cargo libraries and wire native artifacts into Kotlin Multiplatform"
+            description =
+                "Build Cargo libraries and wire native artifacts into Kotlin Multiplatform"
         }
     }
 }
-
 
 publishing {
     repositories {

@@ -16,6 +16,7 @@ pluginManagement {
         gradlePluginPortal()
     }
 }
+
 dependencyResolutionManagement {
     repositories {
         mavenCentral {
@@ -34,4 +35,5 @@ dependencyResolutionManagement {
         gradlePluginPortal()
     }
 }
+
 rootProject.name = "rust-kmp"

@@ -22,15 +22,16 @@ public abstract class GenerateRustDef : DefaultTask() {
     @get:PathSensitive(PathSensitivity.ABSOLUTE)
     public abstract val archive: RegularFileProperty
 
-    @get:OutputFile
-    public abstract val outputFile: RegularFileProperty
+    @get:OutputFile public abstract val outputFile: RegularFileProperty
 
     @TaskAction
     public fun generate() {
         val source = template.get().asFile.readText()
         val library = archive.get().asFile
         val libraries = library.parentFile.absolutePath.replace("\\", "/")
-        require(!libraries.contains('"') && !libraries.contains('\n')) { "Invalid archive directory path" }
+        require(!libraries.contains('"') && !libraries.contains('\n')) {
+            "Invalid archive directory path"
+        }
         val explicit = source.lineSequence().any { it.trimStart().startsWith("staticLibraries") }
         val staticLibrary = if (explicit) "" else "\nstaticLibraries = ${library.name}"
         val file = outputFile.get().asFile
@@ -39,6 +40,7 @@ public abstract class GenerateRustDef : DefaultTask() {
     }
 }
 
-public class NativeLibraryPath(@get:Input public val path: Provider<String>) : CommandLineArgumentProvider {
+public class NativeLibraryPath(@get:Input public val path: Provider<String>) :
+    CommandLineArgumentProvider {
     override fun asArguments(): Iterable<String> = listOf("-Djava.library.path=${path.get()}")
 }

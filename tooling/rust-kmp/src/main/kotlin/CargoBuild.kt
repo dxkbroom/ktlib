@@ -23,8 +23,8 @@ import org.gradle.process.ExecOperations
 import org.gradle.work.DisableCachingByDefault
 
 /**
- * Builds exactly one Cargo artifact and stages it into a dedicated output directory.
- * Cargo's incremental cache is task-local state, never a published or shared task output.
+ * Builds exactly one Cargo artifact and stages it into a dedicated output directory. Cargo's
+ * incremental cache is task-local state, never a published or shared task output.
  */
 @DisableCachingByDefault(because = "Cargo builds depend on local rustup, linkers and system SDKs")
 abstract class CargoBuild : DefaultTask() {
@@ -79,13 +79,33 @@ abstract class CargoBuild : DefaultTask() {
             val cargoKey = "CARGO_TARGET_${key.uppercase(Locale.ROOT)}"
             val names =
                 setOf(
-                    "PATH", "CARGO_HOME", "RUSTUP_HOME", "RUSTUP_TOOLCHAIN",
-                    "RUSTC", "RUSTC_WRAPPER", "RUSTC_WORKSPACE_WRAPPER",
-                    "RUSTFLAGS", "CARGO_ENCODED_RUSTFLAGS", "CARGO_BUILD_RUSTFLAGS",
-                    "CC", "CXX", "AR", "CFLAGS", "CXXFLAGS", "CPPFLAGS", "LDFLAGS",
-                    "SDKROOT", "MACOSX_DEPLOYMENT_TARGET", "IPHONEOS_DEPLOYMENT_TARGET",
-                    "CC_$key", "CXX_$key", "AR_$key", "CFLAGS_$key", "CXXFLAGS_$key",
-                    "${cargoKey}_LINKER", "${cargoKey}_RUSTFLAGS",
+                    "PATH",
+                    "CARGO_HOME",
+                    "RUSTUP_HOME",
+                    "RUSTUP_TOOLCHAIN",
+                    "RUSTC",
+                    "RUSTC_WRAPPER",
+                    "RUSTC_WORKSPACE_WRAPPER",
+                    "RUSTFLAGS",
+                    "CARGO_ENCODED_RUSTFLAGS",
+                    "CARGO_BUILD_RUSTFLAGS",
+                    "CC",
+                    "CXX",
+                    "AR",
+                    "CFLAGS",
+                    "CXXFLAGS",
+                    "CPPFLAGS",
+                    "LDFLAGS",
+                    "SDKROOT",
+                    "MACOSX_DEPLOYMENT_TARGET",
+                    "IPHONEOS_DEPLOYMENT_TARGET",
+                    "CC_$key",
+                    "CXX_$key",
+                    "AR_$key",
+                    "CFLAGS_$key",
+                    "CXXFLAGS_$key",
+                    "${cargoKey}_LINKER",
+                    "${cargoKey}_RUSTFLAGS",
                 )
             return System.getenv().filterKeys { it in names && it !in environment.get() }
         }
@@ -110,8 +130,11 @@ abstract class CargoBuild : DefaultTask() {
         hostOs.convention(System.getProperty("os.name"))
         hostArchitecture.convention(System.getProperty("os.arch"))
         outputRelativePath.convention(
-            target.zip(libraryName) { rustTarget, name -> rustTarget to name }
-                .zip(artifact) { (rustTarget, name), kind -> rustTarget.artifactFileName(name, kind) },
+            target
+                .zip(libraryName) { rustTarget, name -> rustTarget to name }
+                .zip(artifact) { (rustTarget, name), kind ->
+                    rustTarget.artifactFileName(name, kind)
+                },
         )
     }
 
@@ -136,8 +159,10 @@ abstract class CargoBuild : DefaultTask() {
         require(staged.toPath().startsWith(output.toPath()) && staged != output) {
             "Cargo output path must remain inside $output"
         }
-        require(!output.toPath().startsWith(cargoTarget.toPath()) &&
-            !cargoTarget.toPath().startsWith(output.toPath())) {
+        require(
+            !output.toPath().startsWith(cargoTarget.toPath()) &&
+                !cargoTarget.toPath().startsWith(output.toPath()),
+        ) {
             "Cargo local state and staged output must be separate directories"
         }
         require(!crate.canonicalFile.toPath().startsWith(output.toPath())) {
@@ -153,13 +178,17 @@ abstract class CargoBuild : DefaultTask() {
         rustTarget.androidAbi?.let { configureAndroid(it, host, localEnvironment) }
 
         val args =
-            mutableListOf(cargoExecutable.get(), if (kind == RustArtifact.StaticLibrary) "rustc" else "build")
+            mutableListOf(
+                cargoExecutable.get(),
+                if (kind == RustArtifact.StaticLibrary) "rustc" else "build",
+            )
         if (locked.get()) args += "--locked"
         if (profile.get() == CargoProfile.Release) args += "--release"
         args += listOf("--lib", "--target", rustTarget.triple)
         if (noDefaultFeatures.get()) args += "--no-default-features"
         val enabledFeatures = features.get().sorted()
-        if (enabledFeatures.isNotEmpty()) args += listOf("--features", enabledFeatures.joinToString(","))
+        if (enabledFeatures.isNotEmpty())
+            args += listOf("--features", enabledFeatures.joinToString(","))
         if (kind == RustArtifact.StaticLibrary) args += listOf("--crate-type", "staticlib")
 
         execOperations.exec {
@@ -176,7 +205,8 @@ abstract class CargoBuild : DefaultTask() {
         }
 
         // Staging directories belong to one task only; remove obsolete artifact names.
-        if (output.exists()) check(output.deleteRecursively()) { "Cannot clean Cargo output $output" }
+        if (output.exists())
+            check(output.deleteRecursively()) { "Cannot clean Cargo output $output" }
         check(staged.parentFile.mkdirs() || staged.parentFile.isDirectory) {
             "Cannot create Cargo staging directory ${staged.parentFile}"
         }
@@ -191,13 +221,15 @@ abstract class CargoBuild : DefaultTask() {
         val sdk = androidMinSdk.get()
         require(sdk >= abi.minimumApi) { "${abi.abiName} requires Android API ${abi.minimumApi}+" }
         val ndk =
-            ndkDirectory.orNull?.asFile ?: error(
-                "Android NDK required for ${abi.abiName}; configure ndkDirectory or ANDROID_NDK_HOME",
-            )
+            ndkDirectory.orNull?.asFile
+                ?: error(
+                    "Android NDK required for ${abi.abiName}; configure ndkDirectory or ANDROID_NDK_HOME",
+                )
         val tag =
             when (host) {
                 RustTarget.LinuxX64 -> "linux-x86_64"
-                RustTarget.MacosX64, RustTarget.MacosArm64 -> "darwin-x86_64"
+                RustTarget.MacosX64,
+                RustTarget.MacosArm64 -> "darwin-x86_64"
                 RustTarget.WindowsX64 -> "windows-x86_64"
                 else -> error("No verified Android NDK host prebuilt for ${host.triple}")
             }
@@ -225,7 +257,10 @@ abstract class CargoBuild : DefaultTask() {
             "Use $flags for Android-specific Rust flags so page alignment is preserved"
         }
         env[flags] =
-            listOfNotNull(env[flags] ?: inheritedBuildEnvironment[flags], "-Clink-arg=-Wl,-z,max-page-size=16384")
+            listOfNotNull(
+                    env[flags] ?: inheritedBuildEnvironment[flags],
+                    "-Clink-arg=-Wl,-z,max-page-size=16384",
+                )
                 .joinToString(" ")
     }
 }

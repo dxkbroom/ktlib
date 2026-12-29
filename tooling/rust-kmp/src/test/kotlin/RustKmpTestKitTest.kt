@@ -12,7 +12,10 @@ import org.gradle.testkit.runner.BuildResult
 import org.gradle.testkit.runner.GradleRunner
 import org.gradle.testkit.runner.TaskOutcome
 
-/** Real Gradle builds in isolated projects; Cargo is a deterministic test fixture, not mocked Gradle. */
+/**
+ * Real Gradle builds in isolated projects; Cargo is a deterministic test fixture, not mocked
+ * Gradle.
+ */
 private class RustFixture : AutoCloseable {
     val root = createTempDirectory("rust-kmp-testkit-").toFile()
     val rust = root.resolve("rust")
@@ -23,13 +26,17 @@ private class RustFixture : AutoCloseable {
 
     init {
         root.resolve("settings.gradle.kts").writeText("rootProject.name = \"rust-fixture\"\n")
-        root.resolve("gradle.properties").writeText(
-            "org.gradle.jvmargs=-Xmx768m -Dfile.encoding=UTF-8\norg.gradle.parallel=false\n",
-        )
+        root
+            .resolve("gradle.properties")
+            .writeText(
+                "org.gradle.jvmargs=-Xmx768m -Dfile.encoding=UTF-8\norg.gradle.parallel=false\n",
+            )
         rust.resolve("src").mkdirs()
-        rust.resolve("Cargo.toml").writeText(
-            "[package]\nname = \"fixture\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
-        )
+        rust
+            .resolve("Cargo.toml")
+            .writeText(
+                "[package]\nname = \"fixture\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+            )
         rust.resolve("Cargo.lock").writeText("# fixture lock\n")
         rust.resolve("src/lib.rs").writeText("// deterministic Cargo fixture v1\n")
         if (isWindows) {
@@ -87,8 +94,10 @@ private class RustFixture : AutoCloseable {
     ) {
         val fingerprintDsl =
             if (fingerprint) "toolchainFingerprint.set(\"test-fixture-toolchain-v1\")" else ""
-        root.resolve("build.gradle.kts").writeText(
-            """
+        root
+            .resolve("build.gradle.kts")
+            .writeText(
+                """
             plugins {
                 id("org.jetbrains.kotlin.multiplatform")
                 id("io.github.dxkbroom.rust-kmp")
@@ -103,8 +112,8 @@ private class RustFixture : AutoCloseable {
             }
             $extra
             """
-                .trimIndent(),
-        )
+                    .trimIndent(),
+            )
     }
 
     fun run(vararg tasks: String, failure: Boolean = false): BuildResult {
@@ -112,14 +121,21 @@ private class RustFixture : AutoCloseable {
             GradleRunner.create()
                 .withProjectDir(root)
                 .withPluginClasspath()
-                .withArguments(tasks.toList() + listOf("--offline", "--no-build-cache", "--max-workers=1", "--stacktrace"))
+                .withArguments(
+                    tasks.toList() +
+                        listOf("--offline", "--no-build-cache", "--max-workers=1", "--stacktrace"),
+                )
         // Reuse the caller's warmed Gradle cache instead of duplicating KGP/AGP distributions.
         System.getenv("GRADLE_USER_HOME")?.let { runner.withTestKitDir(File(it)) }
         return if (failure) runner.buildAndFail() else runner.build()
     }
 
     fun expectTask(result: BuildResult, path: String, outcome: TaskOutcome) {
-        assertEquals(outcome, assertNotNull(result.task(path), result.output).outcome, result.output)
+        assertEquals(
+            outcome,
+            assertNotNull(result.task(path), result.output).outcome,
+            result.output,
+        )
     }
 
     fun callCount(): Int = if (calls.isFile) calls.readLines().size else 0
@@ -143,7 +159,9 @@ val RustKmpTestKitTest by testSuite {
         }
     }
 
-    test("a custom JVM target consumes generated resources and artifacts lazily and incrementally") {
+    test(
+        "a custom JVM target consumes generated resources and artifacts lazily and incrementally",
+    ) {
         RustFixture().use { fixture ->
             fixture.buildScript(
                 "jvm { features.add(\"jni\") }",
@@ -162,8 +180,11 @@ val RustKmpTestKitTest by testSuite {
             assertEquals(null, initial.task(":cargoBuildWeb"))
             val artifact = fixture.root.resolve("build/probe/${fixture.library}")
             assertEquals(fixture.rust.resolve("src/lib.rs").readText(), artifact.readText())
-            val resource = fixture.root.resolve("build/processedResources/desktop/main")
-                .walkTopDown().firstOrNull { it.isFile && it.name == fixture.library }
+            val resource =
+                fixture.root
+                    .resolve("build/processedResources/desktop/main")
+                    .walkTopDown()
+                    .firstOrNull { it.isFile && it.name == fixture.library }
             assertNotNull(resource, "native resource not attached to custom JVM target")
             assertEquals(artifact.readText(), resource.readText())
 
@@ -176,6 +197,39 @@ val RustKmpTestKitTest by testSuite {
             fixture.expectTask(changed, ":cargoBuildJvm", TaskOutcome.SUCCESS)
             assertEquals(2, fixture.callCount())
             assertContains(artifact.readText(), "changed source v2")
+        }
+    }
+
+    test("a generated JVM artifact supports configuration cache reuse") {
+        RustFixture().use { fixture ->
+            fixture.buildScript(
+                "jvm {}",
+                """
+                tasks.register<Sync>("probeCachedArtifact") {
+                    from(rust.artifacts.jvmLibrary)
+                    into(layout.buildDirectory.dir("probe-cache"))
+                }
+                """
+                    .trimIndent(),
+            )
+            val args =
+                arrayOf(
+                    "probeCachedArtifact",
+                    "--configuration-cache",
+                    "--configuration-cache-problems=fail",
+                )
+            val initial = fixture.run(*args)
+            fixture.expectTask(initial, ":cargoBuildJvm", TaskOutcome.SUCCESS)
+            assertContains(initial.output, "Configuration cache entry stored")
+            assertEquals(1, fixture.callCount())
+            val cached = fixture.run(*args)
+            assertContains(cached.output, "Reusing configuration cache")
+            fixture.expectTask(cached, ":cargoBuildJvm", TaskOutcome.UP_TO_DATE)
+            assertEquals(1, fixture.callCount())
+            assertEquals(
+                fixture.rust.resolve("src/lib.rs").readText(),
+                fixture.root.resolve("build/probe-cache/${fixture.library}").readText(),
+            )
         }
     }
 

@@ -27,8 +27,7 @@ enum class RustTarget(val triple: String) {
     IosArm64("aarch64-apple-ios"),
     IosSimulatorArm64("aarch64-apple-ios-sim"),
     IosX64("x86_64-apple-ios"),
-    Wasm32UnknownUnknown("wasm32-unknown-unknown"),
-    ;
+    Wasm32UnknownUnknown("wasm32-unknown-unknown");
 
     val androidAbi: AndroidAbi?
         get() = AndroidAbi.entries.firstOrNull { it.target == this }
@@ -40,7 +39,9 @@ enum class RustTarget(val triple: String) {
         val windows = this == WindowsX64 || this == WindowsArm64
         return when (artifact) {
             RustArtifact.Wasm -> {
-                require(this == Wasm32UnknownUnknown) { "Wasm artifacts require a Wasm Rust target" }
+                require(this == Wasm32UnknownUnknown) {
+                    "Wasm artifacts require a Wasm Rust target"
+                }
                 "$libraryName.wasm"
             }
             RustArtifact.SharedLibrary -> {
@@ -53,7 +54,9 @@ enum class RustTarget(val triple: String) {
                 }
             }
             RustArtifact.StaticLibrary -> {
-                require(this != Wasm32UnknownUnknown) { "Wasm is not a native static library target" }
+                require(this != Wasm32UnknownUnknown) {
+                    "Wasm is not a native static library target"
+                }
                 if (windows) "$libraryName.lib" else "lib$libraryName.a"
             }
         }

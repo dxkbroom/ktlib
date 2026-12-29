@@ -60,8 +60,11 @@ public abstract class WebRustLane : CargoLane() {
 public class RustArtifacts internal constructor(objects: ObjectFactory) {
     internal val jvm = objects.fileProperty()
     internal val web = objects.fileProperty()
-    public val jvmLibrary: Provider<RegularFile> get() = jvm
-    public val webWasm: Provider<RegularFile> get() = web
+    public val jvmLibrary: Provider<RegularFile>
+        get() = jvm
+
+    public val webWasm: Provider<RegularFile>
+        get() = web
 }
 
 public abstract class RustKmpExtension @Inject constructor(private val project: Project) {
@@ -93,10 +96,12 @@ public abstract class RustKmpExtension @Inject constructor(private val project: 
         toolchainFingerprint.convention(
             project.providers.of(CargoToolchainFingerprint::class.java) {
                 parameters.cargoExecutable.set(cargoExecutable)
-                parameters.rustcExecutable.set(project.providers.environmentVariable("RUSTC").orElse("rustc"))
+                parameters.rustcExecutable.set(
+                    project.providers.environmentVariable("RUSTC").orElse("rustc"),
+                )
                 parameters.crateDirectory.set(crateDirectory)
                 parameters.environment.set(environment)
-            }
+            },
         )
     }
 
@@ -115,32 +120,52 @@ public abstract class RustKmpExtension @Inject constructor(private val project: 
                 "Declare a Kotlin JVM target before configuring rust.jvm"
             }
         }
-        val lane = lane(JvmRustLane::class.java, Action {
-            target.convention(RustTarget.host())
-            resourcePrefix.convention("native")
-            action.execute(this)
-        })
-        val relativePath = lane.target.zip(libraryName) { target, name ->
-            val os = when (target) {
-                RustTarget.LinuxX64, RustTarget.LinuxArm64 -> "linux"
-                RustTarget.MacosX64, RustTarget.MacosArm64 -> "macos"
-                RustTarget.WindowsX64, RustTarget.WindowsArm64 -> "windows"
-                else -> error("Rust JVM target must be Linux, macOS or Windows: $target")
-            }
-            val arch = when (target) {
-                RustTarget.LinuxX64, RustTarget.MacosX64, RustTarget.WindowsX64 -> "x86_64"
-                else -> "aarch64"
-            }
-            "$os-$arch/${target.artifactFileName(name, RustArtifact.SharedLibrary)}"
-        }.zip(lane.resourcePrefix) { path, prefix -> "${prefix.trim('/')}/$path" }
-        val task = cargo("cargoBuildJvm", lane, lane.target, RustArtifact.SharedLibrary, relativePath)
+        val lane =
+            lane(
+                JvmRustLane::class.java,
+                Action {
+                    target.convention(RustTarget.host())
+                    resourcePrefix.convention("native")
+                    action.execute(this)
+                },
+            )
+        val relativePath =
+            lane.target
+                .zip(libraryName) { target, name ->
+                    val os =
+                        when (target) {
+                            RustTarget.LinuxX64,
+                            RustTarget.LinuxArm64 -> "linux"
+                            RustTarget.MacosX64,
+                            RustTarget.MacosArm64 -> "macos"
+                            RustTarget.WindowsX64,
+                            RustTarget.WindowsArm64 -> "windows"
+                            else ->
+                                error("Rust JVM target must be Linux, macOS or Windows: $target")
+                        }
+                    val arch =
+                        when (target) {
+                            RustTarget.LinuxX64,
+                            RustTarget.MacosX64,
+                            RustTarget.WindowsX64 -> "x86_64"
+                            else -> "aarch64"
+                        }
+                    "$os-$arch/${target.artifactFileName(name, RustArtifact.SharedLibrary)}"
+                }
+                .zip(lane.resourcePrefix) { path, prefix -> "${prefix.trim('/')}/$path" }
+        val task =
+            cargo("cargoBuildJvm", lane, lane.target, RustArtifact.SharedLibrary, relativePath)
 
         jvmTask = task
         artifacts.jvm.set(task.flatMap { it.artifactFile })
         withKmp { kmp ->
             kmp.targets.configureEach {
                 if (platformType == KotlinPlatformType.jvm) {
-                    compilations.getByName("main").defaultSourceSet.resources.srcDir(task.flatMap { it.outputDirectory })
+                    compilations
+                        .getByName("main")
+                        .defaultSourceSet
+                        .resources
+                        .srcDir(task.flatMap { it.outputDirectory })
                 }
             }
         }
@@ -153,39 +178,59 @@ public abstract class RustKmpExtension @Inject constructor(private val project: 
         require(project.pluginManager.hasPlugin("com.android.kotlin.multiplatform.library")) {
             "Apply the Kotlin Multiplatform Android library plugin before rust.android"
         }
-        val lane = lane(AndroidRustLane::class.java, Action {
-            abis.convention(setOf(AndroidAbi.Arm64V8a))
-            minSdk.convention(28)
-            hostTestJni.convention(false)
-            val home = project.providers.environmentVariable("ANDROID_NDK_HOME")
-                .orElse(project.providers.environmentVariable("ANDROID_NDK_ROOT"))
-            ndkDirectory.convention(project.layout.dir(home.map { project.file(it) }))
-            action.execute(this)
-        })
+        val lane =
+            lane(
+                AndroidRustLane::class.java,
+                Action {
+                    abis.convention(setOf(AndroidAbi.Arm64V8a))
+                    minSdk.convention(28)
+                    hostTestJni.convention(false)
+                    val home =
+                        project.providers
+                            .environmentVariable("ANDROID_NDK_HOME")
+                            .orElse(project.providers.environmentVariable("ANDROID_NDK_ROOT"))
+                    ndkDirectory.convention(project.layout.dir(home.map { project.file(it) }))
+                    action.execute(this)
+                },
+            )
         require(lane.abis.get().isNotEmpty()) { "rust.android requires at least one ABI" }
-        val tasks = lane.abis.get().map { abi ->
-            cargo(
-                "cargoBuildAndroid${abi.name.titlecaseFirst()}",
-                lane,
-                project.provider { abi.target },
-                RustArtifact.SharedLibrary,
-                relativePath = libraryName.map { "${abi.abiName}/${abi.target.artifactFileName(it, RustArtifact.SharedLibrary)}" },
-            ).also { task ->
-                task.configure {
-                    ndkDirectory.set(lane.ndkDirectory)
-                    androidMinSdk.set(lane.minSdk)
+        val tasks =
+            lane.abis.get().map { abi ->
+                cargo(
+                        "cargoBuildAndroid${abi.name.titlecaseFirst()}",
+                        lane,
+                        project.provider { abi.target },
+                        RustArtifact.SharedLibrary,
+                        relativePath =
+                            libraryName.map {
+                                "${abi.abiName}/${abi.target.artifactFileName(it, RustArtifact.SharedLibrary)}"
+                            },
+                    )
+                    .also { task ->
+                        task.configure {
+                            ndkDirectory.set(lane.ndkDirectory)
+                            androidMinSdk.set(lane.minSdk)
+                        }
+                    }
+            }
+        project.pluginManager.withPlugin("com.android.kotlin.multiplatform.library") {
+            val components =
+                project.extensions.getByType(
+                    KotlinMultiplatformAndroidComponentsExtension::class.java,
+                )
+            components.onVariants { variant ->
+                val sources =
+                    requireNotNull(variant.sources.jniLibs) {
+                        "Android KMP variant has no JNI source API"
+                    }
+                tasks.forEach { task ->
+                    sources.addGeneratedSourceDirectory(task, CargoBuild::outputDirectory)
                 }
             }
         }
-        project.pluginManager.withPlugin("com.android.kotlin.multiplatform.library") {
-            val components = project.extensions.getByType(KotlinMultiplatformAndroidComponentsExtension::class.java)
-            components.onVariants { variant ->
-                val sources = requireNotNull(variant.sources.jniLibs) { "Android KMP variant has no JNI source API" }
-                tasks.forEach { task -> sources.addGeneratedSourceDirectory(task, CargoBuild::outputDirectory) }
-            }
-        }
         if (lane.hostTestJni.get()) {
-            val host = requireNotNull(jvmTask) { "rust.jvm must be configured before android.hostTestJni" }
+            val host =
+                requireNotNull(jvmTask) { "rust.jvm must be configured before android.hostTestJni" }
             project.tasks.withType(Test::class.java).configureEach {
                 if (name.contains("android", ignoreCase = true)) {
                     dependsOn(host)
@@ -202,38 +247,58 @@ public abstract class RustKmpExtension @Inject constructor(private val project: 
         require(requireKmp().targets.withType(KotlinNativeTarget::class.java).isNotEmpty()) {
             "Declare Kotlin/Native targets before configuring rust.native"
         }
-        val lane = lane(NativeRustLane::class.java, Action {
-            targetOverrides.convention(emptyMap())
-            action.execute(this)
-        })
+        val lane =
+            lane(
+                NativeRustLane::class.java,
+                Action {
+                    targetOverrides.convention(emptyMap())
+                    action.execute(this)
+                },
+            )
         withKmp { kmp ->
             kmp.targets.withType(KotlinNativeTarget::class.java).configureEach {
                 val kotlinTarget = name
-                val rustTarget = lane.targetOverrides.get()[kotlinTarget] ?: defaultRustTarget(konanTarget.name)
+                val rustTarget =
+                    lane.targetOverrides.get()[kotlinTarget] ?: defaultRustTarget(konanTarget.name)
                 val capitalized = kotlinTarget.titlecaseFirst()
-                val cargoTask = cargo(
-                    "cargoBuildNative$capitalized",
-                    lane,
-                    project.provider { rustTarget },
-                    RustArtifact.StaticLibrary,
-                    relativePath = libraryName.map { rustTarget.artifactFileName(it, RustArtifact.StaticLibrary) },
-                )
-                val definition = project.tasks.register("generateRustDef$capitalized", GenerateRustDef::class.java) {
-                    template.set(lane.definitionFile)
-                    archive.set(cargoTask.flatMap { it.artifactFile })
-                    outputFile.set(project.layout.buildDirectory.file("generated/rust-kmp/cinterop/$kotlinTarget/${lane.cinteropName.get()}.def"))
-                }
+                val cargoTask =
+                    cargo(
+                        "cargoBuildNative$capitalized",
+                        lane,
+                        project.provider { rustTarget },
+                        RustArtifact.StaticLibrary,
+                        relativePath =
+                            libraryName.map {
+                                rustTarget.artifactFileName(it, RustArtifact.StaticLibrary)
+                            },
+                    )
+                val definition =
+                    project.tasks.register(
+                        "generateRustDef$capitalized",
+                        GenerateRustDef::class.java,
+                    ) {
+                        template.set(lane.definitionFile)
+                        archive.set(cargoTask.flatMap { it.artifactFile })
+                        outputFile.set(
+                            project.layout.buildDirectory.file(
+                                "generated/rust-kmp/cinterop/$kotlinTarget/${lane.cinteropName.get()}.def",
+                            ),
+                        )
+                    }
                 compilations.getByName("main").apply {
                     defaultSourceSet.kotlin.srcDirs(lane.bindingsSource)
-                    val interop = cinterops.create(lane.cinteropName.get()) {
-                        definitionFile.set(definition.flatMap { it.outputFile })
-                        includeDirs.allHeaders(lane.includeDirectories)
-                    }
-                    project.tasks.matching { it.name == interop.interopProcessingTaskName }.configureEach {
-                        dependsOn(definition)
-                        inputs.file(cargoTask.flatMap { it.artifactFile })
-                        inputs.files(lane.includeDirectories)
-                    }
+                    val interop =
+                        cinterops.create(lane.cinteropName.get()) {
+                            definitionFile.set(definition.flatMap { it.outputFile })
+                            includeDirs.allHeaders(lane.includeDirectories)
+                        }
+                    project.tasks
+                        .matching { it.name == interop.interopProcessingTaskName }
+                        .configureEach {
+                            dependsOn(definition)
+                            inputs.file(cargoTask.flatMap { it.artifactFile })
+                            inputs.files(lane.includeDirectories)
+                        }
                 }
             }
         }
@@ -243,13 +308,18 @@ public abstract class RustKmpExtension @Inject constructor(private val project: 
         check(!webConfigured) { "Configure rust.web only once" }
         webConfigured = true
         requireKmp()
-        val lane = lane(WebRustLane::class.java, Action {
-            target.convention(RustTarget.Wasm32UnknownUnknown)
-            action.execute(this)
-        })
-        val relativePath = lane.target.zip(libraryName) { target, name ->
-            target.artifactFileName(name, RustArtifact.Wasm)
-        }
+        val lane =
+            lane(
+                WebRustLane::class.java,
+                Action {
+                    target.convention(RustTarget.Wasm32UnknownUnknown)
+                    action.execute(this)
+                },
+            )
+        val relativePath =
+            lane.target.zip(libraryName) { target, name ->
+                target.artifactFileName(name, RustArtifact.Wasm)
+            }
         val task = cargo("cargoBuildWeb", lane, lane.target, RustArtifact.Wasm, relativePath)
         artifacts.web.set(task.flatMap { it.artifactFile })
     }
@@ -278,11 +348,13 @@ public abstract class RustKmpExtension @Inject constructor(private val project: 
             group = "rust"
             description = "Build Rust artifact for $name"
             crateDirectory.set(this@RustKmpExtension.crateDirectory)
-            crateSources.from(this@RustKmpExtension.crateDirectory.map { directory ->
-                directory.asFileTree.matching {
-                    exclude("**/target/**", "**/.git/**", "**/build/**")
-                }
-            })
+            crateSources.from(
+                this@RustKmpExtension.crateDirectory.map { directory ->
+                    directory.asFileTree.matching {
+                        exclude("**/target/**", "**/.git/**", "**/build/**")
+                    }
+                },
+            )
             additionalInputs.from(this@RustKmpExtension.additionalInputs)
             cargoExecutable.set(this@RustKmpExtension.cargoExecutable)
             toolchainFingerprint.set(this@RustKmpExtension.toolchainFingerprint)
@@ -290,10 +362,18 @@ public abstract class RustKmpExtension @Inject constructor(private val project: 
             this.target.set(target)
             profile.set(this@RustKmpExtension.profile)
             artifact.set(kind)
-            features.set(this@RustKmpExtension.features.zip(lane.features) { common, local -> common + local })
+            features.set(
+                this@RustKmpExtension.features.zip(lane.features) { common, local ->
+                    common + local
+                },
+            )
             locked.set(this@RustKmpExtension.locked)
             noDefaultFeatures.set(lane.noDefaultFeatures)
-            environment.set(this@RustKmpExtension.environment.zip(lane.environment) { common, local -> common + local })
+            environment.set(
+                this@RustKmpExtension.environment.zip(lane.environment) { common, local ->
+                    common + local
+                },
+            )
             outputDirectory.set(project.layout.buildDirectory.dir("generated/rust-kmp/$name"))
             outputRelativePath.set(relativePath)
             cargoTargetDirectory.set(project.layout.buildDirectory.dir("cargo/$name"))
@@ -302,13 +382,24 @@ public abstract class RustKmpExtension @Inject constructor(private val project: 
 
 private fun String.titlecaseFirst(): String = replaceFirstChar { it.uppercase() }
 
-private fun defaultRustTarget(konanName: String): RustTarget = when (konanName.lowercase()) {
-    "linux_x64", "linuxx64" -> RustTarget.LinuxX64
-    "linux_arm64", "linuxarm64" -> RustTarget.LinuxArm64
-    "macos_x64", "macosx64" -> RustTarget.MacosX64
-    "macos_arm64", "macosarm64" -> RustTarget.MacosArm64
-    "ios_arm64", "iosarm64" -> RustTarget.IosArm64
-    "ios_simulator_arm64", "iossimulatorarm64" -> RustTarget.IosSimulatorArm64
-    "ios_x64", "iosx64" -> RustTarget.IosX64
-    else -> error("No default Rust triple for Kotlin/Native target $konanName; set rust.native.targetOverrides")
-}
+private fun defaultRustTarget(konanName: String): RustTarget =
+    when (konanName.lowercase()) {
+        "linux_x64",
+        "linuxx64" -> RustTarget.LinuxX64
+        "linux_arm64",
+        "linuxarm64" -> RustTarget.LinuxArm64
+        "macos_x64",
+        "macosx64" -> RustTarget.MacosX64
+        "macos_arm64",
+        "macosarm64" -> RustTarget.MacosArm64
+        "ios_arm64",
+        "iosarm64" -> RustTarget.IosArm64
+        "ios_simulator_arm64",
+        "iossimulatorarm64" -> RustTarget.IosSimulatorArm64
+        "ios_x64",
+        "iosx64" -> RustTarget.IosX64
+        else ->
+            error(
+                "No default Rust triple for Kotlin/Native target $konanName; set rust.native.targetOverrides",
+            )
+    }

@@ -9,6 +9,8 @@ An experimental MIT-licensed Kotlin library monorepo. The Maven group and source
 | `modules/text` | Kotlin/JVM library | Deterministic text slugification |
 | `modules/android` | Android Kotlin library | App-storage reporting through Android APIs |
 | `modules/measure` | Kotlin Multiplatform library | Portable, exact byte formatting for JVM, Android, JS, Wasm/JS, Linux x64 and iOS ARM64 |
+| `tooling/rust-kmp` | Gradle plugin (included build) | Reusable Cargo/KMP build and native artifact wiring |
+| `examples/rust-native` | KMP Rust-backed fixture | Independent checked-math core, Kotlin bindings and tests |
 | `modules/satteri` | Kotlin Multiplatform library | Actual Rust Sätteri parsing, typed Kotlin MDAST/HAST plugins, safe HTML |
 | `modules/satteri-compose` | Compose Multiplatform library | Native Markdown composable for transformed AST or source |
 | `examples/cli` | JVM executable | Exercises text and measure libraries |
@@ -54,6 +56,10 @@ Install `examples/android/build/outputs/apk/debug/android-debug.apk` via `adb in
 ## Compose Multiplatform example
 
 One shared UI and common TestBalloon-tested converter uses the Measure KMP library. See [platform build and run instructions](examples/multiplatform/README.md) for desktop JVM, browser WebAssembly, Android and iOS. The project uses Compose Multiplatform 1.11.1 and aligned Material3 1.11.0-alpha07 because newer Compose versions require Android SDK 37 or 37.1; Kotlin stays at 2.5.0.
+
+## Rust-backed Kotlin Multiplatform libraries
+
+The [Rust KMP Gradle plugin](tooling/rust-kmp/README.md) provides a typed `rust { ... }` DSL for Cargo builds, JVM/Android JNI packaging, Kotlin/Native cinterop and raw Wasm artifact providers. Satteri and the independent checked-math fixture use it; library-specific ABI and Kotlin binding code remain in each library.
 
 ## Satteri Markdown and Kotlin plugins
 
