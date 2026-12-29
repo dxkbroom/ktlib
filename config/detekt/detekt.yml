@@ -2,6 +2,8 @@ ktlib:
   active: true
   NoImplicitStdout:
     active: true
+  NoJupiterTest:
+    active: true
 
 
 # Focused standard baseline plus the project-specific semantic rule.

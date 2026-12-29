@@ -7,6 +7,18 @@ imports and function references. Local functions and methods on injected
 receivers with the same name are permitted. The rule intentionally does
 not forbid arbitrary `PrintStream` receivers or indirect function values.
 
-The rule implements `RequiresAnalysisApi`, so a Detekt task must run with
-full type analysis. Unit tests use `lintWithContext` and an official
-Kotlin environment, rather than the syntax-only `lint` helper.
+`NoJupiterTest` resolves the annotation class ID, including import aliases,
+fully-qualified uses and Kotlin type aliases. It rejects only
+`org.junit.jupiter.api.Test`; local/shadowing annotations and other classes
+with the same name are permitted. JUnit Platform remains a runtime used by
+TestBalloon, which is not a violation. The Jupiter API appears only as a
+fixture classpath dependency to resolve actual banned symbols.
+
+Both rules implement `RequiresAnalysisApi`, so run `semanticLint` for actual
+compilation-aware main and test analysis. `syntaxLint` is a separate plain
+source check and cannot enforce semantic-only rules. Rule tests use ordinary
+TestBalloon test bodies with the reusable `:tooling:detekt-testballoon`
+adapter and strict snippet compilation (`compile-test-snippets=true`). The
+adapter invokes Detekt's actual `createEnvironment` and `lintWithContext`
+helpers; it does not run JUnit extensions or simulate a compiler.
+

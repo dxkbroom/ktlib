@@ -2,3 +2,5 @@ ktlib:
   active: true
   NoImplicitStdout:
     active: true
+  NoJupiterTest:
+    active: true

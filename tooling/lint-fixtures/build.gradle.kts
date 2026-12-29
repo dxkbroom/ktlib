@@ -8,6 +8,12 @@ plugins {
 
 kotlin {
     jvmToolchain(17)
+    sourceSets.named("main") {
+        dependencies {
+            compileOnly(libs.junit.jupiter.api)
+            compileOnly(libs.testballoon.core)
+        }
+    }
 }
 
 dependencies {
@@ -43,10 +49,14 @@ val verifySemanticLint =
         inputs.file(fixtureSource)
         inputs.file(fixtureReport)
         doLast {
+            val marker = Regex("// lint: report ([A-Za-z][A-Za-z0-9]*)")
             val expected =
-                fixtureSource.asFile.readLines().mapIndexedNotNull { index, line ->
-                    if (line.contains("// lint: report")) index + 1 else null
-                }
+                fixtureSource.asFile
+                    .readLines()
+                    .flatMapIndexed { index, line ->
+                        marker.findAll(line).map { (index + 1) to it.groupValues[1] }.toList()
+                    }
+                    .sortedWith(compareBy({ it.first }, { it.second }))
             val parser = DocumentBuilderFactory.newInstance()
             parser.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
             val findings =
@@ -58,12 +68,14 @@ val verifySemanticLint =
                 (0 until findings.length)
                     .map { index ->
                         val finding = findings.item(index).attributes
-                        val rule = finding.getNamedItem("source").nodeValue
-                        check(rule.endsWith("NoImplicitStdout")) { "Unexpected rule: $rule" }
-                        finding.getNamedItem("line").nodeValue.toInt()
+                        val rule = finding.getNamedItem("source").nodeValue.substringAfterLast('.')
+                        finding.getNamedItem("line").nodeValue.toInt() to rule
                     }
-                    .sorted()
-            check(expected.isNotEmpty() && actual == expected) {
+                    .sortedWith(compareBy({ it.first }, { it.second }))
+            check(
+                expected.map { it.second }.toSet() == setOf("NoImplicitStdout", "NoJupiterTest") &&
+                    actual == expected,
+            ) {
                 "Semantic lint fixture expected findings on $expected, received $actual"
             }
             logger.lifecycle(
