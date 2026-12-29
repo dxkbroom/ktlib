@@ -21,6 +21,7 @@ Each named C function in `include/ktlib_satteri.h` returns an owned byte buffer 
 | apply_compile | MDAST handle, commands, conversion options | HTML UTF-8; transactional edits, no HAST handle |
 | relation | Handle, node ID u32 | Parent ID u32, type u8, child index u32; root sentinel all-ones |
 | text_content | Handle, node ID u32, flags u32 | Upstream text content UTF-8; MDAST flags bit 0 image alt, bit 1 HTML; HAST uses 3 |
+| frontmatter | MDAST handle | kind u8 (0 absent, 1 YAML, 2 TOML), value length u32, raw UTF-8 |
 | materialize | Handle | Upstream MDAR raw buffer |
 | parse_render | UTF-8 source, flags, conversion options | Fused safe HTML UTF-8; no handle allocation |
 

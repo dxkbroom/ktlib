@@ -37,6 +37,7 @@ val html = processor.markdownToHtml("# Title")
 | defineMdastPlugin(name, configure) | Build MdastPlugin using MdastPluginBuilder. |
 | defineHastPlugin(name, configure) | Build HastPlugin using HastPluginBuilder. |
 | MdastPlugin.name / HastPlugin.name | Plugin label used in diagnostics. |
+| options { position = true } | Requests source-position tracking for the entire document, including other visitors. |
 | Satteri.Configuration.mdast(plugin) | Register a Markdown-stage plugin. |
 | Satteri.Configuration.hast(plugin) | Register an HTML-stage plugin. |
 
@@ -139,16 +140,16 @@ constraints. Invalid edits are errors rather than silent reinterpretation.
 | data | MutableMap<String, Any?> | Shared per-document Kotlin data bag, available to MDAST/HAST plugins. |
 | parent(node: MdNode) | MdNode? | Live parent, null for root. |
 | parent(node: HastNode) | HastNode? | Live parent, null for root. |
-| indexOf(node: Any) | Int? | Original child index within this pass; null for root. |
+| indexOf(node: MdNode or HastNode) | Int? | Original child index within this pass; null for root. |
 | textContent(node: MdNode, includeImageAlt=true, includeHtml=true) | String | Native textual content of pass snapshot; opt out of image alternative text or HTML source text. |
 | textContent(node: HastNode) | String | Native HAST text content of pass snapshot. |
-| report(message: String, node: Any? = null, severity: DiagnosticSeverity = Error) | Unit | Append plugin-tagged diagnostic, optionally with node source position. |
+| report(message: String, severity: DiagnosticSeverity = Error) / report(message, node: MdNode or HastNode, severity = Error) | Unit | Append plugin-tagged diagnostic, optionally with node source position. |
 | getDiagnostics() | List<VisitorDiagnostic> | Snapshot of collected diagnostics so far. |
 
 `DiagnosticSeverity`: `Error`, `Warning`, `Info`. Reporting a diagnostic
 does not automatically abort compilation. `VisitorDiagnostic` contains
 `message: String`, `severity: DiagnosticSeverity`, `position: SourcePosition?`
-and `plugin: String`.
+`plugin: String`, and `nodeId: Int?`. A node ID is the original native pass identity, useful for correlating diagnostics in that pass; it is not a stable document ID. Reports without a pass-owned node have no node ID.
 
 ### Edit structure
 
@@ -229,10 +230,11 @@ Map<String, Any?> = emptyMap()): MarkdownResult` returns:
 | Field | Type | Meaning |
 | --- | --- | --- |
 | html | String | Final safe HTML. |
+| frontmatter | Frontmatter? | First native root YAML/TOML block after MDAST edits; null if absent. |
 | data | Map<String, Any?> | Snapshot of the per-document data bag, initially copied from the caller. |
 | diagnostics | List<VisitorDiagnostic> | Snapshot of reports from all executed plugins. |
 
-The map snapshot is shallow; nested values remain host-owned. The simpler
+`Frontmatter` contains `kind: FrontmatterKind` (Yaml or Toml) and `value: String` (raw content, not parsed as YAML/TOML). Rich compile reads native metadata after all MDAST mutations; the simpler fused HTML path never requests it. The map snapshot is shallow; nested values remain host-owned. The simpler
 `markdownToHtml(source)` returns only HTML. `markdownToMdast(source)` and
 `markdownToHast(source)` materialize transformed trees; `parse(source)`
 returns the pre-plugin tree. Use compile to retrieve diagnostics or final
@@ -251,8 +253,7 @@ Do not keep a live visitor node, lazy child collection or context for later
 use, and do not store them in the shared data bag. Their lifetime ends at the
 pass boundary. Extract ordinary detached values you need (strings, numbers,
 metadata or your own records). If you need a complete long-lived public tree,
-call the materializing processor API. Position tracking is optional; a report
-without a position still carries message, severity and plugin name.
+call the materializing processor API. Position tracking is optional: either set `parser { positions = true }` globally or add `options { position = true }` to any active plugin builder. A bare `parse` uses only parser settings; MDAST-only processing considers MDAST plugins, while HAST/HTML processing considers both stages. A report without a position still carries message, severity, plugin name and native node ID when applicable.
 
 The data bag is different from per-node metadata: it exists for this document,
 is shared across stages and can contain host Kotlin values. It is not
@@ -267,3 +268,7 @@ plugins affect HTML/HAST conversion, not the Compose MDAST view.
 
 This is a typed Kotlin visitor API built on Satteri's native edit engine;
 it is not a promise of JavaScript ABI compatibility.
+
+### Deliberate differences from upstream TypeScript
+
+Visitors are synchronous Kotlin callbacks with explicit queued mutations. Invalid or conflicting native edits fail rather than silently dropping commands. The JavaScript plugin factory/Promise machinery and warning-suppression option are not currently exposed. No MDX or arbitrary JavaScript evaluation is performed.

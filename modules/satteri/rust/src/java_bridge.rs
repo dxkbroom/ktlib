@@ -198,3 +198,12 @@ pub extern "system" fn Java_io_github_dxkbroom_satteri_internal_NativeSatteri_te
 ) -> jbyteArray {
     respond(env, |env| text_content(handle as u32, &bytes(env, input)?))
 }
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_io_github_dxkbroom_satteri_internal_NativeSatteri_frontmatter(
+    env: JNIEnv<'_>,
+    _class: JClass<'_>,
+    handle: jint,
+) -> jbyteArray {
+    respond(env, |_env| frontmatter(handle as u32))
+}

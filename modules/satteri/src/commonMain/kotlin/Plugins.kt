@@ -5,7 +5,7 @@ import kotlin.reflect.KProperty1
 import kotlinx.serialization.json.JsonObject
 
 /** A diagnostic reported during one document's native plugin pipeline. */
-data class VisitorDiagnostic(val message: String, val severity: DiagnosticSeverity, val position: SourcePosition?, val plugin: String)
+data class VisitorDiagnostic(val message: String, val severity: DiagnosticSeverity, val position: SourcePosition?, val plugin: String, val nodeId: Int? = null)
 
 /** Severity is informational; reports never silently abort the pipeline. */
 enum class DiagnosticSeverity { Error, Warning, Info }
@@ -18,8 +18,14 @@ internal class DocumentContext(
     val diagnostics: MutableList<VisitorDiagnostic> = mutableListOf(),
 )
 
+/** Delimiter syntax of an extracted frontmatter block. */
+enum class FrontmatterKind { Yaml, Toml }
+
+/** Frontmatter extracted after native MDAST plugins; its content remains unparsed. */
+data class Frontmatter(val kind: FrontmatterKind, val value: String)
+
 /** Result of a native Markdown compilation with document data and diagnostics. */
-data class MarkdownResult(val html: String, val data: Map<String, Any?>, val diagnostics: List<VisitorDiagnostic>)
+data class MarkdownResult(val html: String, val data: Map<String, Any?>, val diagnostics: List<VisitorDiagnostic>, val frontmatter: Frontmatter? = null)
 
 internal enum class Edit { Replace, Remove, Before, After, Wrap, Prepend, Append, SetChildren, SetContent }
 
@@ -32,6 +38,7 @@ internal interface VisitorBackend {
     fun field(target: Any, name: String, value: Any?)
     fun property(target: HastElement, name: String, value: HastProperty)
     fun attribute(target: MdNode, name: String, value: String)
+    fun nodeId(target: Any): Int?
     fun parent(target: Any): Any?
     fun index(target: Any): Int?
     fun text(target: Any, includeImageAlt: Boolean, includeHtml: Boolean): String
@@ -147,16 +154,16 @@ class NodeTransformContext<N : Any> internal constructor(private val backend: Vi
     fun textContent(node: HastNode): String = backend.text(node, true, true)
     /** Report a document-level diagnostic; defaults to Error. */
     fun report(message: String, severity: DiagnosticSeverity = DiagnosticSeverity.Error) =
-        reportAt(message, null, severity)
+        reportAt(message, null, null, severity)
     /** Report a diagnostic for a MDAST node. */
     fun report(message: String, node: MdNode, severity: DiagnosticSeverity = DiagnosticSeverity.Error) =
-        reportAt(message, node.metadata.position, severity)
+        reportAt(message, node.metadata.position, backend.nodeId(node), severity)
     /** Report a diagnostic for a HAST node. */
     fun report(message: String, node: HastNode, severity: DiagnosticSeverity = DiagnosticSeverity.Error) =
-        reportAt(message, node.metadata.position, severity)
-    private fun reportAt(message: String, position: SourcePosition?, severity: DiagnosticSeverity) {
+        reportAt(message, node.metadata.position, backend.nodeId(node), severity)
+    private fun reportAt(message: String, position: SourcePosition?, nodeId: Int?, severity: DiagnosticSeverity) {
         backend.checkActive()
-        backend.document.diagnostics.add(VisitorDiagnostic(message, severity, position, backend.pluginName))
+        backend.document.diagnostics.add(VisitorDiagnostic(message, severity, position, backend.pluginName, nodeId))
     }
     /** Diagnostic snapshot for this document up to the current callback. */
     fun getDiagnostics(): List<VisitorDiagnostic> { backend.checkActive(); return backend.document.diagnostics.toList() }
@@ -178,16 +185,26 @@ internal class Visitors {
     fun snapshot(): List<Visitor> = callbacks.toList()
 }
 
+/** Per-plugin requests used to configure native document parsing. */
+class PluginOptions {
+    /** Track positions for the whole document when any active plugin requests them. */
+    var position: Boolean = false
+}
+
 /** Named MDAST plugin with before, visitor and after phases. */
-class MdastPlugin internal constructor(val name: String, internal val visitors: List<Visitor>, internal val before: Visitor?, internal val after: Visitor?)
+class MdastPlugin internal constructor(val name: String, internal val visitors: List<Visitor>, internal val before: Visitor?, internal val after: Visitor?, public val position: Boolean)
 
 /** Named HAST plugin with before, visitor and after phases. */
-class HastPlugin internal constructor(val name: String, internal val visitors: List<Visitor>, internal val before: Visitor?, internal val after: Visitor?)
+class HastPlugin internal constructor(val name: String, internal val visitors: List<Visitor>, internal val before: Visitor?, internal val after: Visitor?, public val position: Boolean)
 
 class MdastPluginBuilder internal constructor() {
     private val visitors = Visitors()
     private var before: Visitor? = null
     private var after: Visitor? = null
+    private val pluginOptions = PluginOptions()
+
+    /** Enable position tracking for this plugin's document. */
+    fun options(configure: PluginOptions.() -> Unit) { pluginOptions.apply(configure) }
 
     /** Visits paragraph nodes in native traversal order. */
     fun paragraph(handler: (MdParagraph, NodeTransformContext<MdBlock>) -> Unit) =
@@ -353,13 +370,17 @@ class MdastPluginBuilder internal constructor() {
         after = visitor(MdRoot::class, handler = handler)
     }
 
-    internal fun build(name: String) = MdastPlugin(name, visitors.snapshot(), before, after)
+    internal fun build(name: String) = MdastPlugin(name, visitors.snapshot(), before, after, pluginOptions.position)
 }
 
 class HastPluginBuilder internal constructor() {
     private val visitors = Visitors()
     private var before: Visitor? = null
     private var after: Visitor? = null
+    private val pluginOptions = PluginOptions()
+
+    /** Enable position tracking for this plugin's document. */
+    fun options(configure: PluginOptions.() -> Unit) { pluginOptions.apply(configure) }
 
     /** Visits element nodes in native traversal order. */
     fun element(handler: (HastElement, NodeTransformContext<HastNode>) -> Unit) =
@@ -397,7 +418,7 @@ class HastPluginBuilder internal constructor() {
         after = visitor(HastRoot::class, handler = handler)
     }
 
-    internal fun build(name: String) = HastPlugin(name, visitors.snapshot(), before, after)
+    internal fun build(name: String) = HastPlugin(name, visitors.snapshot(), before, after, pluginOptions.position)
 }
 
 fun defineMdastPlugin(name: String, configure: MdastPluginBuilder.() -> Unit): MdastPlugin =

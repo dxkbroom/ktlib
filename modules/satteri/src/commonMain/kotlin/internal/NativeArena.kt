@@ -92,6 +92,19 @@ private constructor(
     fun applyPlugins(plugins: List<MdastPlugin>, document: DocumentContext, deferLast: Boolean = false): ByteArray =
         arena.applyPlugins(plugins.flatMap { phases(it.name, it.before, it.visitors, it.after) }, document, deferLast)
 
+    /** Read the first native root frontmatter block after applying MDAST edits. */
+    fun frontmatter(): Frontmatter? {
+        val wire = WireReader(binding.frontmatter(handle.value))
+        val kind = wire.byte()
+        val value = wire.str32()
+        return when (kind) {
+            0 -> null
+            1 -> Frontmatter(FrontmatterKind.Yaml, value)
+            2 -> Frontmatter(FrontmatterKind.Toml, value)
+            else -> error("Invalid native frontmatter kind")
+        }
+    }
+
     fun compile(options: ByteArray, edits: ByteArray = ByteArray(0)): String =
         (if (edits.isEmpty()) binding.compile(handle.value, options)
             else binding.applyCompile(handle.value, edits, options))
@@ -214,6 +227,7 @@ private class Pass(
     fun commandBytes(): ByteArray = commands.result()
 
     private fun idOf(target: Any): Int? = nodes.entries.firstOrNull { it.value === target }?.key
+    override fun nodeId(target: Any): Int? { checkActive(); return idOf(target) }
     private fun id(target: Any): Int { checkActive(); return requireNotNull(idOf(target)) { "Node is not owned by this visitor pass" } }
 
     private fun relation(id: Int): Relation = relations.getOrPut(id) {

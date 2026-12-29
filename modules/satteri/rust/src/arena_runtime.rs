@@ -635,6 +635,38 @@ pub(crate) fn text_content(handle: u32, input: &[u8]) -> ResultBytes {
     })
 }
 
+/// Extract the first direct root YAML/TOML node, matching the pinned upstream NAPI helper.
+pub(crate) fn frontmatter(handle: u32) -> ResultBytes {
+    document(handle, |tree| {
+        let Tree::Markdown(arena) = tree else {
+            return Err("MDAST required".into());
+        };
+        for &child in arena.get_children(0) {
+            let kind = match M::from_u8(arena.get_node(child).node_type) {
+                Some(M::Yaml) => 1,
+                Some(M::Toml) => 2,
+                _ => continue,
+            };
+            let data = arena.get_type_data(child);
+            if data.len() < 8 {
+                continue;
+            }
+            let value = arena
+                .get_str(satteri_arena::StringRef::from_bytes(&data[..8]))
+                .as_bytes();
+            if value.len() > MAX_OUTPUT - 5 {
+                return Err("Frontmatter exceeds 16 MiB budget".into());
+            }
+            let mut result = Vec::with_capacity(value.len() + 5);
+            result.push(kind);
+            result.extend_from_slice(&(value.len() as u32).to_le_bytes());
+            result.extend_from_slice(value);
+            return Ok(result);
+        }
+        Ok(vec![0; 5])
+    })
+}
+
 fn edited_markdown(a: &Arena<Mdast>, input: &[u8]) -> Result<Arena<Mdast>, String> {
     let flags = a.parse_options;
     let opts = parse_options(flags)?;
@@ -1073,5 +1105,38 @@ mod tests {
         );
         close_document(h).unwrap();
         close_document(html).unwrap();
+    }
+    #[test]
+    fn frontmatter_reads_post_edit_native_root_data() {
+        let flags = Options::ENABLE_YAML_STYLE_METADATA_BLOCKS.bits()
+            | Options::ENABLE_PLUSES_DELIMITED_METADATA_BLOCKS.bits();
+        let h = get_u32(
+            &parse_document(b"---\ntitle: Example\n---\n\nArticle", flags).unwrap(),
+            0,
+        )
+        .unwrap();
+        let wire = frontmatter(h).unwrap();
+        assert_eq!(wire[0], 1);
+        assert_eq!(get_u32(&wire, 1).unwrap() as usize, wire.len() - 5);
+        assert_eq!(&wire[5..], b"title: Example");
+        let matched = find_kind(h, M::Yaml as u8);
+        let id = read_matches(&matched).unwrap()[0].id;
+        let mut command = vec![1];
+        command.extend_from_slice(&id.to_le_bytes());
+        apply_document(h, &command).unwrap();
+        assert_eq!(frontmatter(h).unwrap(), vec![0; 5]);
+        let html = get_u32(&convert_document(h, &[]).unwrap(), 0).unwrap();
+        assert!(frontmatter(html).is_err());
+        close_document(html).unwrap();
+        close_document(h).unwrap();
+        let h = get_u32(
+            &parse_document(b"+++\ntitle = \"Example\"\n+++\n", flags).unwrap(),
+            0,
+        )
+        .unwrap();
+        let wire = frontmatter(h).unwrap();
+        assert_eq!(wire[0], 2);
+        assert_eq!(&wire[5..], b"title = \"Example\"");
+        close_document(h).unwrap();
     }
 }

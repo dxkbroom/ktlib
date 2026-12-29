@@ -326,6 +326,17 @@ pub unsafe extern "C" fn ktlib_satteri_text_content(
     }
 }
 
+/// # Safety
+/// Metadata pointers must be writable. Free the result exactly once.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn ktlib_satteri_frontmatter(
+    handle: u32,
+    out_len: *mut usize,
+    status: *mut u32,
+) -> *mut u8 {
+    unsafe { respond(out_len, status, || frontmatter(handle)) }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -27,6 +27,8 @@ uint8_t *ktlib_satteri_apply_compile(uint32_t handle, const uint8_t *input, size
 uint8_t *ktlib_satteri_relation(uint32_t handle, const uint8_t *input, size_t input_len, size_t *out_len, uint32_t *status);
 uint8_t *ktlib_satteri_text_content(uint32_t handle, const uint8_t *input, size_t input_len, size_t *out_len, uint32_t *status);
 
+uint8_t *ktlib_satteri_frontmatter(uint32_t handle, size_t *out_len, uint32_t *status);
+
 #ifdef __cplusplus
 }
 #endif

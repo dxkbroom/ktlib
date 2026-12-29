@@ -8,6 +8,43 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertSame
 
 val VisitorParityTest by testSuite {
+    test("rich compilation extracts frontmatter after committed MDAST edits") {
+        val updated = Satteri {
+            parser { frontmatter { yaml = true; toml = true } }
+            mdast(defineMdastPlugin("update") {
+                yaml { node, context -> context.setField(node, MdYaml::value, "title: edited") }
+            })
+        }.compile("---\ntitle: original\n---\n\nbody")
+        assertEquals(Frontmatter(FrontmatterKind.Yaml, "title: edited"), updated.frontmatter)
+        assertContains(updated.html, "<p>body</p>")
+        val removed = Satteri {
+            parser { frontmatter { yaml = true } }
+            mdast(defineMdastPlugin("remove") { yaml { node, context -> context.removeNode(node) } })
+        }.compile("---\ntitle: original\n---\n\nbody")
+        assertEquals(null, removed.frontmatter)
+        assertContains(removed.html, "<p>body</p>")
+        val toml = Satteri { parser { frontmatter { toml = true } } }.compile("+++\ntitle = \"note\"\n+++\n\nbody")
+        assertEquals(Frontmatter(FrontmatterKind.Toml, "title = \"note\""), toml.frontmatter)
+    }
+    test("plugin position opt-in tracks the document and diagnostic native node identity") {
+        val processor = Satteri {
+            mdast(defineMdastPlugin("observe") {
+                heading { node, context ->
+                    assertEquals(4, node.metadata.position?.end?.offset)
+                    context.report("heading", node)
+                }
+            })
+            hast(defineHastPlugin("positions") {
+                options { position = true }
+                element(setOf("h1")) { _, _ -> }
+            })
+        }
+        val result = processor.compile("# 😀")
+        assertEquals(4, result.diagnostics.single().position?.end?.offset)
+        assertNotNull(result.diagnostics.single().nodeId)
+        // Pre-plugin parse deliberately does not apply plugin options.
+        assertEquals(null, processor.parse("# 😀").children.single().metadata.position)
+    }
     test("native heading fields and multiple sibling commands") {
         val processor = Satteri {
             mdast(defineMdastPlugin("edit") {
