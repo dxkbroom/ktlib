@@ -27,33 +27,49 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.BaselineShift
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import io.github.dxkbroom.satteri.MdBlock
 import io.github.dxkbroom.satteri.MdBlockQuote
 import io.github.dxkbroom.satteri.MdBreak
 import io.github.dxkbroom.satteri.MdCode
+import io.github.dxkbroom.satteri.MdContainerDirective
 import io.github.dxkbroom.satteri.MdDelete
+import io.github.dxkbroom.satteri.MdDescriptionDetails
+import io.github.dxkbroom.satteri.MdDescriptionList
+import io.github.dxkbroom.satteri.MdDescriptionTerm
 import io.github.dxkbroom.satteri.MdEmphasis
+import io.github.dxkbroom.satteri.MdFootnoteDefinition
+import io.github.dxkbroom.satteri.MdFootnoteReference
 import io.github.dxkbroom.satteri.MdHeading
 import io.github.dxkbroom.satteri.MdImage
 import io.github.dxkbroom.satteri.MdInline
 import io.github.dxkbroom.satteri.MdInlineCode
 import io.github.dxkbroom.satteri.MdInlineHtml
+import io.github.dxkbroom.satteri.MdInlineMath
+import io.github.dxkbroom.satteri.MdLeafDirective
 import io.github.dxkbroom.satteri.MdLink
 import io.github.dxkbroom.satteri.MdList
+import io.github.dxkbroom.satteri.MdMath
 import io.github.dxkbroom.satteri.MdParagraph
 import io.github.dxkbroom.satteri.MdRawHtml
 import io.github.dxkbroom.satteri.MdRoot
 import io.github.dxkbroom.satteri.MdStrong
+import io.github.dxkbroom.satteri.MdSubscript
+import io.github.dxkbroom.satteri.MdSuperscript
 import io.github.dxkbroom.satteri.MdTable
 import io.github.dxkbroom.satteri.MdTableAlignment
 import io.github.dxkbroom.satteri.MdTableCell
 import io.github.dxkbroom.satteri.MdText
+import io.github.dxkbroom.satteri.MdTextDirective
 import io.github.dxkbroom.satteri.MdThematicBreak
+import io.github.dxkbroom.satteri.MdToml
+import io.github.dxkbroom.satteri.MdYaml
 import io.github.dxkbroom.satteri.Satteri
 import io.github.dxkbroom.satteri.isSafeLink
 
@@ -174,7 +190,59 @@ private fun MarkdownBlock(block: MdBlock, onLinkClick: ((String) -> Unit)?) {
         is MdTable -> MarkdownTable(block, onLinkClick)
         is MdCode -> LiteralBlock(block.value)
         is MdRawHtml -> LiteralBlock(block.value)
-        MdThematicBreak -> HorizontalDivider()
+        is MdThematicBreak -> HorizontalDivider()
+        is MdYaml -> LabeledBlock("YAML metadata") { LiteralBlock(block.value) }
+        is MdToml -> LabeledBlock("TOML metadata") { LiteralBlock(block.value) }
+        is MdMath -> LabeledBlock("Math source") { LiteralBlock(block.value) }
+        is MdFootnoteDefinition -> LabeledBlock("Footnote [${block.label}]") {
+            for (child in block.children) MarkdownBlock(child, onLinkClick)
+        }
+        is MdContainerDirective -> LabeledBlock(directiveLabel(block.name, block.attributes)) {
+            for (child in block.children) MarkdownBlock(child, onLinkClick)
+        }
+        is MdLeafDirective -> LabeledBlock(directiveLabel(block.name, block.attributes)) {
+            InlineText(block.children, typography.bodyLarge, onLinkClick = onLinkClick)
+        }
+        is MdDescriptionList -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (item in block.children) {
+                when (item) {
+                    is MdDescriptionTerm ->
+                        InlineText(
+                            item.children,
+                            typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+                            onLinkClick = onLinkClick,
+                        )
+                    is MdDescriptionDetails -> Column(
+                        modifier = Modifier.padding(start = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(if (item.spread) 12.dp else 6.dp),
+                    ) {
+                        for (child in item.children) MarkdownBlock(child, onLinkClick)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Only inert title text is interpreted; arbitrary HTML attributes have no Compose authority. */
+internal fun directiveLabel(name: String, attributes: Map<String, String>): String =
+    attributes["title"]?.takeIf { it.isNotBlank() }?.let { "$name: $it" } ?: name
+
+@Composable
+private fun LabeledBlock(label: String, content: @Composable () -> Unit) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        shape = MaterialTheme.shapes.small,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(label, style = MaterialTheme.typography.labelLarge)
+            content()
+        }
     }
 }
 
@@ -243,10 +311,17 @@ private fun InlineText(
     onLinkClick: ((String) -> Unit)?,
 ) {
     val colors = MaterialTheme.colorScheme
-    val text = buildAnnotatedString {
-        appendInlines(children, colors.primary, colors.surfaceVariant, onLinkClick)
-    }
+    val text = inlineText(children, colors.primary, colors.surfaceVariant, onLinkClick)
     Text(text, modifier, style = textStyle)
+}
+
+internal fun inlineText(
+    children: List<MdInline>,
+    linkColor: Color,
+    codeBackground: Color,
+    onLinkClick: ((String) -> Unit)? = null,
+): AnnotatedString = buildAnnotatedString {
+    appendInlines(children, linkColor, codeBackground, onLinkClick)
 }
 
 private fun AnnotatedString.Builder.appendInlines(
@@ -259,7 +334,7 @@ private fun AnnotatedString.Builder.appendInlines(
         when (inline) {
             is MdText ->
                 append(inline.value.replace("\r\n", " ").replace('\n', ' ').replace('\r', ' '))
-            MdBreak -> append('\n')
+            is MdBreak -> append('\n')
             is MdInlineCode ->
                 withStyle(
                     SpanStyle(fontFamily = FontFamily.Monospace, background = codeBackground),
@@ -300,6 +375,33 @@ private fun AnnotatedString.Builder.appendInlines(
             }
             is MdImage -> append(inline.alt.ifBlank { "Image" })
             is MdInlineHtml -> append(inline.value)
+            is MdInlineMath -> withStyle(
+                SpanStyle(fontFamily = FontFamily.Monospace, background = codeBackground),
+            ) {
+                append(inline.value)
+            }
+            is MdFootnoteReference -> withStyle(
+                SpanStyle(baselineShift = BaselineShift.Superscript, fontSize = 0.75.em),
+            ) {
+                append("[${inline.label}]")
+            }
+            is MdSuperscript -> withStyle(
+                SpanStyle(baselineShift = BaselineShift.Superscript, fontSize = 0.75.em),
+            ) {
+                appendInlines(inline.children, linkColor, codeBackground, onLinkClick)
+            }
+            is MdSubscript -> withStyle(
+                SpanStyle(baselineShift = BaselineShift.Subscript, fontSize = 0.75.em),
+            ) {
+                appendInlines(inline.children, linkColor, codeBackground, onLinkClick)
+            }
+            is MdTextDirective -> {
+                withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) {
+                    append(directiveLabel(inline.name, inline.attributes))
+                    if (inline.children.isNotEmpty()) append(": ")
+                }
+                appendInlines(inline.children, linkColor, codeBackground, onLinkClick)
+            }
         }
     }
 }

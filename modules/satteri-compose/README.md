@@ -16,3 +16,12 @@ rules, simple tables, plain unhighlighted fenced code, and literal raw HTML.
 Images display alt text without remote requests. Executable URLs and raw HTML do
 not run, and links are inert unless the host installs its own callback.
 No syntax highlighter is included.
+
+Extension nodes are displayed natively too: YAML/TOML frontmatter as labeled
+literal metadata, math as literal source (not TeX typesetting), superscript and
+subscript as smaller shifted text, footnote references and labeled definitions
+(without automatic navigation), directives as named callouts or inline labels,
+and description lists as terms with indented details. Directive title attributes
+are read as plain text only. Other attributes, node data, and source positions
+have no presentation or execution authority. Wiki links and alerts follow
+their ordinary resolved link/image/blockquote representations.
