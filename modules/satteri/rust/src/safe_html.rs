@@ -66,6 +66,12 @@ fn allowed_tag(tag: &str) -> bool {
             | "input"
             | "span"
             | "div"
+            | "sup"
+            | "sub"
+            | "dl"
+            | "dt"
+            | "dd"
+            | "section"
     )
 }
 
@@ -73,8 +79,15 @@ fn safe_attr(tag: &str, name: &str, value: &str) -> Option<(u8, String)> {
     let text = |v: &str| Some((PROP_STRING, v.replace('\0', "�")));
     let boolean = || Some((PROP_BOOL_TRUE, String::new()));
     match name {
-        "class" | "className" | "title" => text(value),
+        "class" | "className" | "title" | "aria-label" => text(value),
+        "aria-describedby" if tag == "a" && value == "footnote-label" => text(value),
+        "data-footnote-ref" | "data-footnote-backref" if tag == "a" => boolean(),
+        "data-footnotes" if tag == "section" => boolean(),
         "id" => {
+            // Upstream footnote heading has a fixed safe ID; other IDs remain namespaced.
+            if tag == "h2" && value == "footnote-label" {
+                return text(value);
+            }
             let suffix = value.strip_prefix("user-content-")?;
             (!suffix.is_empty()
                 && suffix
@@ -155,16 +168,35 @@ fn copy_node(
                     "className" => "class",
                     "colSpan" => "colspan",
                     "rowSpan" => "rowspan",
+                    "ariaLabel" => "aria-label",
+                    "ariaDescribedBy" => "aria-describedby",
+                    "dataFootnoteRef" => "data-footnote-ref",
+                    "dataFootnoteBackref" => "data-footnote-backref",
+                    "dataFootnotes" => "data-footnotes",
                     _ => name,
                 };
                 if kind == PROP_BOOL_FALSE {
                     continue;
                 }
                 let value = match kind {
-                    PROP_BOOL_TRUE if matches!(name, "checked" | "disabled") => String::new(),
+                    PROP_BOOL_TRUE
+                        if matches!(
+                            name,
+                            "checked"
+                                | "disabled"
+                                | "data-footnote-ref"
+                                | "data-footnote-backref"
+                                | "data-footnotes"
+                        ) =>
+                    {
+                        String::new()
+                    }
                     PROP_STRING | PROP_INT | PROP_SPACE_SEP => arena.get_str(value).to_owned(),
                     PROP_TOKEN_LIST if name == "class" => {
                         join_token_list("className", false, arena.get_str(value))
+                    }
+                    PROP_TOKEN_LIST if name == "aria-describedby" => {
+                        join_token_list("ariaDescribedBy", false, arena.get_str(value))
                     }
                     _ => continue,
                 };
@@ -227,10 +259,10 @@ mod tests {
     #[test]
     fn fused_boundary_escapes_raw_html_and_filters_unsafe_links() {
         let html = String::from_utf8(
-            crate::arena_dispatch(
-                9,
+            crate::arena_runtime::parse_render(
+                b"<script>alert(1)</script>\n\n[x](javascript:alert%281%29) [ok](https://example.com)\n",
                 0,
-                b"\x01<script>alert(1)</script>\n\n[x](javascript:alert%281%29) [ok](https://example.com)\n",
+                &[],
             )
             .unwrap(),
         )

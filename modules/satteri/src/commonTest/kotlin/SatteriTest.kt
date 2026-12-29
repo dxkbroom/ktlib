@@ -1,8 +1,10 @@
 package io.github.dxkbroom.satteri
 
 import de.infix.testBalloon.framework.core.testSuite
-import io.github.dxkbroom.satteri.internal.ArenaOperation
-import io.github.dxkbroom.satteri.internal.arenaOp
+import io.github.dxkbroom.satteri.internal.ArenaBinding
+import io.github.dxkbroom.satteri.internal.ParseFlags
+import io.github.dxkbroom.satteri.internal.WireReader
+import io.github.dxkbroom.satteri.internal.nativeBinding
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -42,26 +44,78 @@ val SatteriTest by testSuite {
         )
     }
 
-    test("forwards the GFM configuration flag without re-testing parser behavior") {
-        val inputs = mutableListOf<ByteArray>()
+    test("forwards parser flags and conversion options to named native binding") {
+        val flagsSeen = mutableListOf<Int>()
         for (enabled in listOf(true, false)) {
             val processor =
                 Satteri(
-                    { gfm = enabled },
-                    ArenaOperation { op, _, input ->
-                        assertEquals(9, op)
-                        inputs.add(input)
-                        "result".encodeToByteArray()
+                    {
+                        parser {
+                            gfm {
+                                this.enabled = enabled
+                                footnotes = true
+                            }
+                            positions = true
+                        }
+                        conversion { footnoteLabel = "Notes" }
+                    },
+                    object : ArenaBinding by nativeBinding {
+                        override fun parseRender(
+                            input: ByteArray,
+                            flags: Int,
+                            options: ByteArray,
+                        ): ByteArray {
+                            flagsSeen.add(flags)
+                            assertEquals("source", input.decodeToString())
+                            val wire = WireReader(options)
+                            assertEquals("user-content-", wire.str32())
+                            assertEquals("Notes", wire.str32())
+                            return "result".encodeToByteArray()
+                        }
                     },
                 )
             assertEquals("result", processor.markdownToHtml("source"))
         }
-        assertEquals(listOf(1, 0), inputs.map { it.first().toInt() })
-        assertEquals(listOf("source", "source"), inputs.map { it.decodeToString(startIndex = 1) })
+        assertEquals(listOf((1 shl 11) or (1 shl 2), 1 shl 2), flagsSeen)
+    }
+
+    test("grouped flags expose selective native syntax without contradictory GFM") {
+        val flags =
+            ParserOptions()
+                .apply {
+                    gfm {
+                        autolinks = false
+                        tables = false
+                        footnotes = true
+                    }
+                    math { singleDollarText = false }
+                    directives { leaf = false }
+                    smartPunctuation { quotes = false }
+                }
+                .flags
+        assertEquals(0, flags and ParseFlags.GFM)
+        assertEquals(0, flags and ParseFlags.TABLES)
+        assertEquals(ParseFlags.FOOTNOTES, flags and ParseFlags.FOOTNOTES)
+        assertEquals(ParseFlags.TASKLISTS, flags and ParseFlags.TASKLISTS)
+        assertEquals(ParseFlags.MATH_MULTI_DOLLAR, flags and ParseFlags.MATH_MULTI_DOLLAR)
+        assertEquals(0, flags and ParseFlags.MATH_SINGLE_DOLLAR)
+        assertEquals(ParseFlags.CONTAINER_DIRECTIVE, flags and ParseFlags.CONTAINER_DIRECTIVE)
+        assertEquals(0, flags and ParseFlags.LEAF_DIRECTIVE)
+        assertEquals(ParseFlags.SMART_DASHES, flags and ParseFlags.SMART_DASHES)
+        assertEquals(0, flags and ParseFlags.SMART_QUOTES)
+        assertFailsWith<IllegalArgumentException> { Satteri { parser { gfm { tables = false } } } }
+    }
+
+    test("positions opt in uses UTF-16 source offsets") {
+        assertEquals(null, Satteri().parse("# 😀").children.single().metadata.position)
+        val tracked = Satteri { parser { positions = true } }.parse("# 😀").children.single()
+        assertEquals(0, tracked.metadata.position?.start?.offset)
+        assertEquals(4, tracked.metadata.position?.end?.offset)
+        assertEquals(1, tracked.metadata.position?.start?.line)
     }
 
     test("applies Kotlin MDAST commands before HAST commands across the native boundary") {
-        val operations = mutableListOf<Int>()
+        val operations = mutableListOf<String>()
         val processor =
             Satteri(
                 {
@@ -84,13 +138,22 @@ val SatteriTest by testSuite {
                         },
                     )
                 },
-                ArenaOperation { op, handle, input ->
-                    operations.add(op)
-                    arenaOp(op, handle, input)
-                },
+                recordingBinding(operations),
             )
         assertContains(processor.markdownToHtml("`let`"), "<p class=\"marked\">let</p>")
-        assertEquals(listOf(1, 3, 5, 6, 3, 4, 5, 7, 2, 2), operations)
+        assertEquals(
+            listOf(
+                "parse",
+                "walk",
+                "applyConvert",
+                "walk",
+                "getNodes",
+                "applyRender",
+                "close",
+                "close",
+            ),
+            operations,
+        )
     }
 
     test("the native bridge enforces ktlib safety after untrusted source and plugin edits") {
@@ -125,7 +188,19 @@ val SatteriTest by testSuite {
 
     test("rejects excessive input before invoking any native operation") {
         val processor =
-            Satteri({}, ArenaOperation { _, _, _ -> error("Native operation should not run") })
+            Satteri(
+                {},
+                object : ArenaBinding by nativeBinding {
+                    override fun parse(input: ByteArray, flags: Int): ByteArray =
+                        error("Native operation should not run")
+
+                    override fun parseRender(
+                        input: ByteArray,
+                        flags: Int,
+                        options: ByteArray,
+                    ): ByteArray = error("Native operation should not run")
+                },
+            )
         val source = "x".repeat(1024 * 1024 + 1)
         assertFailsWith<IllegalArgumentException> { processor.markdownToMdast(source) }
         assertFailsWith<IllegalArgumentException> { processor.markdownToHtml(source) }

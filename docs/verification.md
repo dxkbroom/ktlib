@@ -167,3 +167,45 @@ second grammar oracle.
   modified; no physical-device, Apple or new Compose browser run is claimed
   for this test-only revision.
 - Final five targeted Detekt syntax/type-aware tasks and Spotless check passed. Root metadata and JVM artifact were locally republished; the independent Maven-only published consumer passed 1/1 on Kotlin plugin invocation and mutation (42 Gradle tasks for lint/publication and three independent consumer tasks). No remote publication or production-code changes.
+
+### Typed native pipeline and parser options (stack layer)
+
+- Locked Rust tests with the `jni` feature passed **11/11**: generated operation
+  descriptors and parser-bit identity, strict edits and transactional rejection,
+  per-document handle validity, fused conversion/rendering, limits and safety.
+  Direct named Java JNI, raw Wasm and the JS typed-array adapter smokes passed.
+- Actual Gradle platform suites passed **35/35 on each** JVM JNI, Android host
+  JNI, Kotlin/JS Node, Kotlin/Wasm Node and Linux x64 Native cinterop: **175 total,
+  zero failures/errors/skips**. The tests cover ktlib's typed decoding, flag and
+  conversion configuration forwarding, binary transport and operation traces,
+  AST metadata/positions, deterministic handle lifetime and sanitizer boundaries.
+- Compose-specific JVM and Android host tests passed **2/2 each**. The real
+  shared Kotlin/Wasm example browser development distribution completed with
+  four assets (34,765,096 bytes). This records compilation/packaging; actual
+  browser interaction is verified separately below if completed.
+- The simple no-plugin HTML path is still one named native operation. Tests
+  verify call shape, not a wall-clock performance claim or zero-copy across JNI,
+  Kotlin/Wasm GC or Rust linear memory. Source positions are opt-in; Apple targets
+  remain configured but require macOS for actual compilation/link testing.
+- Android example compilation reached APK packaging (Android Kotlin/Compose
+  source compiled). On this cold managed host, the ARM64 Cargo cross-build
+  stalled for more than three minutes in a dependency compile and was interrupted
+  explicitly to free memory for the next stack layer. No completed APK or
+  physical-device runtime claim for this core snapshot.
+- Actual Chrome for Testing 159 browser interaction passed: 12 expanded
+  accessibility-tree assertions for native Compose rendering (frontmatter,
+  directive, definition list, math, footnotes, heading, quote and inline code),
+  user-like plugin-switch click changed the inline-code presentation, and a
+  real link click invoked the safe host callback without external network
+  navigation. All four bundled assets returned HTTP 200; no page runtime
+  errors (software-graphics WebGL warnings only).
+- Final independent core snapshot verification: all **10** targeted Detekt
+  syntax/type-aware tasks across Satteri and Compose main/test JVM/Android
+  compilations, Spotless check, and local root KMP metadata + JVM publication
+  passed in 1m46s (62 tasks). The standalone Maven-coordinate consumer passed
+  **1/1** (28s), without project dependencies. Later stack-layer AAR publication
+  exposed AGP's producer ordering on the generated bindings directory; the
+  explicit dependency is fixed in this core layer and verified by the visitor
+  layer's actual AAR publication. No remote Maven release or Apple/device
+  runtime claim. The subsequent visitor layer records full six-platform local
+  publication and signed ARM64 APK in its separate verification document.

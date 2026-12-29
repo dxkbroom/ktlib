@@ -1,8 +1,8 @@
 package io.github.dxkbroom.satteri
 
 import de.infix.testBalloon.framework.core.testSuite
-import io.github.dxkbroom.satteri.internal.ArenaOperation
-import io.github.dxkbroom.satteri.internal.arenaOp
+import io.github.dxkbroom.satteri.internal.ArenaBinding
+import io.github.dxkbroom.satteri.internal.nativeBinding
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -11,21 +11,49 @@ import kotlin.test.assertTrue
 
 val NativePipelineTest by testSuite {
     test("HTML fast path uses no walks or public AST materialization") {
-        val ops = mutableListOf<Int>()
+        val ops = mutableListOf<String>()
         val processor =
             Satteri(
                 {},
-                ArenaOperation { op, handle, input ->
-                    ops.add(op)
-                    arenaOp(op, handle, input)
-                },
+                recordingBinding(ops),
             )
         assertContains(processor.markdownToHtml("**hello**"), "<strong>hello</strong>")
-        assertEquals(listOf(9), ops)
+        assertEquals(listOf("parseRender"), ops)
+    }
+
+    test("MDAST-only pipeline compiles without a HAST handle") {
+        val ops = mutableListOf<String>()
+        val edited =
+            Satteri(
+                {
+                    mdast(
+                        defineMdastPlugin("edit") {
+                            text { node, context -> context.replaceNode(node, MdText("edited")) }
+                        },
+                    )
+                },
+                recordingBinding(ops),
+            )
+        assertContains(edited.markdownToHtml("original"), "<p>edited</p>")
+        assertEquals(listOf("parse", "walk", "applyCompile", "close"), ops)
+        ops.clear()
+        val unchanged =
+            Satteri(
+                {
+                    mdast(
+                        defineMdastPlugin("observe") {
+                            text { node, _ -> assertEquals("original", node.value) }
+                        },
+                    )
+                },
+                recordingBinding(ops),
+            )
+        assertContains(unchanged.markdownToHtml("original"), "<p>original</p>")
+        assertEquals(listOf("parse", "walk", "compile", "close"), ops)
     }
 
     test("matched heading visitor does not request children until read") {
-        val ops = mutableListOf<Int>()
+        val ops = mutableListOf<String>()
         val withoutRead =
             Satteri(
                 {
@@ -35,15 +63,12 @@ val NativePipelineTest by testSuite {
                         },
                     )
                 },
-                ArenaOperation { op, handle, input ->
-                    ops.add(op)
-                    arenaOp(op, handle, input)
-                },
+                recordingBinding(ops),
             )
         withoutRead.markdownToHtml("## hello **world**\n\nparagraph")
-        assertTrue(3 in ops)
-        assertFalse(4 in ops)
-        assertFalse(8 in ops)
+        assertTrue("walk" in ops)
+        assertFalse("getNodes" in ops)
+        assertFalse("materialize" in ops)
 
         ops.clear()
         val withRead =
@@ -57,14 +82,32 @@ val NativePipelineTest by testSuite {
                         },
                     )
                 },
-                ArenaOperation { op, handle, input ->
-                    ops.add(op)
-                    arenaOp(op, handle, input)
-                },
+                recordingBinding(ops),
             )
         withRead.markdownToHtml("## hello **world**\n\nparagraph")
-        assertEquals(1, ops.count { it == 4 })
-        assertFalse(8 in ops)
+        assertEquals(1, ops.count { it == "getNodes" })
+        assertFalse("materialize" in ops)
+    }
+
+    test("lazy sibling reads use one batched request") {
+        val ops = mutableListOf<String>()
+        val processor =
+            Satteri(
+                {
+                    mdast(
+                        defineMdastPlugin("siblings") {
+                            heading { node, _ ->
+                                assertEquals(3, node.children.size)
+                                assertEquals(MdText("hello "), node.children[0])
+                                assertEquals(MdText(" world"), node.children[2])
+                            }
+                        },
+                    )
+                },
+                recordingBinding(ops),
+            )
+        processor.markdownToHtml("## hello **bright** world")
+        assertEquals(1, ops.count { it == "getNodes" })
     }
 
     test("postorder plugin sees edited direct and nested children and native applies splice") {
@@ -86,21 +129,18 @@ val NativePipelineTest by testSuite {
         assertContains(html, "<h3><strong>AB</strong></h3>")
     }
     test("public AST materialization uses exactly the raw arena operation") {
-        val ops = mutableListOf<Int>()
+        val ops = mutableListOf<String>()
         val processor =
             Satteri(
                 {},
-                ArenaOperation { op, handle, input ->
-                    ops.add(op)
-                    arenaOp(op, handle, input)
-                },
+                recordingBinding(ops),
             )
         assertEquals(MdRoot(listOf(MdParagraph(listOf(MdText("hello"))))), processor.parse("hello"))
-        assertEquals(listOf(1, 8, 2), ops)
+        assertEquals(listOf("parse", "materialize", "close"), ops)
     }
 
     test("a failing visitor closes its arena on every invocation") {
-        val ops = mutableListOf<Int>()
+        val ops = mutableListOf<String>()
         val processor =
             Satteri(
                 {
@@ -110,16 +150,13 @@ val NativePipelineTest by testSuite {
                         },
                     )
                 },
-                ArenaOperation { op, handle, input ->
-                    ops.add(op)
-                    arenaOp(op, handle, input)
-                },
+                recordingBinding(ops),
             )
         repeat(33) {
             ops.clear()
             val error = assertFailsWith<IllegalStateException> { processor.markdownToHtml("hello") }
             assertEquals("visitor failed", error.message)
-            assertEquals(listOf(1, 3, 2), ops)
+            assertEquals(listOf("parse", "walk", "close"), ops)
         }
     }
 
@@ -152,3 +189,71 @@ val NativePipelineTest by testSuite {
         assertFailsWith<IllegalStateException> { retained.children.first() }
     }
 }
+
+internal fun recordingBinding(ops: MutableList<String>): ArenaBinding =
+    object : ArenaBinding by nativeBinding {
+        override fun parse(input: ByteArray, flags: Int): ByteArray {
+            ops.add("parse")
+            return nativeBinding.parse(input, flags)
+        }
+
+        override fun close(handle: Int): ByteArray {
+            ops.add("close")
+            return nativeBinding.close(handle)
+        }
+
+        override fun walk(handle: Int, input: ByteArray): ByteArray {
+            ops.add("walk")
+            return nativeBinding.walk(handle, input)
+        }
+
+        override fun getNodes(handle: Int, input: ByteArray): ByteArray {
+            ops.add("getNodes")
+            return nativeBinding.getNodes(handle, input)
+        }
+
+        override fun apply(handle: Int, input: ByteArray): ByteArray {
+            ops.add("apply")
+            return nativeBinding.apply(handle, input)
+        }
+
+        override fun compile(handle: Int, options: ByteArray): ByteArray {
+            ops.add("compile")
+            return nativeBinding.compile(handle, options)
+        }
+
+        override fun applyCompile(handle: Int, input: ByteArray, options: ByteArray): ByteArray {
+            ops.add("applyCompile")
+            return nativeBinding.applyCompile(handle, input, options)
+        }
+
+        override fun convert(handle: Int, options: ByteArray): ByteArray {
+            ops.add("convert")
+            return nativeBinding.convert(handle, options)
+        }
+
+        override fun render(handle: Int): ByteArray {
+            ops.add("render")
+            return nativeBinding.render(handle)
+        }
+
+        override fun applyConvert(handle: Int, input: ByteArray, options: ByteArray): ByteArray {
+            ops.add("applyConvert")
+            return nativeBinding.applyConvert(handle, input, options)
+        }
+
+        override fun applyRender(handle: Int, input: ByteArray): ByteArray {
+            ops.add("applyRender")
+            return nativeBinding.applyRender(handle, input)
+        }
+
+        override fun materialize(handle: Int): ByteArray {
+            ops.add("materialize")
+            return nativeBinding.materialize(handle)
+        }
+
+        override fun parseRender(input: ByteArray, flags: Int, options: ByteArray): ByteArray {
+            ops.add("parseRender")
+            return nativeBinding.parseRender(input, flags, options)
+        }
+    }

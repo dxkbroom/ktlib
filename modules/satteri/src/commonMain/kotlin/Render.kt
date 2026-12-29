@@ -1,5 +1,9 @@
 package io.github.dxkbroom.satteri
 
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+
 private val scheme = Regex("^[A-Za-z][A-Za-z0-9+.-]*:")
 private val safeId = Regex("user-content-[A-Za-z0-9_-]+")
 private val tags =
@@ -33,6 +37,12 @@ private val tags =
         "input",
         "span",
         "div",
+        "sup",
+        "sub",
+        "dl",
+        "dt",
+        "dd",
+        "section",
     )
 private val voidTags = setOf("img", "hr", "br", "input")
 
@@ -77,7 +87,33 @@ private fun element(
 
 private fun text(value: String): HastText = HastText(value)
 
-fun toHast(root: MdRoot): HastRoot = HastRoot(root.children.map(::block))
+fun toHast(root: MdRoot): HastRoot = HastRoot(root.children.map(::block), root.metadata)
+
+private fun HastNode.withMetadata(metadata: NodeMetadata): HastNode =
+    when (this) {
+        is HastText -> copy(metadata = metadata)
+        is HastComment -> copy(metadata = metadata)
+        is HastElement -> {
+            val attrs = metadata.data?.get("hProperties") as? JsonObject
+            val propertiesFromData =
+                attrs
+                    .orEmpty()
+                    .mapNotNull { (key, value) ->
+                        val string =
+                            when (value) {
+                                is JsonPrimitive -> value.content
+                                is JsonArray ->
+                                    value
+                                        .mapNotNull { (it as? JsonPrimitive)?.content }
+                                        .joinToString(" ")
+                                else -> null
+                            }
+                        string?.let { key to it }
+                    }
+                    .toMap()
+            copy(properties = properties + propertiesFromData, metadata = metadata)
+        }
+    }
 
 private fun block(node: MdBlock): HastNode =
     when (node) {
@@ -104,8 +140,29 @@ private fun block(node: MdBlock): HastNode =
             val body = if (node.value.isEmpty()) "" else node.value + "\n"
             element("pre", listOf(element("code", listOf(text(body)), props)))
         }
-        MdThematicBreak -> element("hr")
+        is MdThematicBreak -> element("hr")
         is MdRawHtml -> text(node.value)
+        is MdFootnoteDefinition ->
+            element("section", node.children.map(::block), mapOf("className" to "footnote"))
+        is MdYaml ->
+            element("pre", listOf(text(node.value)), mapOf("className" to "frontmatter-yaml"))
+        is MdToml ->
+            element("pre", listOf(text(node.value)), mapOf("className" to "frontmatter-toml"))
+        is MdMath -> element("pre", listOf(text(node.value)), mapOf("className" to "math"))
+        is MdContainerDirective -> element("div", node.children.map(::block), node.attributes)
+        is MdLeafDirective -> element("div", node.children.map(::inlineNode), node.attributes)
+        is MdDescriptionList ->
+            element(
+                "dl",
+                node.children.map {
+                    when (it) {
+                        is MdDescriptionTerm ->
+                            element("dt", it.children.map(::inlineNode)).withMetadata(it.metadata)
+                        is MdDescriptionDetails ->
+                            element("dd", it.children.map(::block)).withMetadata(it.metadata)
+                    }
+                },
+            )
         is MdTable -> {
             val header =
                 element(
@@ -133,7 +190,7 @@ private fun block(node: MdBlock): HastNode =
                 }
             element("table", listOf(element("thead", listOf(header)), element("tbody", rows)))
         }
-    }
+    }.withMetadata(node.metadata)
 
 private fun alignmentProps(alignment: MdTableAlignment?): Map<String, String> =
     alignment?.let { mapOf("align" to it.name.lowercase()) } ?: emptyMap()
@@ -206,9 +263,14 @@ private fun inlineNode(node: MdInline): HastNode =
                         node.title?.let { put("title", it) }
                     },
             )
-        MdBreak -> element("br")
+        is MdBreak -> element("br")
+        is MdFootnoteReference -> element("sup", listOf(text(node.label)))
+        is MdInlineMath -> element("code", listOf(text(node.value)), mapOf("className" to "math"))
+        is MdTextDirective -> element("span", node.children.map(::inlineNode), node.attributes)
+        is MdSuperscript -> element("sup", node.children.map(::inlineNode))
+        is MdSubscript -> element("sub", node.children.map(::inlineNode))
         is MdInlineHtml -> text(node.value)
-    }
+    }.withMetadata(node.metadata)
 
 fun renderHtml(root: MdRoot): String = renderHtml(toHast(root))
 

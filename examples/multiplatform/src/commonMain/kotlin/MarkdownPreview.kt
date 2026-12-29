@@ -26,7 +26,11 @@ import io.github.dxkbroom.satteri.defineMdastPlugin
 
 private val sampleMarkdown =
     """
-    ## A small Markdown document
+    ---
+    topic: Storage conversion
+    ---
+
+    ## A small Markdown document {#converter}
 
     Convert **storage units** using the `formatBytes` function.
 
@@ -34,7 +38,19 @@ private val sampleMarkdown =
     - Transform `inline code` with a plugin.
     - Render on Android, desktop, iOS and the web.
 
-    > The core parser has no Compose dependency.
+    :::note{title="Portable parser"}
+    The core parser has no Compose dependency.
+    :::
+
+    Byte
+    :   The base unit of storage.
+
+    KiB
+    :   2^10^ bytes, or ${'$'}1024${'$'} bytes.[^units]
+
+    [^units]: This example uses binary units; H~2~O demonstrates subscript.
+
+    > Native Compose renders structured nodes, not browser HTML.
 
     [Sätteri inspiration](https://satteri.bruits.org/docs/)
     """
@@ -44,15 +60,9 @@ private val sampleMarkdown =
 internal fun MarkdownPreview(modifier: Modifier = Modifier) {
     var stripCode by remember { mutableStateOf(false) }
     var clickedLink by remember { mutableStateOf<String?>(null) }
-    val transformedProcessor = remember {
-        Satteri {
-            mdast(
-                defineMdastPlugin("strip-inline-code") {
-                    inlineCode { node, ctx -> ctx.replaceNode(node, MdText(node.value)) }
-                },
-            )
-        }
-    }
+    val standardProcessor = remember { sampleProcessor(stripCode = false) }
+    val transformedProcessor = remember { sampleProcessor(stripCode = true) }
+
     Card(modifier.fillMaxWidth()) {
         Column(
             Modifier.fillMaxWidth().padding(16.dp),
@@ -78,7 +88,7 @@ internal fun MarkdownPreview(modifier: Modifier = Modifier) {
             )
             SatteriMarkdown(
                 source = sampleMarkdown,
-                processor = if (stripCode) transformedProcessor else Satteri.Default,
+                processor = if (stripCode) transformedProcessor else standardProcessor,
                 modifier = Modifier.fillMaxWidth(),
                 onLinkClick = { clickedLink = it },
             )
@@ -86,5 +96,35 @@ internal fun MarkdownPreview(modifier: Modifier = Modifier) {
                 Text("Link requested: $it", style = MaterialTheme.typography.labelMedium)
             }
         }
+    }
+}
+
+private fun sampleProcessor(stripCode: Boolean): Satteri = Satteri {
+    parser {
+        gfm {
+            tables = true
+            taskLists = true
+            strikethrough = true
+            autolinks = true
+            footnotes = true
+        }
+        frontmatter { yaml = true }
+        math { singleDollarText = true }
+        directives {
+            container = true
+            leaf = true
+            text = false
+        }
+        definitionLists = true
+        superscript = true
+        subscript = true
+        attributes = true
+    }
+    if (stripCode) {
+        mdast(
+            defineMdastPlugin("strip-inline-code") {
+                inlineCode { node, ctx -> ctx.replaceNode(node, MdText(node.value)) }
+            },
+        )
     }
 }

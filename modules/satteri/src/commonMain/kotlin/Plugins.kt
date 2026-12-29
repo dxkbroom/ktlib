@@ -110,6 +110,50 @@ class MdastPluginBuilder internal constructor() {
     fun inlineHtml(handler: (MdInlineHtml, NodeTransformContext<MdInline>) -> Unit) =
         visitors.add(MdInlineHtml::class, handler)
 
+    fun footnoteDefinition(handler: (MdFootnoteDefinition, NodeTransformContext<MdBlock>) -> Unit) =
+        visitors.add(MdFootnoteDefinition::class, handler)
+
+    fun footnoteReference(handler: (MdFootnoteReference, NodeTransformContext<MdInline>) -> Unit) =
+        visitors.add(MdFootnoteReference::class, handler)
+
+    fun yaml(handler: (MdYaml, NodeTransformContext<MdBlock>) -> Unit) =
+        visitors.add(MdYaml::class, handler)
+
+    fun toml(handler: (MdToml, NodeTransformContext<MdBlock>) -> Unit) =
+        visitors.add(MdToml::class, handler)
+
+    fun math(handler: (MdMath, NodeTransformContext<MdBlock>) -> Unit) =
+        visitors.add(MdMath::class, handler)
+
+    fun inlineMath(handler: (MdInlineMath, NodeTransformContext<MdInline>) -> Unit) =
+        visitors.add(MdInlineMath::class, handler)
+
+    fun containerDirective(handler: (MdContainerDirective, NodeTransformContext<MdBlock>) -> Unit) =
+        visitors.add(MdContainerDirective::class, handler)
+
+    fun leafDirective(handler: (MdLeafDirective, NodeTransformContext<MdBlock>) -> Unit) =
+        visitors.add(MdLeafDirective::class, handler)
+
+    fun textDirective(handler: (MdTextDirective, NodeTransformContext<MdInline>) -> Unit) =
+        visitors.add(MdTextDirective::class, handler)
+
+    fun superscript(handler: (MdSuperscript, NodeTransformContext<MdInline>) -> Unit) =
+        visitors.add(MdSuperscript::class, handler)
+
+    fun subscript(handler: (MdSubscript, NodeTransformContext<MdInline>) -> Unit) =
+        visitors.add(MdSubscript::class, handler)
+
+    fun descriptionList(handler: (MdDescriptionList, NodeTransformContext<MdBlock>) -> Unit) =
+        visitors.add(MdDescriptionList::class, handler)
+
+    fun descriptionTerm(
+        handler: (MdDescriptionTerm, NodeTransformContext<MdDescriptionItem>) -> Unit,
+    ) = visitors.add(MdDescriptionTerm::class, handler)
+
+    fun descriptionDetails(
+        handler: (MdDescriptionDetails, NodeTransformContext<MdDescriptionItem>) -> Unit,
+    ) = visitors.add(MdDescriptionDetails::class, handler)
+
     internal fun build(name: String) = MdastPlugin(name, visitors.snapshot())
 }
 
@@ -161,8 +205,15 @@ private class MdastTraversal(private val visitors: Map<KClass<*>, (Any) -> List<
                         headers = node.headers.flatMap(::cell),
                         rows = node.rows.flatMap(::row),
                     )
+                is MdFootnoteDefinition -> node.copy(children = node.children.flatMap(::block))
+                is MdContainerDirective -> node.copy(children = node.children.flatMap(::block))
+                is MdLeafDirective -> node.copy(children = node.children.flatMap(::inline))
+                is MdDescriptionList -> node.copy(children = node.children.flatMap(::description))
+                is MdYaml,
+                is MdToml,
+                is MdMath,
                 is MdCode,
-                MdThematicBreak,
+                is MdThematicBreak,
                 is MdRawHtml -> node
             },
         )
@@ -176,6 +227,14 @@ private class MdastTraversal(private val visitors: Map<KClass<*>, (Any) -> List<
     private fun cell(node: MdTableCell): List<MdTableCell> =
         visitors.visit(node.copy(children = node.children.flatMap(::inline)))
 
+    private fun description(node: MdDescriptionItem): List<MdDescriptionItem> =
+        visitors.visit(
+            when (node) {
+                is MdDescriptionTerm -> node.copy(children = node.children.flatMap(::inline))
+                is MdDescriptionDetails -> node.copy(children = node.children.flatMap(::block))
+            },
+        )
+
     private fun inline(node: MdInline): List<MdInline> =
         visitors.visit<MdInline>(
             when (node) {
@@ -183,10 +242,15 @@ private class MdastTraversal(private val visitors: Map<KClass<*>, (Any) -> List<
                 is MdStrong -> node.copy(children = node.children.flatMap(::inline))
                 is MdDelete -> node.copy(children = node.children.flatMap(::inline))
                 is MdLink -> node.copy(children = node.children.flatMap(::inline))
+                is MdSuperscript -> node.copy(children = node.children.flatMap(::inline))
+                is MdSubscript -> node.copy(children = node.children.flatMap(::inline))
+                is MdTextDirective -> node.copy(children = node.children.flatMap(::inline))
+                is MdFootnoteReference,
+                is MdInlineMath,
                 is MdText,
                 is MdInlineCode,
                 is MdImage,
-                MdBreak,
+                is MdBreak,
                 is MdInlineHtml -> node
             },
         )

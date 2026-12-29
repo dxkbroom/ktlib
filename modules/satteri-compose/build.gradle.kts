@@ -3,6 +3,7 @@ plugins {
     alias(libs.plugins.android.kmp)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.compose.multiplatform)
+    alias(libs.plugins.testballoon)
     `maven-publish`
 }
 
@@ -13,12 +14,20 @@ kotlin {
         namespace = "io.github.dxkbroom.satteri.compose"
         compileSdk = 36
         minSdk = 28
+        withHostTestBuilder { sourceSetTreeName = "test" }
     }
     wasmJs { browser() }
     iosArm64()
     iosSimulatorArm64()
 
     sourceSets {
+        commonTest.dependencies {
+            implementation(kotlin("test"))
+            implementation(libs.testballoon.core)
+        }
+        named("androidHostTest") {
+            dependencies { implementation(libs.junit4) }
+        }
         commonMain.dependencies {
             api(project(":modules:satteri"))
             api(libs.compose.mp.runtime)
