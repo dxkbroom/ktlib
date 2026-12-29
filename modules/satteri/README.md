@@ -1,6 +1,12 @@
 # Satteri for Kotlin Multiplatform
 
-This experimental Kotlin library uses the **actual upstream [Sätteri Rust parser](https://github.com/bruits/satteri)**, pinned at `3bc9a0f4505f6267da3dc67933f18c2d1f4f2656`. Rust parses CommonMark/GFM into its arena; a small C/JNI/Wasm adapter serializes a supported MDAST vocabulary to JSON. Kotlin decodes the arena-derived tree, applies Kotlin plugins, converts MDAST to inert HAST, and safely renders HTML or native Compose. The Kotlin conversion layer intentionally does not claim full upstream HTML/MDX parity or native performance equivalence.
+This experimental Kotlin library follows the architecture of the actual upstream [Sätteri Rust parser and Node binding](https://github.com/bruits/satteri), pinned at `3bc9a0f4505f6267da3dc67933f18c2d1f4f2656`. Markdown remains in native Rust arenas. Kotlin subscribes to matching node types, decodes only the upstream binary walk records, requests child records lazily, and submits buffered upstream structural commands. Rust owns conversion to HAST and HTML rendering.
+
+- **Without plugins**, `markdownToHtml` invokes one fused Rust operation. No AST is serialized or transferred.
+- **With plugins**, each plugin has a filtered binary walk, lazy typed child views, and a batch of mutations applied by the actual upstream Rust command engine; later plugins see the edited arena.
+- **Explicit tree consumer** (`parse`, `markdownToMdast`, `markdownToHast`, Compose): materializes the native tree into ordinary Kotlin nodes. This is not on the normal HTML path.
+
+The upstream walk record contains a compact per-node property JSON field, binary positions/child IDs/type-specific fields; this is not a whole-document JSON round-trip. Kotlin/JS and Kotlin/Wasm transport these byte buffers as base64 across their JS bridge (a copying cost, not zero-copy). JNI and Kotlin/Native transfer actual bytes. Native HTML is sanitized at the HAST level before invoking the upstream renderer: upstream raw HTML settings alone do not make an untrusted document safe. We do not claim Node performance parity or full MDX coverage.
 
 ## Consumer API
 
@@ -27,9 +33,9 @@ val ast: MdRoot = processor.markdownToMdast("Use `let` instead of `var`.")
 val html: String = processor.markdownToHtml("Use `let` instead of `var`.")
 ```
 
-`markdownToMdast`, `markdownToHast`, `markdownToHtml` and `hastToHtml` also have top-level convenience functions. `Satteri { gfm = false }` selects CommonMark rather than GFM. `parse` returns the normalized pre-plugin tree. Visitor replacements are type-constrained, happen in deterministic left-to-right post-order, and are not revisited by the same plugin; later plugins see them. Multiple replacements or removal are supported. Plugins are ordinary Kotlin, not JavaScript or remark/rehype plugins.
+`markdownToMdast`, `markdownToHast`, `markdownToHtml` and `hastToHtml` also have top-level convenience functions. `Satteri { gfm = false }` selects CommonMark rather than GFM. `parse` returns the normalized pre-plugin tree. Visitor replacements are type-constrained, happen in deterministic left-to-right post-order, and are not revisited by the same plugin; later plugins see them. Multiple replacements or removal are supported. Plugins are ordinary Kotlin, not JavaScript or remark/rehype plugins. Matched nodes expose lazy, pass-scoped child lists; do not retain a visitor node outside its callback/pass. Call the explicit materialization methods for detached, long-lived Kotlin trees.
 
-The typed model covers headings, paragraphs, blockquotes, nested ordered/unordered and task lists, tables, breaks, fenced code AST, text, emphasis/strong/deletion, inline code, links/images and source HTML. References are resolved against definitions before visitors; source positions and exact mdast round-trip fidelity are not exposed. MDX, executable JSX, footnotes, math and frontmatter are intentionally not enabled. Raw HTML is emitted as escaped literal text, not executable markup; the HAST serializer rejects unsafe tags, URL schemes and attributes even after plugins. Kotlin plugins themselves should be trusted host code. Native Compose renders Markdown via `modules/satteri-compose`, not a WebView.
+The typed model covers headings, paragraphs, blockquotes, nested ordered/unordered and task lists, tables, breaks, fenced code AST, text, emphasis/strong/deletion, inline code, links/images and source HTML. References are resolved against definitions before visitors; source positions and exact mdast round-trip fidelity are not exposed. MDX, executable JSX, footnotes, math and frontmatter are intentionally not enabled. Raw HTML is emitted as escaped literal text, not executable markup; the native HAST safety filter rejects unsafe tags, URL schemes and attributes even after plugins. Kotlin plugins themselves should be trusted host code. Native Compose renders Markdown via `modules/satteri-compose`, not a WebView.
 
 ## Build and publication
 

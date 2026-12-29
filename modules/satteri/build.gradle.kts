@@ -42,7 +42,6 @@ kotlin {
     iosArm64()
     iosSimulatorArm64()
     sourceSets {
-        commonMain.dependencies { implementation(libs.serialization.json) }
         commonTest.dependencies {
             implementation(kotlin("test"))
             implementation(libs.testballoon.core)
