@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -131,10 +132,11 @@ private fun MarkdownBlock(block: MdBlock, onLinkClick: ((String) -> Unit)?) {
         is MdList -> {
             Column(verticalArrangement = Arrangement.spacedBy(if (block.spread) 12.dp else 6.dp)) {
                 for ((index, item) in block.items.withIndex()) {
+                    val checked = item.checked
                     val marker =
-                        when (item.checked) {
-                            true -> "☑"
-                            false -> "☐"
+                        when (checked) {
+                            true,
+                            false -> ""
                             null ->
                                 if (block.ordered) "${(block.start ?: 1).toLong() + index}."
                                 else "•"
@@ -149,7 +151,15 @@ private fun MarkdownBlock(block: MdBlock, onLinkClick: ((String) -> Unit)?) {
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text(marker, modifier = markerModifier, style = typography.bodyLarge)
+                        if (checked == null) {
+                            Text(marker, modifier = markerModifier, style = typography.bodyLarge)
+                        } else {
+                            Checkbox(
+                                checked = checked,
+                                onCheckedChange = null,
+                                modifier = markerModifier,
+                            )
+                        }
                         Column(
                             Modifier.weight(1f),
                             verticalArrangement =

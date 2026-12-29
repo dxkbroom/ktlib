@@ -9,10 +9,15 @@ import kotlin.test.assertEquals
 val PublishedSatteriTest by testSuite {
     test("loads packaged Rust parser and applies a Kotlin plugin using Maven coordinates") {
         val processor = Satteri {
-            mdast(defineMdastPlugin("unwrap-code") {
-                inlineCode { node, ctx -> ctx.replaceNode(node, MdText(node.value)) }
-            })
+            mdast(
+                defineMdastPlugin("unwrap-code") {
+                    inlineCode { node, ctx -> ctx.replaceNode(node, MdText(node.value)) }
+                },
+            )
         }
-        assertEquals("<p>Unicode 🌱 and Kotlin.</p>", processor.markdownToHtml("Unicode 🌱 and `Kotlin`."))
+        assertEquals(
+            "<p>Unicode 🌱 and Kotlin.</p>",
+            processor.markdownToHtml("Unicode 🌱 and `Kotlin`."),
+        )
     }
 }

@@ -383,8 +383,9 @@ abstract class GenerateSatteriWebBridge : DefaultTask() {
             destination.mkdirs()
             // JS IR may rename a Kotlin parameter that collides with an inner JavaScript name.
             // Invoke the JS factory directly instead of referencing Kotlin names inside js().
-            val functions = if (sourceSet == "jsMain") {
-                """
+            val functions =
+                if (sourceSet == "jsMain") {
+                    """
                 private fun createParser(base64: String): dynamic {
                     val factory: dynamic = js($tripleQuote$bridge$tripleQuote)
                     return factory(base64)
@@ -392,16 +393,18 @@ abstract class GenerateSatteriWebBridge : DefaultTask() {
 
                 private fun invokeParser(parser: dynamic, source: String, gfm: Boolean): String =
                     parser(source, gfm) as String
-                """.trimIndent()
-            } else {
                 """
+                        .trimIndent()
+                } else {
+                    """
                 private fun createParser(base64: String): JsAny =
                     js($tripleQuote$bridge(base64)$tripleQuote)
 
                 private fun invokeParser(parser: JsAny, source: String, gfm: Boolean): String =
                     js("parser(source, gfm)")
-                """.trimIndent()
-            }
+                """
+                        .trimIndent()
+                }
             destination
                 .resolve("SatteriWebBridge.kt")
                 .writeText(
