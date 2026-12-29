@@ -24,7 +24,8 @@ val SatteriTest by testSuite {
     }
 
     test("normalizes reference nodes into the public Kotlin link and image model") {
-        val root = markdownToMdast("[Read][ref] ![Alt][ref]\n\n[ref]: https://example.com \"Title\"")
+        val root =
+            markdownToMdast("[Read][ref] ![Alt][ref]\n\n[ref]: https://example.com \"Title\"")
         assertEquals(
             MdRoot(
                 listOf(
@@ -123,7 +124,8 @@ val SatteriTest by testSuite {
     }
 
     test("rejects excessive input before invoking any native operation") {
-        val processor = Satteri({}, ArenaOperation { _, _, _ -> error("Native operation should not run") })
+        val processor =
+            Satteri({}, ArenaOperation { _, _, _ -> error("Native operation should not run") })
         val source = "x".repeat(1024 * 1024 + 1)
         assertFailsWith<IllegalArgumentException> { processor.markdownToMdast(source) }
         assertFailsWith<IllegalArgumentException> { processor.markdownToHtml(source) }

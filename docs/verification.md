@@ -132,3 +132,37 @@ Replaced the earlier full-document JSON bridge with upstream-style native arena 
 - Local plugin marker and implementation published (only local `build/maven-repo`), then all six Satteri + independent sample KMP publications rebuilt successfully through the shared plugin (154 tasks, Spotless check). The independent sample AAR contains its distinct actual ARM64 `libchecked_math_core.so` (438,712 bytes). No external package publication; Apple and other Android ABIs configured/supported by mappings but not actually built here.
 - Published plugin marker consumed successfully by independent `smoke-consumer/rust-plugin` with no included build. It declares a custom Kotlin JVM target named `desktop`, executes real Cargo against the independent fixture, and its actual JAR includes `native/linux-x86_64/libchecked_math_core.so` (403,256 bytes). Independent Maven-only library consumer `smoke-consumer/rust-native` passed 1/1, confirming the KMP root coordinate resolves the JVM artifact and runs its actual JNI-backed checked arithmetic.
 - Five independent sample syntax/type-aware Detekt tasks and Spotless check passed; the root verification workflow includes sample lint and the included plugin check. The plugin's own TestKit run and real five-target builds passed. Device runtime, Apple compilation and non-ARM64 Android ABI builds remain unverified; no external registry or main-branch changes.
+
+### Satteri boundary-focused test revision
+
+The preceding results are historical and remain unchanged. The current suite
+does not aim to reproduce upstream Satteri's CommonMark/GFM conformance.
+Instead it covers behavior added by ktlib: typed decoding of native wire layouts
+and UTF-8/UTF-16 offsets, flag forwarding, command sequencing, lazy/filtered
+walks, explicit raw materialization, ownership, handle and visitor lifetime,
+error/limit translation, our sanitizer, and platform packaging. A representative
+Markdown input is used where it crosses one of these seams, not to establish a
+second grammar oracle.
+
+- Kotlin common suite changed from 28 to **27** tests per target: the separate
+  parser/GFM feature checks and exact default HTML snapshot were replaced with
+  a representative typed wire fixture, flag forwarding spy, and explicit
+  dispatch order. Standalone Kotlin AST transforms/rendering remain tested
+  because those implementations belong to ktlib.
+- Rust suite changed from 6 to **7** tests: existing owned boundary tests were
+  narrowed, redundant fused/markup assertions consolidated, and the exported
+  C ABI now has a direct allocation/status/error/limit regression. Locked
+  JNI-feature Cargo test suite passed 7/7. Direct Java JNI, raw Wasm ABI, and
+  actual Base64 JavaScript bridge smoke passed. The previously obsolete JSON
+  JavaScript smoke was updated for the current binary protocol: chunking,
+  Unicode, memory growth, error framing, independent instances and empty-result
+  ownership.
+- Final actual Kotlin Gradle suites **27/27 on each** JVM JNI, Android host JNI,
+  Kotlin/JS Node, Kotlin/Wasm Node and Linux x64 Native cinterop: **135 total,
+  no failures/errors**, 85 Gradle tasks (80 executed, 5 up-to-date). This run
+  includes the exact cross-stage operation trace and hostile plugin edits
+  through the native safety boundary.
+- Compose's previous manual browser interaction and sample/tooling tests are
+  unchanged. No production parser, renderer, plugin or packaging code was
+  modified; no physical-device, Apple or new Compose browser run is claimed
+  for this test-only revision.
