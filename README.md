@@ -1,0 +1,58 @@
+# ktlib
+
+An experimental MIT-licensed Kotlin library monorepo. The Maven group and source-package prefix are `io.github.dxkbroom`.
+
+## Modules
+
+| Module | Kind | Purpose |
+|---|---|---|
+| `modules/text` | Kotlin/JVM library | Deterministic text slugification |
+| `modules/android` | Android Kotlin library | App-storage reporting through Android APIs |
+| `modules/measure` | Kotlin Multiplatform library | Portable, exact byte formatting for JVM, JS/Node and Linux x64 |
+| `examples/cli` | JVM executable | Exercises text and measure libraries |
+| `examples/android` | Android application | Exercises Android library via actual device storage |
+| `tooling/lint-rules` | Kotlin/JVM build tooling | A real semantic Detekt rule |
+| `tooling/lint-fixtures` | Lint integration test | Real type-resolved source set with expected findings |
+
+## Toolchain choice
+
+Use **Gradle** as the canonical build graph for this mixed repository. Its Kotlin plugin and Android plugin provide compilation, tests, variant-aware dependency resolution, publication and example apps; a version catalog pins shared tooling.
+
+- Kotlin **2.5.0**, stable, Gradle **9.8.1**, AGP **9.4.1**, JDK 17 target/toolchain.
+- **TestBalloon 1.2.1** is the test DSL/runner; it explicitly supports Kotlin 2.5.0.
+- **Spotless 8.12.0 + ktfmt 0.65.1** formats Kotlin source and Gradle scripts. Formatting is a separate concern from linting.
+- **Detekt 2.0.0-alpha.8** uses the Kotlin 2.5 Analysis API. The example rule needs actual type resolution, not AST spelling; see the fixture and rule unit tests. It is prerelease software.
+- **Kotlin Toolchain 0.15.0** (formerly Amper) already defaults to Kotlin 2.5.0 and has concise YAML modules. It is alpha; the old Gradle-based Amper integration was removed. Avoid two overlapping production build graphs. See `tooling/toolchain-probe` for the independent experiment, and the verification record for exactly what ran.
+
+## Getting started
+
+Install JDK 17+ and Android SDK Platform 36 (plus the build tools required by AGP). Set `ANDROID_HOME` or `sdk.dir` in an untracked `local.properties`. On Arch/Omarchy you can manage Java with mise, use Android command-line tools, and accept the Android SDK licenses. The checked-in Gradle wrapper downloads the pinned distribution; no system Gradle is necessary. KMP's JS and Native target builds may download their own toolchains.
+
+```sh
+./gradlew spotlessApply
+./gradlew spotlessCheck
+./gradlew :modules:text:test :modules:measure:jvmTest :modules:measure:jsNodeTest :modules:measure:linuxX64Test
+./gradlew :modules:android:testDebugUnitTest :examples:android:assembleDebug
+./gradlew :tooling:lint-rules:test :tooling:lint-fixtures:verifySemanticLint
+./gradlew :examples:cli:run --args='sample 1536'
+```
+
+Install `examples/android/build/outputs/apk/debug/android-debug.apk` via `adb install -r` on a connected authorized device. No Android device/emulator test is implied by a successful APK build.
+
+## Fake publishing, never remote publishing
+
+```sh
+./gradlew publishSmoke
+./gradlew -p smoke-consumer run
+```
+
+The first command publishes Maven publications only under `build/maven-repo/`. The second runs a separate Gradle build that resolves `io.github.dxkbroom:text`, `io.github.dxkbroom:measure` and the JVM variant artifacts using coordinates, not project dependencies. This is a local publishing smoke test; package ownership and public publishing are not configured or exercised. Android publication is an AAR plus metadata and sources.
+
+## References
+
+- [Kotlin 2.5](https://kotlinlang.org/docs/whatsnew25.html), [Gradle compatibility](https://kotlinlang.org/docs/gradle-configure-project.html)
+- [AGP 9.4](https://developer.android.com/build/releases/agp-9-4-0-release-notes), [built-in Kotlin](https://developer.android.com/build/migrate-to-built-in-kotlin)
+- [TestBalloon 1.2.1](https://github.com/infix-de/testBalloon/releases/tag/1.2.1)
+- [Detekt alpha.8](https://github.com/detekt/detekt/releases/tag/v2.0.0-alpha.8), [type resolution](https://detekt.dev/docs/gettingstarted/type-resolution/)
+- [Spotless](https://github.com/diffplug/spotless), [ktfmt](https://github.com/Kotlin/ktfmt)
+- [Kotlin Toolchain](https://kotlin-toolchain.org/), [compiler plugins](https://kotlin-toolchain.org/latest/user-guide/advanced/kotlin-compiler-plugins/)
