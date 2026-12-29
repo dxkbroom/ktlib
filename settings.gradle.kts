@@ -1,6 +1,11 @@
 pluginManagement {
     repositories {
-        mavenCentral()
+        mavenCentral {
+            content {
+                excludeGroupByRegex("com\\.android.*")
+                excludeGroupByRegex("androidx.*")
+            }
+        }
         google {
             content {
                 includeGroupByRegex("com\\.android.*")
@@ -15,7 +20,12 @@ pluginManagement {
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
-        mavenCentral()
+        mavenCentral {
+            content {
+                excludeGroupByRegex("com\\.android.*")
+                excludeGroupByRegex("androidx.*")
+            }
+        }
         google {
             content {
                 includeGroupByRegex("com\\.android.*")
@@ -34,6 +44,8 @@ include(
     ":modules:measure",
     ":examples:cli",
     ":examples:android",
+    ":examples:multiplatform",
+    ":examples:multiplatform:androidApp",
     ":tooling:detekt-testballoon",
     ":tooling:lint-rules",
     ":tooling:lint-fixtures",

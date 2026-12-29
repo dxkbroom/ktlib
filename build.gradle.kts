@@ -2,6 +2,8 @@ plugins {
     base
     alias(libs.plugins.kotlin.jvm) apply false
     alias(libs.plugins.kotlin.compose) apply false
+    alias(libs.plugins.compose.multiplatform) apply false
+    alias(libs.plugins.android.kmp) apply false
     alias(libs.plugins.kotlin.multiplatform) apply false
     alias(libs.plugins.android.library) apply false
     alias(libs.plugins.android.application) apply false
@@ -73,6 +75,8 @@ tasks.register("syntaxLint") {
         ":modules:android:detekt",
         ":examples:cli:detekt",
         ":examples:android:detekt",
+        ":examples:multiplatform:detekt",
+        ":examples:multiplatform:androidApp:detekt",
         ":tooling:lint-rules:detekt",
         ":tooling:detekt-testballoon:detekt",
     )
@@ -88,12 +92,19 @@ val semanticLint =
             ":modules:text:detektTest",
             ":modules:measure:detektMainJvm",
             ":modules:measure:detektTestJvm",
+            ":modules:measure:detektMainAndroid",
+            ":modules:measure:detektHostTestAndroid",
             ":modules:android:detektDebug",
             ":modules:android:detektDebugUnitTest",
             ":examples:cli:detektMain",
             ":examples:cli:detektTest",
             ":examples:android:detektDebug",
             ":examples:android:detektDebugUnitTest",
+            ":examples:multiplatform:detektMainDesktop",
+            ":examples:multiplatform:detektTestDesktop",
+            ":examples:multiplatform:detektMainAndroid",
+            ":examples:multiplatform:detektHostTestAndroid",
+            ":examples:multiplatform:androidApp:detektDebug",
             ":tooling:lint-rules:detektMain",
             ":tooling:lint-rules:detektTest",
             ":tooling:detekt-testballoon:detektMain",

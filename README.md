@@ -8,9 +8,10 @@ An experimental MIT-licensed Kotlin library monorepo. The Maven group and source
 |---|---|---|
 | `modules/text` | Kotlin/JVM library | Deterministic text slugification |
 | `modules/android` | Android Kotlin library | App-storage reporting through Android APIs |
-| `modules/measure` | Kotlin Multiplatform library | Portable, exact byte formatting for JVM, JS/Node and Linux x64 |
+| `modules/measure` | Kotlin Multiplatform library | Portable, exact byte formatting for JVM, Android, JS, Wasm/JS, Linux x64 and iOS ARM64 |
 | `examples/cli` | JVM executable | Exercises text and measure libraries |
 | `examples/android` | Jetpack Compose Material 3 application | Exercises Android library via actual device storage |
+| `examples/multiplatform` | Compose Multiplatform application | Shared storage converter on desktop, browser, Android and iOS |
 | `tooling/detekt-testballoon` | Kotlin/JVM library | Reusable TestBalloon adapter for real Detekt Analysis API tests |
 | `tooling/lint-rules` | Kotlin/JVM build tooling | Semantic stdout and Jupiter annotation bans |
 | `tooling/lint-fixtures` | Lint integration test | Real type-resolved source set with expected findings |
@@ -35,7 +36,7 @@ Kotlin/JVM modules use `kotlin { sourceSets.named("main") { dependencies { imple
 
 ## Getting started
 
-Install JDK 17+ and Android SDK Platform 36 (plus the build tools required by AGP). Set `ANDROID_HOME` or `sdk.dir` in an untracked `local.properties`. On Arch/Omarchy you can manage Java with mise, use Android command-line tools, and accept the Android SDK licenses. The checked-in Gradle wrapper downloads the pinned distribution; no system Gradle is necessary. Use Node.js 24 (e.g. `mise install`) and npm for the JS test target. Kotlin/Native downloads its pinned compiler/toolchain for Linux x64.
+Install JDK 17+ and Android SDK Platform 36 (plus the build tools required by AGP). Set `ANDROID_HOME` or `sdk.dir` in an untracked `local.properties`. On Arch/Omarchy you can manage Java with mise, use Android command-line tools, and accept the Android SDK licenses. The checked-in Gradle wrapper downloads the pinned distribution; no system Gradle is necessary. Use Node.js 24 (e.g. `mise install`) and npm for JS and Wasm targets. Kotlin/Native downloads its pinned compiler/toolchain for Linux x64.
 
 ```sh
 ./gradlew spotlessApply
@@ -48,6 +49,10 @@ Install JDK 17+ and Android SDK Platform 36 (plus the build tools required by AG
 
 Install `examples/android/build/outputs/apk/debug/android-debug.apk` via `adb install -r` on a connected authorized device. No Android device/emulator test is implied by a successful APK build.
 
+## Compose Multiplatform example
+
+One shared UI and common TestBalloon-tested converter uses the Measure KMP library. See [platform build and run instructions](examples/multiplatform/README.md) for desktop JVM, browser WebAssembly, Android and iOS. The project uses Compose Multiplatform 1.11.1 and aligned Material3 1.11.0-alpha07 because newer Compose versions require Android SDK 37 or 37.1; Kotlin stays at 2.5.0.
+
 ## Fake publishing, never remote publishing
 
 ```sh
@@ -55,7 +60,7 @@ Install `examples/android/build/outputs/apk/debug/android-debug.apk` via `adb in
 ./gradlew -p smoke-consumer test run :android:assembleDebug
 ```
 
-The first command publishes Maven publications only under `build/maven-repo/`. The second runs a separate Gradle build that resolves `io.github.dxkbroom:text`, `io.github.dxkbroom:measure` and the JVM variant artifacts using coordinates, not project dependencies; its Android app resolves the published `io.github.dxkbroom:android` AAR and its transitive libraries. This is a local publishing smoke test; package ownership and public publishing are not configured or exercised. The standalone TestBalloon test also exercises the published `io.github.dxkbroom:detekt-testballoon` JAR with Detekt’s actual Analysis API. Android publication is an AAR plus metadata and sources; the multiplatform publication includes common metadata and separate `measure-jvm`, `measure-js` and `measure-linuxx64` artifacts.
+The first command publishes Maven publications only under `build/maven-repo/`. The second runs a separate Gradle build that resolves `io.github.dxkbroom:text`, `io.github.dxkbroom:measure` and the JVM variant artifacts using coordinates, not project dependencies; its Android app resolves the published `io.github.dxkbroom:android` AAR and its transitive libraries. This is a local publishing smoke test; package ownership and public publishing are not configured or exercised. The standalone TestBalloon test also exercises the published `io.github.dxkbroom:detekt-testballoon` JAR with Detekt’s actual Analysis API. Android publication is an AAR plus metadata and sources; the multiplatform publication includes common metadata and separate target artifacts. Apple native publication and linking require an appropriate Apple host.
 
 ## References
 
