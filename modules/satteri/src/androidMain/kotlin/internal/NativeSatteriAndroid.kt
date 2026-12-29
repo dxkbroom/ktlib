@@ -6,5 +6,5 @@ internal object NativeSatteri {
         System.loadLibrary("ktlib_satteri")
     }
 
-    @JvmStatic external fun parse(source: String, gfm: Boolean): String
+    @JvmStatic external fun arenaOp(op: Int, handle: Int, input: ByteArray): ByteArray
 }

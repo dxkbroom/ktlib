@@ -1,4 +1,4 @@
 package io.github.dxkbroom.satteri.internal
 
-/** Platform binding into the actual Rust Satteri parser; returns its arena-derived MDAST JSON. */
-internal expect fun parseMdastJson(source: String, gfm: Boolean): String
+/** Native Satteri arena operation; binary payload, deterministic owned result. */
+internal expect fun arenaOp(op: Int, handle: Int, input: ByteArray): ByteArray

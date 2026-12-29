@@ -391,8 +391,8 @@ abstract class GenerateSatteriWebBridge : DefaultTask() {
                     return factory(base64)
                 }
 
-                private fun invokeParser(parser: dynamic, source: String, gfm: Boolean): String =
-                    parser(source, gfm) as String
+                private fun invokeParser(parser: dynamic, op: Int, handle: Int, payload: String): String =
+                    parser(op, handle, payload) as String
                 """
                         .trimIndent()
                 } else {
@@ -400,8 +400,8 @@ abstract class GenerateSatteriWebBridge : DefaultTask() {
                 private fun createParser(base64: String): JsAny =
                     js($tripleQuote$bridge(base64)$tripleQuote)
 
-                private fun invokeParser(parser: JsAny, source: String, gfm: Boolean): String =
-                    js("parser(source, gfm)")
+                private fun invokeParser(parser: JsAny, op: Int, handle: Int, payload: String): String =
+                    js("parser(op, handle, payload)")
                 """
                         .trimIndent()
                 }
@@ -411,6 +411,8 @@ abstract class GenerateSatteriWebBridge : DefaultTask() {
                     """
                     package io.github.dxkbroom.satteri.internal
 
+                    import kotlin.io.encoding.Base64
+
                     $functions
 
                     private val parser: $type by lazy {
@@ -419,10 +421,10 @@ abstract class GenerateSatteriWebBridge : DefaultTask() {
                         ).joinToString("").let(::createParser)
                     }
 
-                    internal actual fun parseMdastJson(source: String, gfm: Boolean): String {
-                        val result = invokeParser(parser, source, gfm)
+                    internal actual fun arenaOp(op: Int, handle: Int, input: ByteArray): ByteArray {
+                        val result = invokeParser(parser, op, handle, Base64.Default.encode(input))
                         return when (result.firstOrNull()) {
-                            'O' -> result.drop(1)
+                            'O' -> Base64.Default.decode(result.drop(1))
                             'A' -> throw IllegalArgumentException(result.drop(1))
                             'I' -> throw IllegalStateException(result.drop(1))
                             else -> throw IllegalStateException("Invalid Satteri bridge response")

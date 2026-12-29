@@ -29,7 +29,7 @@ internal object NativeSatteri {
         }
     }
 
-    @JvmStatic external fun parse(source: String, gfm: Boolean): String
+    @JvmStatic external fun arenaOp(op: Int, handle: Int, input: ByteArray): ByteArray
 }
 
 private fun hostPlatform(): String {
