@@ -236,7 +236,7 @@ public fun CalloutCard(
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f),
                 )
-                if (foldable) Text(if (expanded) "▾" else "▸")
+                if (foldable) Text(if (expanded) "-" else "+")
             }
             if (expanded)
                 Column(
