@@ -122,4 +122,33 @@ val NativePipelineTest by testSuite {
             assertEquals(listOf(1, 3, 2), ops)
         }
     }
+
+    test("retained lazy visitor children reject reads after their plugin pass") {
+        lateinit var retained: MdHeading
+        var verifiedDuringNextPass = false
+        val processor = Satteri {
+            mdast(
+                defineMdastPlugin("capture") {
+                    heading { node, context ->
+                        retained = node
+                        context.replaceNode(node, MdParagraph(listOf(MdText("replacement"))))
+                    }
+                },
+            )
+            mdast(
+                defineMdastPlugin("next") {
+                    text { node, _ ->
+                        assertEquals("replacement", node.value)
+                        assertFailsWith<IllegalStateException> { retained.children.size }
+                        assertFailsWith<IllegalStateException> { retained.children[0] }
+                        verifiedDuringNextPass = true
+                    }
+                },
+            )
+        }
+        assertContains(processor.markdownToHtml("## original"), "<p>replacement</p>")
+        assertTrue(verifiedDuringNextPass)
+        assertEquals(2, retained.depth)
+        assertFailsWith<IllegalStateException> { retained.children.first() }
+    }
 }

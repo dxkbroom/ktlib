@@ -94,28 +94,32 @@ private constructor(
             if (types.isEmpty()) continue
             val wire = walk(types)
             val pass = Pass(hast, ::fetch)
-            val matches = walkMatches(wire)
-            for (match in matches) pass.cache(match.id, types[match.subscription], wire, match)
-            if (!hast) {
-                // Resolve definitions only if a matching reference is present or lazily read.
-                pass.definitionsSource = { walk(listOf(9)) }
+            try {
+                val matches = walkMatches(wire)
+                for (match in matches) pass.cache(match.id, types[match.subscription], wire, match)
+                if (!hast) {
+                    // Resolve definitions only if a matching reference is present or lazily read.
+                    pass.definitionsSource = { walk(listOf(9)) }
+                }
+                val commands = WireWriter()
+                var changed = false
+                for (match in matches) {
+                    val type = types[match.subscription]
+                    if (!hast && type == 22 && (match.metadata and 128) != 0) continue
+                    val node = pass.node(ChildRef(match.id, type))
+                    val visitor = visitors[node::class] ?: continue
+                    val edits = visitor(node)
+                    if (edits.size == 1 && edits[0] === node) continue
+                    // Freeze edited children before a later command can replace their ancestor.
+                    val frozen = edits.map(::detached)
+                    pass.edits[match.id] = frozen
+                    commands.replace(match.id, frozen)
+                    changed = true
+                }
+                if (changed) operation.invoke(5, handle, commands.result())
+            } finally {
+                pass.invalidate()
             }
-            val commands = WireWriter()
-            var changed = false
-            for (match in matches) {
-                val type = types[match.subscription]
-                if (!hast && type == 22 && (match.metadata and 128) != 0) continue
-                val node = pass.node(ChildRef(match.id, type))
-                val visitor = visitors[node::class] ?: continue
-                val edits = visitor(node)
-                if (edits.size == 1 && edits[0] === node) continue
-                // Freeze edited children before a later command can replace their ancestor.
-                val frozen = edits.map(::detached)
-                pass.edits[match.id] = frozen
-                commands.replace(match.id, frozen)
-                changed = true
-            }
-            if (changed) operation.invoke(5, handle, commands.result())
         }
     }
 }
@@ -128,6 +132,20 @@ private class Pass(private val hast: Boolean, private val fetch: (Int) -> ByteAr
     val edits = mutableMapOf<Int, List<Any>>()
     var definitionsSource: (() -> ByteArray)? = null
     private var definitions: Map<String, Pair<String, String?>>? = null
+    private var active = true
+
+    private fun checkActive() {
+        check(active) { "Native visitor children are only valid during their plugin pass" }
+    }
+
+    fun invalidate() {
+        active = false
+        records.clear()
+        nodes.clear()
+        edits.clear()
+        definitionsSource = null
+        definitions = null
+    }
 
     fun cache(id: Int, type: Int, wire: ByteArray, match: WalkMatch) {
         records[id] = Record(type, wire, match)
@@ -141,13 +159,15 @@ private class Pass(private val hast: Boolean, private val fetch: (Int) -> ByteAr
             Record(ref.type, wire, match)
         }
 
-    fun node(ref: ChildRef): Any =
-        nodes.getOrPut(ref.id) {
+    fun node(ref: ChildRef): Any {
+        checkActive()
+        return nodes.getOrPut(ref.id) {
             val record = record(ref)
             val payload = WalkPayload(record.wire, record.match.offset)
             if (hast) decodeHast(record.type, payload)
             else decodeMdast(record.type, record.match.metadata, payload)
         }
+    }
 
     private inline fun <reified T : Any> children(refs: List<ChildRef>): List<T> {
         val readers = refs.flatMap { ref ->
@@ -156,9 +176,15 @@ private class Pass(private val hast: Boolean, private val fetch: (Int) -> ByteAr
         }
         return object : AbstractList<T>() {
             override val size: Int
-                get() = readers.size
+                get() {
+                    checkActive()
+                    return readers.size
+                }
 
-            override fun get(index: Int): T = readers[index]()
+            override fun get(index: Int): T {
+                checkActive()
+                return readers[index]()
+            }
         }
     }
 
@@ -254,9 +280,15 @@ private class Pass(private val hast: Boolean, private val fetch: (Int) -> ByteAr
                 MdTable(
                     object : AbstractList<MdTableCell>() {
                         override val size: Int
-                            get() = header.value.size
+                            get() {
+                                checkActive()
+                                return header.value.size
+                            }
 
-                        override fun get(index: Int): MdTableCell = header.value[index]
+                        override fun get(index: Int): MdTableCell {
+                            checkActive()
+                            return header.value[index]
+                        }
                     },
                     children(p.children.drop(1)),
                     align,
