@@ -22,10 +22,7 @@ detekt {
     ignoreFailures = true
 }
 
-val fixtureSource =
-    layout.projectDirectory.file(
-        "src/main/kotlin/io/github/dxkbroom/tooling/lint/fixture/SemanticFixture.kt",
-    )
+val fixtureSource = layout.projectDirectory.file("src/main/kotlin/SemanticFixture.kt")
 val fixtureReport = layout.buildDirectory.file("reports/detekt/semantic-fixture.xml")
 
 val analyzeFixture =

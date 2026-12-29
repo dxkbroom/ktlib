@@ -14,6 +14,10 @@ An experimental MIT-licensed Kotlin library monorepo. The Maven group and source
 | `tooling/lint-rules` | Kotlin/JVM build tooling | A real semantic Detekt rule |
 | `tooling/lint-fixtures` | Lint integration test | Real type-resolved source set with expected findings |
 
+## Source layout
+
+Keep the standard Kotlin/Gradle source-set roots (`src/main/kotlin`, `src/test/kotlin`, `src/commonMain/kotlin`, etc.). Inside each root omit the module’s common package prefix, so `modules/measure/src/commonMain/kotlin/Bytes.kt` still declares `package io.github.dxkbroom.measure`. Create relative subdirectories for additional logical subpackages as modules grow. Android manifests, resources, service descriptors, package declarations and Maven coordinates are unchanged.
+
 ## Toolchain choice
 
 Use **Gradle** as the canonical build graph for this mixed repository. Its Kotlin plugin and Android plugin provide compilation, tests, variant-aware dependency resolution, publication and example apps; a version catalog pins shared tooling.
