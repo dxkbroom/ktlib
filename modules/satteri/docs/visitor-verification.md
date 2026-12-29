@@ -39,6 +39,26 @@ seven visitor-context tests, rather than duplicating upstream conformance.
   sentinels and native status/error conversion; the raw and JS binary paths
   do not require JavaScript-side parser logic.
 
+## Android and browser application build
+
+The separate ARM64 Cargo lane succeeded with a single Gradle worker and two
+Cargo jobs. The actual shared Compose sample then built its Android debug APK
+and browser distribution (131 tasks; exit zero in 3m8s). The APK was
+33,959,525 bytes, SHA-256
+`cd1ce6f52c9a4359389d8738d538e454e2da2929f1b8a1735d2c16e95c269e4a`;
+`apksigner verify --verbose` confirmed APK Signature Scheme v2 and one signer.
+The embedded ARM64 `libktlib_satteri.so` (2,107,896 bytes) was byte-identical
+by SHA-256 to the Gradle-generated native release library. No physical-device
+UI or runtime test is claimed. The actual browser distribution contains four
+assets (34,895,603 bytes). Actual Chrome for Testing 159 interaction passed
+all 12 expanded accessibility assertions, including native reference link label
+and hidden definition, a real plugin-switch click changed both inline-code
+styles, and clicking the resolved reference invoked the exact host URL callback
+without navigation or external network requests. Pixel comparisons confirmed
+unchanged heading, checkbox, metadata, directive, math and footnote regions.
+All assets returned HTTP 200; no page runtime exceptions (software WebGL
+warnings only).
+
 ## Reproduce
 
 ```sh
