@@ -1,19 +1,17 @@
 package io.github.dxkbroom.tooling.lint
 
+import de.infix.testBalloon.framework.core.testSuite
 import dev.detekt.api.Config
-import dev.detekt.test.junit.KotlinCoreEnvironmentTest
 import dev.detekt.test.lintWithContext
-import dev.detekt.test.utils.KotlinEnvironmentContainer
-import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Test
+import io.github.dxkbroom.tooling.detekt.testballoon.withDetektEnvironment
+import kotlin.test.assertEquals
 
-@KotlinCoreEnvironmentTest
-class NoImplicitStdoutTest(private val environment: KotlinEnvironmentContainer) {
-    private fun findings(code: String): Int =
-        NoImplicitStdout(Config.empty).lintWithContext(environment, code.trimIndent()).size
+private fun findings(code: String): Int = withDetektEnvironment { environment ->
+    NoImplicitStdout(Config.empty).lintWithContext(environment, code.trimIndent()).size
+}
 
-    @Test
-    fun reportsActualStdlibPrintlnAndPrint() {
+val NoImplicitStdoutTest by testSuite {
+    test("reports actual stdlib println and print") {
         assertEquals(
             4,
             findings(
@@ -29,8 +27,7 @@ class NoImplicitStdoutTest(private val environment: KotlinEnvironmentContainer) 
         )
     }
 
-    @Test
-    fun reportsAliasedImportRatherThanMatchingItsText() {
+    test("reports aliased import rather than matching its text") {
         assertEquals(
             1,
             findings(
@@ -44,8 +41,7 @@ class NoImplicitStdoutTest(private val environment: KotlinEnvironmentContainer) 
         )
     }
 
-    @Test
-    fun ignoresLocalFunctionWithTheSameName() {
+    test("ignores local function with the same name") {
         assertEquals(
             0,
             findings(
@@ -59,8 +55,7 @@ class NoImplicitStdoutTest(private val environment: KotlinEnvironmentContainer) 
         )
     }
 
-    @Test
-    fun distinguishesInjectedReceiverMethodsFromStdlib() {
+    test("distinguishes injected receiver methods from stdlib") {
         assertEquals(
             1,
             findings(
@@ -77,8 +72,7 @@ class NoImplicitStdoutTest(private val environment: KotlinEnvironmentContainer) 
         )
     }
 
-    @Test
-    fun distinguishesExtensionReceiverAndTopLevelCall() {
+    test("distinguishes extension receiver and top-level call") {
         assertEquals(
             1,
             findings(
@@ -93,8 +87,7 @@ class NoImplicitStdoutTest(private val environment: KotlinEnvironmentContainer) 
         )
     }
 
-    @Test
-    fun reportsStdlibCallableReference() {
+    test("reports stdlib callable reference") {
         assertEquals(
             1,
             findings(

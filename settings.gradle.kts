@@ -34,6 +34,7 @@ include(
     ":modules:measure",
     ":examples:cli",
     ":examples:android",
+    ":tooling:detekt-testballoon",
     ":tooling:lint-rules",
     ":tooling:lint-fixtures",
 )

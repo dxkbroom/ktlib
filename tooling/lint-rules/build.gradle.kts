@@ -1,21 +1,29 @@
 plugins {
     alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.testballoon)
 }
 
 kotlin {
     jvmToolchain(17)
+    sourceSets.named("main") {
+        dependencies {
+            compileOnly(libs.detekt.api)
+        }
+    }
+    sourceSets.named("test") {
+        dependencies {
+            implementation(kotlin("test"))
+            implementation(libs.testballoon.core)
+            implementation(libs.detekt.api)
+            implementation(libs.detekt.test)
+            implementation(project(":tooling:detekt-testballoon"))
+            // Semantic fixture classpath only: resolve the real forbidden annotation.
+            runtimeOnly(libs.junit.jupiter.api)
+        }
+    }
 }
 
-dependencies {
-    compileOnly(libs.detekt.api)
-
-    testImplementation(libs.detekt.api)
-    testImplementation(libs.detekt.test)
-    testImplementation(libs.detekt.testjunit)
-    testImplementation(libs.junit.jupiter)
-    testRuntimeOnly(libs.junit.platform.launcher)
-}
-
-tasks.test {
-    useJUnitPlatform()
+// Make semantic fixtures fail on invalid Kotlin, not silently tolerate unresolved references.
+tasks.withType<Test>().configureEach {
+    systemProperty("compile-test-snippets", "true")
 }

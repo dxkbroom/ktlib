@@ -27,7 +27,8 @@ spotless {
     }
 }
 
-val publishedModules = listOf(":modules:text", ":modules:measure", ":modules:android")
+val publishedModules =
+    listOf(":modules:text", ":modules:measure", ":modules:android", ":tooling:detekt-testballoon")
 
 tasks.register("publishSmoke") {
     group = "publishing"
@@ -36,7 +37,12 @@ tasks.register("publishSmoke") {
 }
 
 subprojects {
-    if (path.startsWith(":modules:") || path.startsWith(":examples:")) {
+    if (
+        path.startsWith(":modules:") ||
+            path.startsWith(":examples:") ||
+            path == ":tooling:lint-rules" ||
+            path == ":tooling:detekt-testballoon"
+    ) {
         pluginManager.apply("dev.detekt")
         val kotlinSources = fileTree("src") { include("**/*.kt") }
         extensions.configure<dev.detekt.gradle.extensions.DetektExtension> {
@@ -44,7 +50,14 @@ subprojects {
             config.setFrom(rootProject.file("config/detekt/detekt.yml"))
             buildUponDefaultConfig = false
         }
-        dependencies.add("detektPlugins", project(":tooling:lint-rules"))
+        // The rules module analyzes its own source against the main-rule JAR only.
+        // runtimeElements is built by jar/compileKotlin, never the rule module's check/test tasks.
+        dependencies.add(
+            "detektPlugins",
+            dependencies.project(
+                mapOf("path" to ":tooling:lint-rules", "configuration" to "runtimeElements"),
+            ),
+        )
     }
 }
 
@@ -52,13 +65,15 @@ subprojects {
 // The latter is the only task advertised as semantic lint.
 tasks.register("syntaxLint") {
     group = "verification"
-    description = "Run Detekt's syntax-only lint on library and example modules."
+    description = "Run Detekt's syntax-only lint on library, example and lint tooling modules."
     dependsOn(
         ":modules:text:detekt",
         ":modules:measure:detekt",
         ":modules:android:detekt",
         ":examples:cli:detekt",
         ":examples:android:detekt",
+        ":tooling:lint-rules:detekt",
+        ":tooling:detekt-testballoon:detekt",
     )
 }
 
@@ -66,13 +81,22 @@ val semanticLint =
     tasks.register("semanticLint") {
         group = "verification"
         description =
-            "Run type-resolved Detekt on JVM, KMP JVM and Android debug compilations; verify custom lint fixture."
+            "Run type-resolved Detekt on main and test JVM, KMP JVM and Android debug compilations; verify custom lint fixture."
         dependsOn(
             ":modules:text:detektMain",
+            ":modules:text:detektTest",
             ":modules:measure:detektMainJvm",
+            ":modules:measure:detektTestJvm",
             ":modules:android:detektDebug",
+            ":modules:android:detektDebugUnitTest",
             ":examples:cli:detektMain",
+            ":examples:cli:detektTest",
             ":examples:android:detektDebug",
+            ":examples:android:detektDebugUnitTest",
+            ":tooling:lint-rules:detektMain",
+            ":tooling:lint-rules:detektTest",
+            ":tooling:detekt-testballoon:detektMain",
+            ":tooling:detekt-testballoon:detektTest",
             ":tooling:lint-fixtures:verifySemanticLint",
         )
     }
