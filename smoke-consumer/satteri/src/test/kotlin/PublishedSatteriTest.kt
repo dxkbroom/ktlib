@@ -16,7 +16,7 @@ val PublishedSatteriTest by testSuite {
             )
         }
         assertEquals(
-            "<p>Unicode 🌱 and Kotlin.</p>",
+            "<p>Unicode 🌱 and Kotlin.</p>\n",
             processor.markdownToHtml("Unicode 🌱 and `Kotlin`."),
         )
     }

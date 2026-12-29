@@ -13,10 +13,13 @@ internal class WireReader(private val bytes: ByteArray, start: Int = 0) {
     }
 
     fun u16(): Int = byte() or (byte() shl 8)
+
     fun u32(): Int = u16() or (u16() shl 16)
 
     fun skip(count: Int) {
-        require(count >= 0 && position >= 0 && count <= bytes.size - position) { "Invalid wire length" }
+        require(count >= 0 && position >= 0 && count <= bytes.size - position) {
+            "Invalid wire length"
+        }
         position += count
     }
 
@@ -27,12 +30,14 @@ internal class WireReader(private val bytes: ByteArray, start: Int = 0) {
     }
 
     fun str16(): String = string(u16())
+
     fun str32(): String = string(u32())
 }
 
 internal class WireWriter {
     private var bytes = ByteArray(256)
     private var size = 0
+
     fun byte(value: Int) {
         if (size == bytes.size) bytes = bytes.copyOf(bytes.size * 2)
         bytes[size++] = value.toByte()
@@ -61,7 +66,12 @@ internal class WireWriter {
     fun result(): ByteArray = bytes.copyOf(size)
 }
 
-internal data class WalkMatch(val id: Int, val subscription: Int, val metadata: Int, val offset: Int)
+internal data class WalkMatch(
+    val id: Int,
+    val subscription: Int,
+    val metadata: Int,
+    val offset: Int,
+)
 
 internal fun walkMatches(bytes: ByteArray): List<WalkMatch> {
     val reader = WireReader(bytes)
@@ -74,14 +84,17 @@ internal fun walkMatches(bytes: ByteArray): List<WalkMatch> {
     }
 }
 
-internal fun subscriptions(types: List<Int>): ByteArray = WireWriter().apply {
-    require(types.size <= 255)
-    byte(types.size)
-    for (type in types) {
-        byte(type)
-        u16(0)
-    }
-}.result()
+internal fun subscriptions(types: List<Int>): ByteArray =
+    WireWriter()
+        .apply {
+            require(types.size <= 255)
+            byte(types.size)
+            for (type in types) {
+                byte(type)
+                u16(0)
+            }
+        }
+        .result()
 
 internal data class ChildRef(val id: Int, val type: Int)
 
@@ -179,18 +192,30 @@ internal fun WireWriter.encodeNode(node: Any) {
             flag(14, node.spread)
             node.children.forEach { encodeNode(it) }
         }
-        is MdRawHtml -> { open(7); str(0, node.value) }
-        is MdInlineHtml -> { open(7); str(0, node.value) }
+        is MdRawHtml -> {
+            open(7)
+            str(0, node.value)
+        }
+        is MdInlineHtml -> {
+            open(7)
+            str(0, node.value)
+        }
         is MdCode -> {
             open(8)
             str(4, node.language)
             str(5, node.meta)
             str(0, node.value)
         }
-        is MdText -> { open(10); str(0, node.value) }
+        is MdText -> {
+            open(10)
+            str(0, node.value)
+        }
         is MdEmphasis -> nodes(11, node.children)
         is MdStrong -> nodes(12, node.children)
-        is MdInlineCode -> { open(13); str(0, node.value) }
+        is MdInlineCode -> {
+            open(13)
+            str(0, node.value)
+        }
         MdBreak -> open(14)
         is MdLink -> {
             open(15)
@@ -209,12 +234,14 @@ internal fun WireWriter.encodeNode(node: Any) {
             byte(0x0b)
             u32(node.alignments.size)
             node.alignments.forEach {
-                byte(when (it) {
-                    null -> 0
-                    MdTableAlignment.Left -> 1
-                    MdTableAlignment.Right -> 2
-                    MdTableAlignment.Center -> 3
-                })
+                byte(
+                    when (it) {
+                        null -> 0
+                        MdTableAlignment.Left -> 1
+                        MdTableAlignment.Right -> 2
+                        MdTableAlignment.Center -> 3
+                    },
+                )
             }
             encodeNode(MdTableRow(node.headers))
             node.rows.forEach { encodeNode(it) }
@@ -234,33 +261,45 @@ internal fun WireWriter.encodeNode(node: Any) {
             }
             node.children.forEach { encodeNode(it) }
         }
-        is HastText -> { open(2); str(0, node.value) }
-        is HastComment -> { open(3); str(0, node.value) }
+        is HastText -> {
+            open(2)
+            str(0, node.value)
+        }
+        is HastComment -> {
+            open(3)
+            str(0, node.value)
+        }
         else -> error("Unsupported node: ${node::class}")
     }
     byte(2) // OP_CLOSE
 }
 
 /** Project the native HAST property union into the public string-valued map. */
-internal fun propertyValue(kind: Int, value: String): String? = when (kind) {
-    1 -> ""
-    2, 6 -> null
-    8 -> {
-        // The upstream token-list format begins with a trailing-padding bit,
-        // then NUL-terminated entries with an s/n prefix and escaped controls.
-        value.drop(1).removeSuffix("\u0000").split('\u0000').filter { it.isNotEmpty() }
-            .joinToString(" ") { token ->
-                val body = token.drop(1)
-                buildString {
-                    var index = 0
-                    while (index < body.length) {
-                        val c = body[index++]
-                        if (c == '\u0001' && index < body.length) {
-                            append(if (body[index++] == '0') '\u0000' else '\u0001')
-                        } else append(c)
+internal fun propertyValue(kind: Int, value: String): String? =
+    when (kind) {
+        1 -> ""
+        2,
+        6 -> null
+        8 -> {
+            // The upstream token-list format begins with a trailing-padding bit,
+            // then NUL-terminated entries with an s/n prefix and escaped controls.
+            value
+                .drop(1)
+                .removeSuffix("\u0000")
+                .split('\u0000')
+                .filter { it.isNotEmpty() }
+                .joinToString(" ") { token ->
+                    val body = token.drop(1)
+                    buildString {
+                        var index = 0
+                        while (index < body.length) {
+                            val c = body[index++]
+                            if (c == '\u0001' && index < body.length) {
+                                append(if (body[index++] == '0') '\u0000' else '\u0001')
+                            } else append(c)
+                        }
                     }
                 }
-            }
+        }
+        else -> value
     }
-    else -> value
-}

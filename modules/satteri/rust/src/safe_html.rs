@@ -263,6 +263,6 @@ mod tests {
         b.close_node();
         b.close_node();
         let html = render_safe(&b.finish()).unwrap();
-        assert_eq!(html, "<a title=\"safe\">hello</a>");
+        assert_eq!(html, "<a title=\"safe\">hello</a>\n");
     }
 }

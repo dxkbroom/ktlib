@@ -3,19 +3,36 @@ package io.github.dxkbroom.satteri.internal
 import io.github.dxkbroom.satteri.*
 import kotlin.reflect.KClass
 
-internal val mdastTypes: Map<KClass<*>, Int> = mapOf(
-    MdParagraph::class to 1, MdHeading::class to 2, MdThematicBreak::class to 3,
-    MdBlockQuote::class to 4, MdList::class to 5, MdListItem::class to 6,
-    MdRawHtml::class to 7, MdInlineHtml::class to 7, MdCode::class to 8,
-    MdText::class to 10, MdEmphasis::class to 11, MdStrong::class to 12,
-    MdInlineCode::class to 13, MdBreak::class to 14, MdLink::class to 15,
-    MdImage::class to 16, MdTable::class to 21, MdTableRow::class to 22,
-    MdTableCell::class to 23, MdDelete::class to 24,
-)
+internal val mdastTypes: Map<KClass<*>, Int> =
+    mapOf(
+        MdParagraph::class to 1,
+        MdHeading::class to 2,
+        MdThematicBreak::class to 3,
+        MdBlockQuote::class to 4,
+        MdList::class to 5,
+        MdListItem::class to 6,
+        MdRawHtml::class to 7,
+        MdInlineHtml::class to 7,
+        MdCode::class to 8,
+        MdText::class to 10,
+        MdEmphasis::class to 11,
+        MdStrong::class to 12,
+        MdInlineCode::class to 13,
+        MdBreak::class to 14,
+        MdLink::class to 15,
+        MdImage::class to 16,
+        MdTable::class to 21,
+        MdTableRow::class to 22,
+        MdTableCell::class to 23,
+        MdDelete::class to 24,
+    )
 
-internal val hastTypes: Map<KClass<*>, Int> = mapOf(
-    HastElement::class to 1, HastText::class to 2, HastComment::class to 3,
-)
+internal val hastTypes: Map<KClass<*>, Int> =
+    mapOf(
+        HastElement::class to 1,
+        HastText::class to 2,
+        HastComment::class to 3,
+    )
 
 private val empty = ByteArray(0)
 
@@ -23,39 +40,57 @@ internal fun interface ArenaOperation {
     fun invoke(op: Int, handle: Int, input: ByteArray): ByteArray
 }
 
-internal class NativeArena private constructor(private val handle: Int, private val hast: Boolean, private val operation: ArenaOperation) {
+internal class NativeArena
+private constructor(
+    private val handle: Int,
+    private val hast: Boolean,
+    private val operation: ArenaOperation,
+) {
     companion object {
-        fun parse(source: String, gfm: Boolean, operation: ArenaOperation = ArenaOperation(::arenaOp)): NativeArena {
+        fun parse(
+            source: String,
+            gfm: Boolean,
+            operation: ArenaOperation = ArenaOperation(::arenaOp),
+        ): NativeArena {
             val input = byteArrayOf(if (gfm) 1 else 0) + source.encodeToByteArray()
             return NativeArena(WireReader(operation.invoke(1, 0, input)).u32(), false, operation)
         }
     }
 
-    fun convert(): NativeArena = NativeArena(WireReader(operation.invoke(6, handle, empty)).u32(), true, operation)
+    fun convert(): NativeArena =
+        NativeArena(WireReader(operation.invoke(6, handle, empty)).u32(), true, operation)
 
     fun close() {
         operation.invoke(2, handle, empty)
     }
 
-    fun html(): String = operation.invoke(7, handle, empty).decodeToString(throwOnInvalidSequence = true)
+    fun html(): String =
+        operation.invoke(7, handle, empty).decodeToString(throwOnInvalidSequence = true)
 
-    private fun walk(types: List<Int>): ByteArray = operation.invoke(3, handle, subscriptions(types))
+    private fun walk(types: List<Int>): ByteArray =
+        operation.invoke(3, handle, subscriptions(types))
 
     private fun fetch(id: Int): ByteArray =
         operation.invoke(4, handle, WireWriter().apply { u32(id) }.result())
 
-    private fun materialize(): Any = RawArena(operation.invoke(8, handle, empty), hast).materialize()
+    private fun materialize(): Any =
+        RawArena(operation.invoke(8, handle, empty), hast).materialize()
 
     fun mdast(): MdRoot = materialize() as MdRoot
+
     fun hast(): HastRoot = materialize() as HastRoot
 
     fun applyPlugins(plugins: List<Map<KClass<*>, (Any) -> List<Any>>>) {
         val mapping = if (hast) hastTypes else mdastTypes
         for (visitors in plugins) {
-            val types = visitors.keys.map { mapping.getValue(it) }.flatMap {
-                if (!hast && it == 15) listOf(15, 17)
-                else if (!hast && it == 16) listOf(16, 18) else listOf(it)
-            }.distinct()
+            val types =
+                visitors.keys
+                    .map { mapping.getValue(it) }
+                    .flatMap {
+                        if (!hast && it == 15) listOf(15, 17)
+                        else if (!hast && it == 16) listOf(16, 18) else listOf(it)
+                    }
+                    .distinct()
             if (types.isEmpty()) continue
             val wire = walk(types)
             val pass = Pass(hast, ::fetch)
@@ -98,46 +133,55 @@ private class Pass(private val hast: Boolean, private val fetch: (Int) -> ByteAr
         records[id] = Record(type, wire, match)
     }
 
-    private fun record(ref: ChildRef): Record = records.getOrPut(ref.id) {
-        val wire = fetch(ref.id)
-        val match = walkMatches(wire).single()
-        require(match.id == ref.id) { "Native node mismatch" }
-        Record(ref.type, wire, match)
-    }
+    private fun record(ref: ChildRef): Record =
+        records.getOrPut(ref.id) {
+            val wire = fetch(ref.id)
+            val match = walkMatches(wire).single()
+            require(match.id == ref.id) { "Native node mismatch" }
+            Record(ref.type, wire, match)
+        }
 
-    fun node(ref: ChildRef): Any = nodes.getOrPut(ref.id) {
-        val record = record(ref)
-        val payload = WalkPayload(record.wire, record.match.offset)
-        if (hast) decodeHast(record.type, payload) else decodeMdast(record.type, record.match.metadata, payload)
-    }
+    fun node(ref: ChildRef): Any =
+        nodes.getOrPut(ref.id) {
+            val record = record(ref)
+            val payload = WalkPayload(record.wire, record.match.offset)
+            if (hast) decodeHast(record.type, payload)
+            else decodeMdast(record.type, record.match.metadata, payload)
+        }
 
     private inline fun <reified T : Any> children(refs: List<ChildRef>): List<T> {
         val readers = refs.flatMap { ref ->
             if (!hast && ref.type == 9) emptyList()
-            else edits[ref.id]?.map { value -> { value as T } }
-                ?: listOf({ node(ref) as T })
+            else edits[ref.id]?.map { value -> { value as T } } ?: listOf({ node(ref) as T })
         }
         return object : AbstractList<T>() {
-            override val size: Int get() = readers.size
+            override val size: Int
+                get() = readers.size
+
             override fun get(index: Int): T = readers[index]()
         }
     }
 
     private fun definition(id: String): Pair<String, String?> {
-        val values = definitions ?: buildMap {
-            val source = definitionsSource
-            val entries = if (source == null) records.values.filter { it.type == 9 } else {
-                val bytes = source()
-                walkMatches(bytes).map { Record(9, bytes, it) }
-            }
-            for (entry in entries) {
-                val data = WalkPayload(entry.wire, entry.match.offset).data
-                val url = data.str16()
-                val title = data.str16().ifEmpty { null }
-                val identifier = data.str16()
-                if (identifier !in this) put(identifier, url to title)
-            }
-        }.also { definitions = it }
+        val values =
+            definitions
+                ?: buildMap {
+                    val source = definitionsSource
+                    val entries =
+                        if (source == null) records.values.filter { it.type == 9 }
+                        else {
+                            val bytes = source()
+                            walkMatches(bytes).map { Record(9, bytes, it) }
+                        }
+                    for (entry in entries) {
+                        val data = WalkPayload(entry.wire, entry.match.offset).data
+                        val url = data.str16()
+                        val title = data.str16().ifEmpty { null }
+                        val identifier = data.str16()
+                        if (identifier !in this) put(identifier, url to title)
+                    }
+                }
+                    .also { definitions = it }
         return values[id] ?: error("Unresolved MDAST reference")
     }
 
@@ -156,7 +200,11 @@ private class Pass(private val hast: Boolean, private val fetch: (Int) -> ByteAr
             }
             6 -> {
                 val checked = d.byte()
-                MdListItem(children(p.children), if (checked == 2) null else checked == 1, d.byte() != 0)
+                MdListItem(
+                    children(p.children),
+                    if (checked == 2) null else checked == 1,
+                    d.byte() != 0,
+                )
             }
             7 -> {
                 val content = d.str32()
@@ -190,20 +238,29 @@ private class Pass(private val hast: Boolean, private val fetch: (Int) -> ByteAr
                 MdImage(url, d.str16(), title)
             }
             21 -> {
-                val align = List(d.u16()) {
-                    when (d.byte()) {
-                        0 -> null
-                        1 -> MdTableAlignment.Left
-                        2 -> MdTableAlignment.Right
-                        3 -> MdTableAlignment.Center
-                        else -> error("Invalid table alignment")
+                val align =
+                    List(d.u16()) {
+                        when (d.byte()) {
+                            0 -> null
+                            1 -> MdTableAlignment.Left
+                            2 -> MdTableAlignment.Right
+                            3 -> MdTableAlignment.Center
+                            else -> error("Invalid table alignment")
+                        }
                     }
+                val header = lazy {
+                    children<MdTableRow>(p.children.take(1)).firstOrNull()?.cells.orEmpty()
                 }
-                val header = lazy { children<MdTableRow>(p.children.take(1)).firstOrNull()?.cells.orEmpty() }
-                MdTable(object : AbstractList<MdTableCell>() {
-                    override val size: Int get() = header.value.size
-                    override fun get(index: Int): MdTableCell = header.value[index]
-                }, children(p.children.drop(1)), align)
+                MdTable(
+                    object : AbstractList<MdTableCell>() {
+                        override val size: Int
+                            get() = header.value.size
+
+                        override fun get(index: Int): MdTableCell = header.value[index]
+                    },
+                    children(p.children.drop(1)),
+                    align,
+                )
             }
             22 -> MdTableRow(children(p.children))
             23 -> MdTableCell(children(p.children))
@@ -228,7 +285,8 @@ private class Pass(private val hast: Boolean, private val fetch: (Int) -> ByteAr
                 }
                 HastElement(tag, properties, children(p.children))
             }
-            2, 5 -> HastText(d.str32())
+            2,
+            5 -> HastText(d.str32())
             3 -> HastComment(d.str32())
             else -> error("Unsupported HAST node type $type")
         }
@@ -244,7 +302,11 @@ private fun detached(node: Any): Any =
         is MdBlockQuote -> node.copy(children = node.children.map { detached(it) as MdBlock })
         is MdList -> node.copy(items = node.items.map { detached(it) as MdListItem })
         is MdListItem -> node.copy(children = node.children.map { detached(it) as MdBlock })
-        is MdTable -> node.copy(headers = node.headers.map { detached(it) as MdTableCell }, rows = node.rows.map { detached(it) as MdTableRow })
+        is MdTable ->
+            node.copy(
+                headers = node.headers.map { detached(it) as MdTableCell },
+                rows = node.rows.map { detached(it) as MdTableRow },
+            )
         is MdTableRow -> node.copy(cells = node.cells.map { detached(it) as MdTableCell })
         is MdTableCell -> node.copy(children = node.children.map { detached(it) as MdInline })
         is MdLink -> node.copy(children = node.children.map { detached(it) as MdInline })

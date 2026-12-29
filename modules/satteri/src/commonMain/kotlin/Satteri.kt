@@ -1,15 +1,19 @@
 package io.github.dxkbroom.satteri
 
-import io.github.dxkbroom.satteri.internal.NativeArena
 import io.github.dxkbroom.satteri.internal.ArenaOperation
+import io.github.dxkbroom.satteri.internal.NativeArena
 import io.github.dxkbroom.satteri.internal.arenaOp
 
 /** Reusable Markdown processor backed by upstream Rust Satteri arenas. */
-public class Satteri internal constructor(
+public class Satteri
+internal constructor(
     configure: Configuration.() -> Unit,
     private val operation: ArenaOperation,
 ) {
-    public constructor(configure: Configuration.() -> Unit = {}) : this(configure, ArenaOperation(::arenaOp))
+    public constructor(
+        configure: Configuration.() -> Unit = {},
+    ) : this(configure, ArenaOperation(::arenaOp))
+
     private val configuration = Configuration().apply(configure)
     private val gfm = configuration.gfm
     private val mdastPlugins = configuration.mdastPlugins.toList()
@@ -74,6 +78,9 @@ public class Satteri internal constructor(
 }
 
 public fun markdownToMdast(source: String): MdRoot = Satteri.Default.markdownToMdast(source)
+
 public fun markdownToHast(source: String): HastRoot = Satteri.Default.markdownToHast(source)
+
 public fun markdownToHtml(source: String): String = Satteri.Default.markdownToHtml(source)
+
 public fun hastToHtml(root: HastRoot): String = renderHtml(root)

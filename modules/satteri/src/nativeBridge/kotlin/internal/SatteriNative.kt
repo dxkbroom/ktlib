@@ -41,11 +41,9 @@ internal actual fun arenaOp(
         checkNotNull(output) { "Satteri native bridge returned no result (status ${status.value})" }
         try {
             check(outputLength.value <= Int.MAX_VALUE.toULong()) { "Satteri result is too large" }
-            val value =
-                output
-                    .reinterpret<ByteVar>()
-                    .readBytes(outputLength.value.toInt())
-            if (status.value != 0u) throw IllegalArgumentException(value.decodeToString(throwOnInvalidSequence = true))
+            val value = output.reinterpret<ByteVar>().readBytes(outputLength.value.toInt())
+            if (status.value != 0u)
+                throw IllegalArgumentException(value.decodeToString(throwOnInvalidSequence = true))
             value
         } finally {
             // Rust owns allocation/reallocation; never release with nativeHeap.free().

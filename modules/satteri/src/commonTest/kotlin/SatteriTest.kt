@@ -71,10 +71,10 @@ val SatteriTest by testSuite {
             )
         }
         assertEquals(
-            "<p class=\"marked\">Use let instead of var.</p>",
+            "<p class=\"marked\">Use let instead of var.</p>\n",
             processor.markdownToHtml("Use `let` instead of `var`."),
         )
-        assertEquals("<p>Use <code>let</code>.</p>", markdownToHtml("Use `let`."))
+        assertEquals("<p>Use <code>let</code>.</p>\n", markdownToHtml("Use `let`."))
     }
     test("raw source never executes; unsafe links do not survive serialization") {
         val html = markdownToHtml("<script>alert(1)</script>\n\n[bad](javascript:alert(1))")
