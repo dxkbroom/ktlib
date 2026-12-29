@@ -86,23 +86,31 @@ val standaloneKotlinRenderTest by testSuite {
                     HastElement(
                         "a",
                         mapOf(
-                            "href" to "javascript:x",
-                            "onclick" to "x",
-                            "style" to "color:red",
-                            "name" to "location",
-                            "id" to "location",
-                            "title" to "\"'&<>",
+                            "href" to HastProperty.Text("javascript:x"),
+                            "onclick" to HastProperty.Text("x"),
+                            "style" to HastProperty.Text("color:red"),
+                            "name" to HastProperty.Text("location"),
+                            "id" to HastProperty.Text("location"),
+                            "title" to HastProperty.Text("\"'&<>"),
                         ),
                         listOf(HastText("link")),
                     ),
                     HastElement(
                         "img",
-                        mapOf("src" to "mailto:a@b.test", "srcset" to "bad", "alt" to "a"),
+                        mapOf(
+                            "src" to HastProperty.Text("mailto:a@b.test"),
+                            "srcset" to HastProperty.Text("bad"),
+                            "alt" to HastProperty.Text("a"),
+                        ),
                         emptyList(),
                     ),
                     HastElement(
                         "input",
-                        mapOf("type" to "checkbox", "checked" to "true", "disabled" to "false"),
+                        mapOf(
+                            "type" to HastProperty.Text("checkbox"),
+                            "checked" to HastProperty.Text("true"),
+                            "disabled" to HastProperty.Text("false"),
+                        ),
                         emptyList(),
                     ),
                 ),
@@ -124,10 +132,17 @@ val standaloneKotlinRenderTest by testSuite {
                     listOf(
                         HastElement(
                             "h2",
-                            mapOf("id" to "user-content-section_1", "className" to "heading"),
+                            mapOf(
+                                "id" to HastProperty.Text("user-content-section_1"),
+                                "className" to HastProperty.Text("heading"),
+                            ),
                             listOf(HastText("Hello")),
                         ),
-                        HastElement("div", mapOf("id" to "document"), emptyList()),
+                        HastElement(
+                            "div",
+                            mapOf("id" to HastProperty.Text("document")),
+                            emptyList(),
+                        ),
                     ),
                 ),
             )
@@ -149,7 +164,10 @@ val standaloneKotlinRenderTest by testSuite {
     test("standalone table and code projection retains Kotlin fields") {
         val cell = MdTableCell(listOf(MdText("A")))
         val table =
-            MdTable(listOf(cell), listOf(MdTableRow(listOf(cell))), listOf(MdTableAlignment.Right))
+            MdTable(
+                listOf(MdTableRow(listOf(cell)), MdTableRow(listOf(cell))),
+                listOf(MdTableAlignment.Right),
+            )
         val html =
             renderHtml(MdRoot(listOf(table, MdCode("a\n", "kotlin", null), MdCode("", null, null))))
         assertContains(html, "<th align=\"right\">A</th>")

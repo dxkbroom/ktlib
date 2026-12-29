@@ -2,7 +2,9 @@ package io.github.dxkbroom.satteri.internal
 
 import io.github.dxkbroom.satteri.*
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 /** Binary formats pinned to Satteri's generated little-endian wire constants. */
 internal class WireReader(private val bytes: ByteArray, start: Int = 0) {
@@ -130,24 +132,51 @@ internal class WalkPayload(bytes: ByteArray, offset: Int, positions: Boolean = f
     }
 }
 
-internal fun WireWriter.replace(id: Int, replacements: List<Any>) {
-    if (replacements.isEmpty()) {
-        byte(1) // CMD_REMOVE
+internal fun WireWriter.replace(id: Int, replacements: List<Any>) =
+    structural(0x0b, id, replacements)
+
+internal fun WireWriter.structural(
+    cmd: Int,
+    id: Int,
+    nodes: List<Any>,
+    refOf: ((Any) -> Int?)? = null,
+) {
+    if (nodes.isEmpty() && cmd == 0x0b) {
+        byte(1)
         u32(id)
         return
     }
-    byte(0x0b) // CMD_REPLACE
+    byte(cmd)
     u32(id)
-    if (replacements.size > 1) {
-        byte(0x15) // PAYLOAD_SEQUENCE
-        u32(replacements.size)
+    if (cmd == 0x0d || cmd == 0x02) {
+        if (cmd == 0x02)
+            require(nodes.size == 1 && nodes.single() is HastRoot) {
+                "Template content requires one HAST root"
+            }
+        val opstream = WireWriter().apply { nodes.forEach { encodeNode(it, refOf) } }.result()
+        byte(0x14)
+        u32(opstream.size)
+        raw(opstream)
+        return
     }
-    for (replacement in replacements) {
-        val opstream = WireWriter().apply { encodeNode(replacement) }.result()
-        byte(0x14) // PAYLOAD_OPSTREAM
+    if (nodes.size != 1) {
+        byte(0x15)
+        u32(nodes.size)
+    }
+    for (node in nodes) {
+        val opstream = WireWriter().apply { encodeNode(node, refOf) }.result()
+        byte(0x14)
         u32(opstream.size)
         raw(opstream)
     }
+}
+
+internal fun WireWriter.setNamed(cmd: Int, id: Int, kind: Int, key: String, value: String) {
+    byte(cmd)
+    u32(id)
+    byte(kind)
+    string(key)
+    string(value)
 }
 
 internal fun decodeNodeData(value: String): JsonObject? =
@@ -196,29 +225,35 @@ private fun WireWriter.flag(field: Int, value: Boolean) {
     byte(if (value) 1 else 0)
 }
 
-internal fun WireWriter.encodeNode(node: Any) {
+internal fun WireWriter.encodeNode(node: Any, refOf: ((Any) -> Int?)? = null) {
+    refOf?.invoke(node)?.let {
+        byte(3)
+        u32(it)
+        return
+    }
+    fun child(value: Any) = encodeNode(value, refOf)
     val metadata =
         when (node) {
             is MdNode -> node.metadata
             is HastNode -> node.metadata
-            is HastRoot -> node.metadata
             else -> error("Unsupported node")
         }
     fun open(type: Int) = open(type, metadata)
     fun nodes(type: Int, children: List<Any>) {
         open(type)
-        children.forEach { encodeNode(it) }
+        children.forEach { child(it) }
     }
-    fun directive(type: Int, name: String, attributes: Map<String, String>, children: List<Any>) {
+    fun directive(type: Int, name: String, attributes: Map<String, String?>, children: List<Any>) {
         open(type)
         str(8, name)
         attributes.forEach { (key, value) ->
+            if (value == null) return@forEach
             byte(0x0a)
             string(key)
             byte(0)
             string(value)
         }
-        children.forEach { encodeNode(it) }
+        children.forEach { child(it) }
     }
     when (node) {
         is MdRoot -> nodes(0, node.children)
@@ -226,22 +261,22 @@ internal fun WireWriter.encodeNode(node: Any) {
         is MdHeading -> {
             open(2)
             field8(10, node.depth)
-            node.children.forEach { encodeNode(it) }
+            node.children.forEach { child(it) }
         }
         is MdThematicBreak -> open(3)
         is MdBlockQuote -> nodes(4, node.children)
         is MdList -> {
             open(5)
             flag(13, node.ordered)
-            node.start?.let { field32(12, it) }
+            node.start?.let { field32(12, it.toInt()) }
             flag(14, node.spread)
-            node.items.forEach { encodeNode(it) }
+            node.items.forEach { child(it) }
         }
         is MdListItem -> {
             open(6)
             node.checked?.let { field8(11, if (it) 1 else 0) }
             flag(14, node.spread)
-            node.children.forEach { encodeNode(it) }
+            node.children.forEach { child(it) }
         }
         is MdRawHtml -> {
             open(7)
@@ -256,6 +291,13 @@ internal fun WireWriter.encodeNode(node: Any) {
             str(4, node.language)
             str(5, node.meta)
             str(0, node.value)
+        }
+        is MdDefinition -> {
+            open(9)
+            str(6, node.identifier)
+            str(7, node.label)
+            str(1, node.url)
+            str(2, node.title)
         }
         is MdText -> {
             open(10)
@@ -272,7 +314,7 @@ internal fun WireWriter.encodeNode(node: Any) {
             open(15)
             str(1, node.url)
             str(2, node.title)
-            node.children.forEach { encodeNode(it) }
+            node.children.forEach { child(it) }
         }
         is MdImage -> {
             open(16)
@@ -280,11 +322,25 @@ internal fun WireWriter.encodeNode(node: Any) {
             str(2, node.title)
             str(3, node.alt)
         }
+        is MdLinkReference -> {
+            open(17)
+            str(6, node.identifier)
+            str(7, node.label)
+            str(9, node.referenceType.name.lowercase())
+            node.children.forEach { child(it) }
+        }
+        is MdImageReference -> {
+            open(18)
+            str(6, node.identifier)
+            str(7, node.label)
+            str(9, node.referenceType.name.lowercase())
+            str(3, node.alt)
+        }
         is MdFootnoteDefinition -> {
             open(19)
             str(6, node.identifier)
             str(7, node.label)
-            node.children.forEach { encodeNode(it) }
+            node.children.forEach { child(it) }
         }
         is MdFootnoteReference -> {
             open(20)
@@ -305,8 +361,7 @@ internal fun WireWriter.encodeNode(node: Any) {
                     },
                 )
             }
-            encodeNode(MdTableRow(node.headers))
-            node.rows.forEach { encodeNode(it) }
+            node.rows.forEach { child(it) }
         }
         is MdTableRow -> nodes(22, node.cells)
         is MdTableCell -> nodes(23, node.children)
@@ -338,7 +393,13 @@ internal fun WireWriter.encodeNode(node: Any) {
         is MdDescriptionDetails -> {
             open(37)
             flag(14, node.spread)
-            node.children.forEach { encodeNode(it) }
+            node.children.forEach { child(it) }
+        }
+        is MdCustom -> {
+            open(38)
+            str(8, node.name)
+            str(0, node.value)
+            node.children?.forEach { child(it) }
         }
         is HastRoot -> nodes(0, node.children)
         is HastElement -> {
@@ -347,10 +408,15 @@ internal fun WireWriter.encodeNode(node: Any) {
             node.properties.forEach { (key, value) ->
                 byte(0x0a)
                 string(key)
-                byte(0) // PROP_STRING
-                string(value)
+                val (kind, encoded) = propertyWire(value)
+                byte(kind)
+                string(encoded)
             }
-            node.children.forEach { encodeNode(it) }
+            node.children.forEach { child(it) }
+            node.content?.let {
+                require(node.tagName == "template") { "Only template elements have content" }
+                child(it)
+            }
         }
         is HastText -> {
             open(2)
@@ -360,37 +426,123 @@ internal fun WireWriter.encodeNode(node: Any) {
             open(3)
             str(0, node.value)
         }
+        is HastRaw -> {
+            open(5)
+            str(0, node.value)
+        }
+        is HastDoctype -> error("Upstream doctype is not encodable in patch content")
         else -> error("Unsupported node: ${node::class}")
     }
     byte(2) // OP_CLOSE
 }
 
-/** Project the native HAST property union into the public string-valued map. */
-internal fun propertyValue(kind: Int, value: String): String? =
-    when (kind) {
-        1 -> ""
-        2,
-        6 -> null
-        8 -> {
-            // The upstream token-list format begins with a trailing-padding bit,
-            // then NUL-terminated entries with an s/n prefix and escaped controls.
-            value
-                .drop(1)
-                .removeSuffix("\u0000")
-                .split('\u0000')
-                .filter { it.isNotEmpty() }
-                .joinToString(" ") { token ->
-                    val body = token.drop(1)
-                    buildString {
-                        var index = 0
-                        while (index < body.length) {
-                            val c = body[index++]
-                            if (c == '\u0001' && index < body.length) {
-                                append(if (body[index++] == '0') '\u0000' else '\u0001')
-                            } else append(c)
-                        }
-                    }
-                }
-        }
-        else -> value
+internal fun referenceType(code: Int): MdReferenceType =
+    when (code) {
+        0 -> MdReferenceType.Shortcut
+        1 -> MdReferenceType.Collapsed
+        2 -> MdReferenceType.Full
+        else -> error("Invalid reference type $code")
     }
+
+internal fun propertyValue(kind: Int, value: String): HastProperty =
+    when (kind) {
+        0 -> HastProperty.Text(value)
+        1 -> HastProperty.Boolean(true)
+        2 -> HastProperty.Boolean(false)
+        3 ->
+            HastProperty.Tokens(
+                value.split(' ').filter { it.isNotEmpty() }.map { HastToken.Text(it) },
+                HastTokenEncoding.SpaceSeparated,
+            )
+        4,
+        7 ->
+            HastProperty.Tokens(
+                value
+                    .split(',')
+                    .map { it.trim() }
+                    .let { if (it.lastOrNull() == "") it.dropLast(1) else it }
+                    .map {
+                        if (kind == 7 && it.isNotEmpty())
+                            it.toDoubleOrNull()?.let { value -> HastToken.Number(value) }
+                                ?: HastToken.Text(it)
+                        else HastToken.Text(it)
+                    },
+                if (kind == 7) HastTokenEncoding.CommaSeparatedNumbers
+                else HastTokenEncoding.CommaSeparated,
+            )
+        5 -> HastProperty.Number(value.toDouble())
+        6 -> HastProperty.Null
+        8 ->
+            HastProperty.Tokens(
+                if (value.isEmpty()) emptyList()
+                else
+                    value.drop(1).removeSuffix("\u0000").split('\u0000').map { token ->
+                        val body = buildString {
+                            var i = 1
+                            while (i < token.length) {
+                                val c = token[i++]
+                                if (c == '\u0001' && i < token.length)
+                                    append(if (token[i++] == '0') '\u0000' else '\u0001')
+                                else append(c)
+                            }
+                        }
+                        if (token.startsWith("n")) HastToken.Number(body.toDouble())
+                        else HastToken.Text(body)
+                    },
+            )
+        else -> error("Unsupported HAST property kind $kind")
+    }
+
+internal fun propertyWire(property: HastProperty): Pair<Int, String> =
+    when (property) {
+        is HastProperty.Text -> 0 to property.value
+        is HastProperty.Boolean -> (if (property.value) 1 else 2) to ""
+        is HastProperty.Number -> 5 to property.asText().orEmpty()
+        HastProperty.Null -> 6 to ""
+        is HastProperty.Tokens -> {
+            fun HastToken.stringify(): String =
+                when (this) {
+                    is HastToken.Text -> value
+                    is HastToken.Number -> HastProperty.Number(value).asText().orEmpty()
+                }
+            when (property.encoding) {
+                HastTokenEncoding.SpaceSeparated ->
+                    3 to property.values.joinToString(" ") { it.stringify() }
+                HastTokenEncoding.CommaSeparated,
+                HastTokenEncoding.CommaSeparatedNumbers -> {
+                    val values = property.values.map { it.stringify() }
+                    val joined =
+                        values.joinToString(",") + if (values.lastOrNull() == "") "," else ""
+                    (if (property.encoding == HastTokenEncoding.CommaSeparated) 4 else 7) to joined
+                }
+                HastTokenEncoding.Schema ->
+                    8 to
+                        if (property.values.isEmpty()) ""
+                        else
+                            buildString {
+                                append(
+                                    if (property.values.last().stringify().isEmpty()) '1' else '0',
+                                )
+                                for (token in property.values) {
+                                    append(if (token is HastToken.Number) 'n' else 's')
+                                    append(
+                                        token
+                                            .stringify()
+                                            .replace("\u0001", "\u00011")
+                                            .replace("\u0000", "\u00010"),
+                                    )
+                                    append('\u0000')
+                                }
+                            }
+            }
+        }
+    }
+
+/** Upstream custom leaf discrimination (types.ts and mdast-materializer.ts). */
+internal fun customIsLeaf(value: String?, childCount: Int, metadata: NodeMetadata): Boolean {
+    if (childCount != 0 || value.isNullOrEmpty()) return false
+    val data = metadata.data ?: return true
+    if ((data["hName"] as? JsonPrimitive)?.isString == true) return false
+    if (data["hChildren"] is JsonArray) return false
+    return data["hProperties"] !is JsonObject
+}

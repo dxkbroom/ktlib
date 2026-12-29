@@ -139,40 +139,7 @@ fn parse_arena(source: &str, flags: u32) -> Result<Arena<Mdast>, String> {
     }
     arena.parse_options = flags;
     validate(&arena)?;
-    normalize_references(&mut arena);
     Ok(arena)
-}
-
-// Kotlin's public AST has ordinary Link/Image nodes, not reference-definition nodes.
-// Preserve upstream reference semantics by resolving identifiers in the native arena.
-fn normalize_references(arena: &mut Arena<Mdast>) {
-    let mut definitions = HashMap::new();
-    for id in 0..arena.len() as u32 {
-        if arena.get_node(id).node_type == M::Definition as u8 {
-            let d = mdast::decode_definition_data(arena.get_type_data(id));
-            definitions
-                .entry(arena.get_str(d.identifier).to_owned())
-                .or_insert((d.url, d.title));
-        }
-    }
-    for id in 0..arena.len() as u32 {
-        let kind = arena.get_node(id).node_type;
-        if kind != M::LinkReference as u8 && kind != M::ImageReference as u8 {
-            continue;
-        }
-        let r = mdast::decode_reference_data(arena.get_type_data(id));
-        let Some(&(url, title)) = definitions.get(arena.get_str(r.identifier)) else {
-            continue;
-        };
-        if kind == M::LinkReference as u8 {
-            arena.set_node_type(id, M::Link as u8);
-            arena.set_type_data(id, &mdast::LinkData { url, title }.to_bytes());
-        } else {
-            let alt = mdast::decode_image_reference_alt(arena.get_type_data(id));
-            arena.set_node_type(id, M::Image as u8);
-            arena.set_type_data(id, &mdast::ImageData { url, alt, title }.to_bytes());
-        }
-    }
 }
 
 fn read_u16(bytes: &[u8], at: &mut usize) -> Result<u16, String> {
@@ -293,13 +260,39 @@ fn encode_matches<K: ArenaKind>(arena: &Arena<K>, entries: &[Match<'_>]) -> Vec<
 
 // Bound duplication from repeated subscriptions before upstream allocates its output.
 fn check_walk_budget<K: ArenaKind>(arena: &Arena<K>, subs: &[Subscription]) -> Result<(), String> {
-    let mut counts = [0usize; 256];
+    let mut by_type: [Vec<&Subscription>; 256] = std::array::from_fn(|_| Vec::new());
     for sub in subs {
-        counts[sub.node_type as usize] += 1;
+        by_type[sub.node_type as usize].push(sub);
     }
     let mut total = 4usize;
-    for node in &arena.nodes {
-        let repetitions = counts[node.node_type as usize];
+    let mut stack = vec![0u32];
+    while let Some(id) = stack.pop() {
+        // Match the upstream walk's template/descendant exclusion before bounding its transfer.
+        if hast::is_template_content(arena, id) {
+            continue;
+        }
+        stack.extend(arena.get_children(id).iter().copied());
+        let node = arena.get_node(id);
+        let subscriptions = &by_type[node.node_type as usize];
+        if subscriptions.is_empty() {
+            continue;
+        }
+        let tag = if K::KIND_TAG == Hast::KIND_TAG
+            && node.node_type == H::Element as u8
+            && subscriptions.iter().any(|s| !s.tag_filter.is_empty())
+            && arena.get_type_data(id).len() >= 8
+        {
+            Some(arena.get_str(hast::codec::decode_element_tag(arena.get_type_data(id))))
+        } else {
+            None
+        };
+        let repetitions = subscriptions
+            .iter()
+            .filter(|s| {
+                s.tag_filter.is_empty()
+                    || tag.is_some_and(|tag| s.tag_filter.iter().any(|filter| filter == tag))
+            })
+            .count();
         if repetitions == 0 {
             continue;
         }
@@ -397,14 +390,25 @@ fn copy_node<K: ArenaKind>(
     (new, offsets)
 }
 
+fn check_live_node<K: ArenaKind>(arena: &Arena<K>, mut id: u32) -> Result<(), String> {
+    for _ in 0..=MAX_DEPTH {
+        if id as usize >= arena.len() {
+            return Err("Unknown or detached node ID".into());
+        }
+        if id == 0 {
+            return Ok(());
+        }
+        id = arena.get_node(id).parent;
+    }
+    Err("Invalid node ancestry".into())
+}
+
 fn one_node<K: ArenaKind>(
     arena: &Arena<K>,
     id: u32,
     walk: fn(&Arena<K>, &[Subscription]) -> Vec<u8>,
 ) -> Result<Vec<u8>, String> {
-    if id as usize >= arena.len() {
-        return Err("Unknown node ID".into());
-    }
+    check_live_node(arena, id)?;
     let mut shallow = Arena::<K>::new(String::new());
     let (_, root_offsets) = copy_node(arena, &mut shallow, id, true);
     let children = arena.get_children(id);
@@ -450,14 +454,6 @@ fn one_node<K: ArenaKind>(
             data: &data,
         }],
     ))
-}
-
-fn literal_raw(arena: &mut Arena<Hast>) {
-    for id in 0..arena.len() as u32 {
-        if arena.get_node(id).node_type == H::Raw as u8 {
-            arena.set_node_type(id, H::Text as u8);
-        }
-    }
 }
 
 type ResultBytes = Result<Vec<u8>, String>;
@@ -568,6 +564,109 @@ pub(crate) fn get_nodes(handle: u32, input: &[u8]) -> ResultBytes {
     })
 }
 
+fn node_relation<K: ArenaKind>(arena: &Arena<K>, id: u32) -> ResultBytes {
+    check_live_node(arena, id)?;
+    let parent = arena.get_node(id).parent;
+    let (kind, index) = if parent == u32::MAX {
+        (u8::MAX, u32::MAX)
+    } else {
+        if parent as usize >= arena.len() {
+            return Err("Invalid parent ID".into());
+        }
+        let index = arena
+            .get_children(parent)
+            .iter()
+            .position(|&child| child == id)
+            .ok_or("Parent does not contain child")? as u32;
+        (arena.get_node(parent).node_type, index)
+    };
+    let mut result = Vec::with_capacity(9);
+    result.extend_from_slice(&parent.to_le_bytes());
+    result.push(kind);
+    result.extend_from_slice(&index.to_le_bytes());
+    Ok(result)
+}
+
+pub(crate) fn relation(handle: u32, input: &[u8]) -> ResultBytes {
+    if input.len() != 4 {
+        return Err("Invalid node relation request".into());
+    }
+    let id = get_u32(input, 0)?;
+    document(handle, |tree| match tree {
+        Tree::Markdown(a) => node_relation(a, id),
+        Tree::Html(a) => node_relation(a, id),
+    })
+}
+
+pub(crate) fn text_content(handle: u32, input: &[u8]) -> ResultBytes {
+    if input.len() != 8 {
+        return Err("Invalid text-content request".into());
+    }
+    let id = get_u32(input, 0)?;
+    let flags = get_u32(input, 4)?;
+    if flags > 3 {
+        return Err("Unknown text-content option bits".into());
+    }
+    document(handle, |tree| {
+        let value = match tree {
+            Tree::Markdown(a) => {
+                check_live_node(a, id)?;
+                mdast::text_content_with_options(
+                    a,
+                    id,
+                    &mdast::TextContentOptions {
+                        include_image_alt: flags & 1 != 0,
+                        include_html: flags & 2 != 0,
+                    },
+                )
+            }
+            Tree::Html(a) => {
+                check_live_node(a, id)?;
+                if flags != 3 {
+                    return Err("MDAST text-content options require an MDAST handle".into());
+                }
+                hast::text_content(a, id)
+            }
+        };
+        if value.len() > MAX_OUTPUT {
+            return Err("Text content exceeds 16 MiB budget".into());
+        }
+        Ok(value.into_bytes())
+    })
+}
+
+/// Extract the first direct root YAML/TOML node, matching the pinned upstream NAPI helper.
+pub(crate) fn frontmatter(handle: u32) -> ResultBytes {
+    document(handle, |tree| {
+        let Tree::Markdown(arena) = tree else {
+            return Err("MDAST required".into());
+        };
+        for &child in arena.get_children(0) {
+            let kind = match M::from_u8(arena.get_node(child).node_type) {
+                Some(M::Yaml) => 1,
+                Some(M::Toml) => 2,
+                _ => continue,
+            };
+            let data = arena.get_type_data(child);
+            if data.len() < 8 {
+                continue;
+            }
+            let value = arena
+                .get_str(satteri_arena::StringRef::from_bytes(&data[..8]))
+                .as_bytes();
+            if value.len() > MAX_OUTPUT - 5 {
+                return Err("Frontmatter exceeds 16 MiB budget".into());
+            }
+            let mut result = Vec::with_capacity(value.len() + 5);
+            result.push(kind);
+            result.extend_from_slice(&(value.len() as u32).to_le_bytes());
+            result.extend_from_slice(value);
+            return Ok(result);
+        }
+        Ok(vec![0; 5])
+    })
+}
+
 fn edited_markdown(a: &Arena<Mdast>, input: &[u8]) -> Result<Arena<Mdast>, String> {
     let flags = a.parse_options;
     let opts = parse_options(flags)?;
@@ -579,7 +678,6 @@ fn edited_markdown(a: &Arena<Mdast>, input: &[u8]) -> Result<Arena<Mdast>, Strin
     .map_err(|e| e.to_string())?;
     updated.parse_options = flags;
     validate(&updated)?;
-    normalize_references(&mut updated);
     Ok(updated)
 }
 
@@ -600,9 +698,8 @@ pub(crate) fn apply_document(handle: u32, input: &[u8]) -> ResultBytes {
 }
 
 fn converted(a: &Arena<Mdast>, options: &hast::ConvertOptions) -> Result<Arena<Hast>, String> {
-    let mut html = hast::mdast_arena_to_hast_arena_with_options(a, options);
+    let html = hast::mdast_arena_to_hast_arena_with_options(a, options);
     validate(&html)?;
-    literal_raw(&mut html);
     Ok(html)
 }
 
@@ -825,18 +922,24 @@ mod tests {
     }
 
     #[test]
-    fn kotlin_projection_normalizes_references_and_marks_table_headers() {
+    fn native_projection_preserves_reference_identity_and_marks_table_headers() {
         let h = handle("[link][id] ![alt][id]\n\n[id]: /page \"Title\"\n\n| A |\n| --- |\n| B |\n");
-        assert_eq!(get_u32(&find_kind(h, M::Link as u8), 0).unwrap(), 1);
-        assert_eq!(get_u32(&find_kind(h, M::Image as u8), 0).unwrap(), 1);
+        assert_eq!(get_u32(&find_kind(h, M::Link as u8), 0).unwrap(), 0);
+        assert_eq!(
+            get_u32(&find_kind(h, M::ImageReference as u8), 0).unwrap(),
+            1
+        );
         assert_eq!(
             get_u32(&find_kind(h, M::LinkReference as u8), 0).unwrap(),
-            0
+            1
         );
         let rows = find_kind(h, M::TableRow as u8);
         assert_eq!(get_u32(&rows, 0).unwrap(), 2);
         assert_ne!(rows[9] & 0x80, 0);
         assert_eq!(rows[19] & 0x80, 0);
+        let rendered = String::from_utf8(compile(h, &[]).unwrap()).unwrap();
+        assert!(rendered.contains("href=\"/page\""), "{rendered}");
+        assert!(rendered.contains("src=\"/page\""), "{rendered}");
         close_document(h).unwrap();
     }
     #[test]
@@ -917,5 +1020,123 @@ mod tests {
             })
             .collect::<HashMap<_, _>>();
         assert_eq!(descriptors, upstream);
+    }
+    #[test]
+    fn native_relation_and_text_are_lazy_stage_checked_operations() {
+        let h = handle("A `code` ![alt](/image) <b>raw</b>");
+        let bytes = find_kind(h, M::InlineCode as u8);
+        let id = read_matches(&bytes).unwrap()[0].id;
+        let parent = relation(h, &id.to_le_bytes()).unwrap();
+        assert_eq!(parent.len(), 9);
+        assert_eq!(parent[4], M::Paragraph as u8);
+        assert_eq!(get_u32(&parent, 5).unwrap(), 1);
+        let root = relation(h, &0u32.to_le_bytes()).unwrap();
+        assert_eq!(root, vec![255; 9]);
+        let text = |id: u32, flags: u32| {
+            String::from_utf8(
+                text_content(h, &[id.to_le_bytes(), flags.to_le_bytes()].concat()).unwrap(),
+            )
+            .unwrap()
+        };
+        assert_eq!(text(id, 3), "code");
+        assert!(text(0, 3).contains("alt") && text(0, 3).contains("<b>"));
+        assert!(!text(0, 0).contains("alt") && !text(0, 0).contains("<b>"));
+        assert!(relation(h, &u32::MAX.to_le_bytes()).is_err());
+        assert!(text_content(h, &[0u32.to_le_bytes(), 4u32.to_le_bytes()].concat()).is_err());
+        let removed = handle("A `gone`");
+        let matches = find_kind(removed, M::InlineCode as u8);
+        let gone = read_matches(&matches).unwrap()[0].id;
+        let mut command = vec![1]; // CMD_REMOVE
+        command.extend_from_slice(&gone.to_le_bytes());
+        apply_document(removed, &command).unwrap();
+        assert!(relation(removed, &gone.to_le_bytes()).is_err());
+        assert!(text_content(removed, &[gone.to_le_bytes(), 3u32.to_le_bytes()].concat()).is_err());
+        assert!(get_nodes(removed, &[1u32.to_le_bytes(), gone.to_le_bytes()].concat()).is_err());
+        close_document(removed).unwrap();
+        let hast = get_u32(&convert_document(h, &[]).unwrap(), 0).unwrap();
+        let raw = walk_document(hast, &[1, H::Raw as u8, 0, 0]).unwrap();
+        assert!(get_u32(&raw, 0).unwrap() > 0, "raw node identity retained");
+        let output = String::from_utf8(render_document(hast).unwrap()).unwrap();
+        assert!(
+            !output.contains("<b>") && output.contains("&lt;b"),
+            "{output}"
+        );
+        assert!(text_content(hast, &[0u32.to_le_bytes(), 2u32.to_le_bytes()].concat()).is_err());
+        assert!(
+            String::from_utf8(
+                text_content(hast, &[0u32.to_le_bytes(), 3u32.to_le_bytes()].concat()).unwrap()
+            )
+            .unwrap()
+            .contains("code")
+        );
+        close_document(hast).unwrap();
+        close_document(h).unwrap();
+        assert!(relation(h, &0u32.to_le_bytes()).is_err());
+    }
+    #[test]
+    fn element_tag_filter_and_wrap_are_native_wire_operations() {
+        let h = handle("One *emphasis* and **strong**");
+        let html = get_u32(&convert_document(h, &[]).unwrap(), 0).unwrap();
+        let subscription = [1, H::Element as u8, 1, 0, 2, 0, b'e', b'm'];
+        let matches = walk_document(html, &subscription).unwrap();
+        assert_eq!(get_u32(&matches, 0).unwrap(), 1);
+        let id = read_matches(&matches).unwrap()[0].id;
+        let mut wrap = vec![0x09];
+        wrap.extend_from_slice(&id.to_le_bytes());
+        wrap.push(0x14);
+        let mut ops = vec![1, H::Element as u8, 5, 15];
+        ops.extend_from_slice(&4u32.to_le_bytes());
+        ops.extend_from_slice(b"span");
+        ops.push(2);
+        wrap.extend_from_slice(&(ops.len() as u32).to_le_bytes());
+        wrap.extend_from_slice(&ops);
+        apply_document(html, &wrap).unwrap();
+        let rendered = String::from_utf8(render_document(html).unwrap()).unwrap();
+        assert!(
+            rendered.contains("<span><em>emphasis</em></span>"),
+            "{rendered}"
+        );
+        // An anchor beyond the original length is rejected by the official command reader.
+        wrap[1..5].copy_from_slice(&u32::MAX.to_le_bytes());
+        assert!(apply_document(html, &wrap).is_err());
+        assert_eq!(
+            String::from_utf8(render_document(html).unwrap()).unwrap(),
+            rendered
+        );
+        close_document(h).unwrap();
+        close_document(html).unwrap();
+    }
+    #[test]
+    fn frontmatter_reads_post_edit_native_root_data() {
+        let flags = Options::ENABLE_YAML_STYLE_METADATA_BLOCKS.bits()
+            | Options::ENABLE_PLUSES_DELIMITED_METADATA_BLOCKS.bits();
+        let h = get_u32(
+            &parse_document(b"---\ntitle: Example\n---\n\nArticle", flags).unwrap(),
+            0,
+        )
+        .unwrap();
+        let wire = frontmatter(h).unwrap();
+        assert_eq!(wire[0], 1);
+        assert_eq!(get_u32(&wire, 1).unwrap() as usize, wire.len() - 5);
+        assert_eq!(&wire[5..], b"title: Example");
+        let matched = find_kind(h, M::Yaml as u8);
+        let id = read_matches(&matched).unwrap()[0].id;
+        let mut command = vec![1];
+        command.extend_from_slice(&id.to_le_bytes());
+        apply_document(h, &command).unwrap();
+        assert_eq!(frontmatter(h).unwrap(), vec![0; 5]);
+        let html = get_u32(&convert_document(h, &[]).unwrap(), 0).unwrap();
+        assert!(frontmatter(html).is_err());
+        close_document(html).unwrap();
+        close_document(h).unwrap();
+        let h = get_u32(
+            &parse_document(b"+++\ntitle = \"Example\"\n+++\n", flags).unwrap(),
+            0,
+        )
+        .unwrap();
+        let wire = frontmatter(h).unwrap();
+        assert_eq!(wire[0], 2);
+        assert_eq!(&wire[5..], b"title = \"Example\"");
+        close_document(h).unwrap();
     }
 }

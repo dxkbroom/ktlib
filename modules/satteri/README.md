@@ -19,10 +19,8 @@ val stripInlineCode = defineMdastPlugin("strip-inline-code") {
     }
 }
 val markParagraph = defineHastPlugin("mark-paragraph") {
-    element { node, ctx ->
-        if (node.tagName == "p") {
-            ctx.replaceNode(node, node.copy(properties = mapOf("class" to "marked")))
-        }
+    element(setOf("p")) { node, ctx ->
+        ctx.setProperty(node, "className", HastProperty.Text("marked"))
     }
 }
 val processor = Satteri {
@@ -33,9 +31,17 @@ val ast: MdRoot = processor.markdownToMdast("Use `let` instead of `var`.")
 val html: String = processor.markdownToHtml("Use `let` instead of `var`.")
 ```
 
-`markdownToMdast`, `markdownToHast`, `markdownToHtml` and `hastToHtml` also have top-level convenience functions. `Satteri { parser { gfm { enabled = false } } }` selects CommonMark rather than GFM. `parse` returns the normalized pre-plugin tree. Visitor replacements are type-constrained, happen in deterministic left-to-right post-order, and are not revisited by the same plugin; later plugins see them. Multiple replacements or removal are supported. Plugins are ordinary Kotlin, not JavaScript or remark/rehype plugins. Matched nodes expose lazy, pass-scoped child lists; do not retain a visitor node outside its callback/pass. Call the explicit materialization methods for detached, long-lived Kotlin trees.
+`markdownToMdast`, `markdownToHast`, `markdownToHtml` and `hastToHtml` also have top-level convenience functions. `Satteri { parser { gfm { enabled = false } } }` selects CommonMark rather than GFM. `parse` returns the pre-plugin tree with native node identity preserved. Visitor replacements are type-constrained, happen in deterministic left-to-right post-order, and are not revisited by the same plugin; later plugins see them. The context queues multiple edits (field/property updates, child and sibling insertion, removal, wrapping, replacement), and supports native parent/index/text queries, diagnostics, and separate root before/after passes. Plugins are ordinary Kotlin, not JavaScript or remark/rehype plugins. Matched nodes expose lazy, pass-scoped child lists; do not retain a visitor node outside its callback/pass. Call the explicit materialization methods for detached, long-lived Kotlin trees.
 
-The typed model includes the basic Markdown nodes plus optional footnote, YAML/TOML frontmatter, math, directive, superscript/subscript, and description-list nodes. Reference definitions normalize to public link/image models; wikilinks and alerts follow the upstream ordinary link/image/blockquote representation. Opt-in source positions use UTF-16 offsets, and per-node upstream JSON data (including attributes) survives typed walks and replacements. This is not a whole-document JSON transfer. MDX/executable JSX is not supported.
+The typed model includes the basic Markdown nodes plus optional footnote, YAML/TOML frontmatter, math, directive, superscript/subscript, and description-list nodes. Reference definitions and reference links/images remain distinct nodes, table headers are visitable rows, and HAST properties preserve typed values. Custom nodes, HAST raw nodes, doctypes and template fragments retain native shape where supported; wikilinks and alerts follow the upstream ordinary link/image/blockquote representation. Opt-in source positions use UTF-16 offsets, and per-node upstream JSON data (including attributes) survives typed walks and replacements. This is not a whole-document JSON transfer. MDX/executable JSX is not supported.
+
+## Node and visitor reference
+
+- [Typed node reference](docs/node-reference.md): every currently exposed Kotlin node, properties, metadata, ownership and upstream mapping.
+- [Visitor and context reference](docs/visitor-reference.md): subscriptions, tag filters, root hooks, native edit/query methods, pass lifetimes, document data and diagnostics, examples, and explicit limitations.
+- [Visitor verification](docs/visitor-verification.md): real cross-platform, native ABI and integration results.
+
+`processor.compile(source, fileURL = "notes.md")` returns HTML, document data and diagnostics rather than HTML alone. Read-only traversal and native mutations use sparse queries; only explicit tree consumers materialize the entire arena. JavaScript-specific MDX execution, arbitrary JS function-valued options and unsafe raw HAST parsing are not part of this Kotlin API.
 
 ## Syntax and conversion configuration
 

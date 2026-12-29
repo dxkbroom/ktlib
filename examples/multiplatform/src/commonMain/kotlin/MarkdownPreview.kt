@@ -52,7 +52,9 @@ private val sampleMarkdown =
 
     > Native Compose renders structured nodes, not browser HTML.
 
-    [Sätteri inspiration](https://satteri.bruits.org/docs/)
+    [Sätteri inspiration][docs]
+
+    [docs]: https://satteri.bruits.org/docs/
     """
         .trimIndent()
 

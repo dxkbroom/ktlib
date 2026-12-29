@@ -3,6 +3,7 @@ package io.github.dxkbroom.satteri
 import io.github.dxkbroom.satteri.internal.ArenaBinding
 import io.github.dxkbroom.satteri.internal.NativeHastArena
 import io.github.dxkbroom.satteri.internal.NativeMdastArena
+import io.github.dxkbroom.satteri.internal.ParseFlags
 import io.github.dxkbroom.satteri.internal.nativeBinding
 
 /** Reusable Markdown processor backed by upstream Rust Satteri arenas. */
@@ -49,8 +50,19 @@ internal constructor(
         }
     }
 
-    private inline fun <T> withMdast(source: String, action: (NativeMdastArena) -> T): T {
-        val arena = NativeMdastArena.parse(input(source), flags, binding)
+    private fun trackedFlags(includeMdast: Boolean, includeHast: Boolean): Int {
+        val track =
+            (includeMdast && mdastPlugins.any { it.position }) ||
+                (includeHast && hastPlugins.any { it.position })
+        return if (track) flags and ParseFlags.SKIP_POSITIONS.inv() else flags
+    }
+
+    private inline fun <T> withMdast(
+        source: String,
+        parseFlags: Int = flags,
+        action: (NativeMdastArena) -> T,
+    ): T {
+        val arena = NativeMdastArena.parse(input(source), parseFlags, binding)
         return try {
             action(arena)
         } finally {
@@ -58,9 +70,13 @@ internal constructor(
         }
     }
 
-    private inline fun <T> withHast(source: String, action: (NativeHastArena) -> T): T =
-        withMdast(source) { mdast ->
-            val edits = mdast.applyPlugins(mdastPlugins, deferLast = true)
+    private inline fun <T> withHast(
+        source: String,
+        document: DocumentContext,
+        action: (NativeHastArena) -> T,
+    ): T =
+        withMdast(source, trackedFlags(true, true)) { mdast ->
+            val edits = mdast.applyPlugins(mdastPlugins, document, deferLast = true)
             val hast = mdast.convert(conversion, edits)
             try {
                 action(hast)
@@ -72,31 +88,63 @@ internal constructor(
     public fun parse(source: String): MdRoot = withMdast(source) { it.mdast() }
 
     public fun markdownToMdast(source: String): MdRoot =
-        withMdast(source) {
-            it.applyPlugins(mdastPlugins)
+        withMdast(source, trackedFlags(true, false)) {
+            it.applyPlugins(mdastPlugins, DocumentContext(source.removePrefix("\uFEFF")))
             it.mdast()
         }
 
-    public fun markdownToHast(source: String): HastRoot =
-        withHast(source) {
-            it.applyPlugins(hastPlugins)
+    public fun markdownToHast(source: String): HastRoot {
+        val document = DocumentContext(source.removePrefix("\uFEFF"))
+        return withHast(source, document) {
+            it.applyPlugins(hastPlugins, document)
             it.hast()
         }
+    }
 
-    public fun markdownToHtml(source: String): String {
+    public fun markdownToHtml(source: String): String =
+        render(source, DocumentContext(source.removePrefix("\uFEFF")))
+
+    /** Compile once, returning HTML, extracted frontmatter, shared data and visitor reports. */
+    public fun compile(
+        source: String,
+        fileURL: String? = null,
+        data: Map<String, Any?> = emptyMap(),
+    ): MarkdownResult {
+        val document = DocumentContext(source.removePrefix("\uFEFF"), fileURL, data.toMutableMap())
+        return withMdast(source, trackedFlags(true, true)) { mdast ->
+            // Rich compilation queries metadata after all MDAST edits. The simple HTML path
+            // continues to defer/fuse its final pass and never pays this extra crossing.
+            mdast.applyPlugins(mdastPlugins, document)
+            val frontmatter = mdast.frontmatter()
+            val html =
+                if (hastPlugins.isEmpty()) mdast.compile(conversion)
+                else {
+                    val hast = mdast.convert(conversion)
+                    try {
+                        val edits = hast.applyPlugins(hastPlugins, document, deferLast = true)
+                        hast.html(edits)
+                    } finally {
+                        hast.close()
+                    }
+                }
+            MarkdownResult(html, document.data.toMap(), document.diagnostics.toList(), frontmatter)
+        }
+    }
+
+    private fun render(source: String, document: DocumentContext): String {
         if (mdastPlugins.isEmpty() && hastPlugins.isEmpty()) {
             return binding
                 .parseRender(input(source), flags, conversion)
                 .decodeToString(throwOnInvalidSequence = true)
         }
         if (hastPlugins.isEmpty()) {
-            return withMdast(source) {
-                val edits = it.applyPlugins(mdastPlugins, deferLast = true)
+            return withMdast(source, trackedFlags(true, false)) {
+                val edits = it.applyPlugins(mdastPlugins, document, deferLast = true)
                 it.compile(conversion, edits)
             }
         }
-        return withHast(source) {
-            val edits = it.applyPlugins(hastPlugins, deferLast = true)
+        return withHast(source, document) {
+            val edits = it.applyPlugins(hastPlugins, document, deferLast = true)
             it.html(edits)
         }
     }
