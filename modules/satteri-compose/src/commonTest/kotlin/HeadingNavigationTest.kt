@@ -6,6 +6,8 @@ import io.github.dxkbroom.satteri.MdRoot
 import io.github.dxkbroom.satteri.MdText
 import io.github.dxkbroom.satteri.Satteri
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 
@@ -34,6 +36,9 @@ val HeadingNavigationTest by testSuite {
         val entry = HeadingOutline.from(root).entries.single()
         assertEquals("Café code and bold", entry.title)
         assertEquals("café-code-and-bold", entry.id)
+        val outline = HeadingOutline.from(root)
+        assertTrue(outline.matches(root))
+        assertFalse(outline.matches(root.copy()))
         val repeated = MdHeading(1, listOf(MdText("!")))
         val manuallyReused = HeadingOutline.from(MdRoot(listOf(repeated, repeated)))
         assertEquals(listOf("heading", "heading-2"), manuallyReused.entries.map { it.id })
