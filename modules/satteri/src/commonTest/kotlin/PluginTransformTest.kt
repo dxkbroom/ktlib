@@ -4,7 +4,8 @@ import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
-val PluginTransformTest by testSuite {
+// Public in-memory transforms are implemented in Kotlin and do not invoke upstream Satteri.
+val InMemoryPluginTransformTest by testSuite {
     test("nested descendants are visited before parents") {
         val root =
             MdRoot(
