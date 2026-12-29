@@ -166,3 +166,4 @@ second grammar oracle.
   unchanged. No production parser, renderer, plugin or packaging code was
   modified; no physical-device, Apple or new Compose browser run is claimed
   for this test-only revision.
+- Final five targeted Detekt syntax/type-aware tasks and Spotless check passed. Root metadata and JVM artifact were locally republished; the independent Maven-only published consumer passed 1/1 on Kotlin plugin invocation and mutation (42 Gradle tasks for lint/publication and three independent consumer tasks). No remote publication or production-code changes.
