@@ -4,9 +4,35 @@ private val scheme = Regex("^[A-Za-z][A-Za-z0-9+.-]*:")
 private val safeId = Regex("user-content-[A-Za-z0-9_-]+")
 private val tags =
     setOf(
-        "p", "h1", "h2", "h3", "h4", "h5", "h6", "blockquote", "ul", "ol", "li",
-        "pre", "code", "hr", "br", "strong", "em", "del", "a", "img", "table",
-        "thead", "tbody", "tr", "th", "td", "input", "span", "div",
+        "p",
+        "h1",
+        "h2",
+        "h3",
+        "h4",
+        "h5",
+        "h6",
+        "blockquote",
+        "ul",
+        "ol",
+        "li",
+        "pre",
+        "code",
+        "hr",
+        "br",
+        "strong",
+        "em",
+        "del",
+        "a",
+        "img",
+        "table",
+        "thead",
+        "tbody",
+        "tr",
+        "th",
+        "td",
+        "input",
+        "span",
+        "div",
     )
 private val voidTags = setOf("img", "hr", "br", "input")
 
@@ -17,11 +43,20 @@ fun safeUrl(url: String): String? {
     if (url.startsWith("//")) return null
     val prefix = scheme.find(url)?.value?.lowercase() ?: return url
     return when (prefix) {
-        "http:", "https:" -> {
+        "http:",
+        "https:" -> {
             val rest = url.substring(prefix.length)
-            if (rest.startsWith("//") &&
-                rest.drop(2).substringBefore('/').substringBefore('?').substringBefore('#').isNotEmpty()
-            ) url else null
+            if (
+                rest.startsWith("//") &&
+                    rest
+                        .drop(2)
+                        .substringBefore('/')
+                        .substringBefore('?')
+                        .substringBefore('#')
+                        .isNotEmpty()
+            )
+                url
+            else null
         }
         "mailto:" -> if (url.length > prefix.length) url else null
         else -> null
@@ -51,28 +86,51 @@ private fun block(node: MdBlock): HastNode =
         is MdBlockQuote -> element("blockquote", node.children.map(::block))
         is MdList -> {
             val props = buildMap {
-                if (node.ordered && node.start != null && node.start != 1) put("start", node.start.toString())
+                if (node.ordered && node.start != null && node.start != 1)
+                    put("start", node.start.toString())
                 if (node.items.any { it.checked != null }) put("className", "contains-task-list")
             }
-            element(if (node.ordered) "ol" else "ul", node.items.map { listItem(it, node.spread) }, props)
+            element(
+                if (node.ordered) "ol" else "ul",
+                node.items.map { listItem(it, node.spread) },
+                props,
+            )
         }
         is MdCode -> {
-            val props = node.language?.takeIf { it.isNotBlank() }
-                ?.let { mapOf("className" to "language-$it") } ?: emptyMap()
+            val props =
+                node.language
+                    ?.takeIf { it.isNotBlank() }
+                    ?.let { mapOf("className" to "language-$it") } ?: emptyMap()
             val body = if (node.value.isEmpty()) "" else node.value + "\n"
             element("pre", listOf(element("code", listOf(text(body)), props)))
         }
         MdThematicBreak -> element("hr")
         is MdRawHtml -> text(node.value)
         is MdTable -> {
-            val header = element("tr", node.headers.mapIndexed { index, cell ->
-                element("th", cell.children.map(::inlineNode), alignmentProps(node.alignments.getOrNull(index)))
-            })
-            val rows = node.rows.map { row ->
-                element("tr", row.cells.mapIndexed { index, cell ->
-                    element("td", cell.children.map(::inlineNode), alignmentProps(node.alignments.getOrNull(index)))
-                })
-            }
+            val header =
+                element(
+                    "tr",
+                    node.headers.mapIndexed { index, cell ->
+                        element(
+                            "th",
+                            cell.children.map(::inlineNode),
+                            alignmentProps(node.alignments.getOrNull(index)),
+                        )
+                    },
+                )
+            val rows =
+                node.rows.map { row ->
+                    element(
+                        "tr",
+                        row.cells.mapIndexed { index, cell ->
+                            element(
+                                "td",
+                                cell.children.map(::inlineNode),
+                                alignmentProps(node.alignments.getOrNull(index)),
+                            )
+                        },
+                    )
+                }
             element("table", listOf(element("thead", listOf(header)), element("tbody", rows)))
         }
     }
@@ -81,13 +139,18 @@ private fun alignmentProps(alignment: MdTableAlignment?): Map<String, String> =
     alignment?.let { mapOf("align" to it.name.lowercase()) } ?: emptyMap()
 
 private fun listItem(node: MdListItem, spread: Boolean): HastElement {
-    val check = node.checked?.let {
-        element("input", props = buildMap {
-            put("type", "checkbox")
-            put("disabled", "")
-            if (it) put("checked", "")
-        })
-    }
+    val check =
+        node.checked?.let {
+            element(
+                "input",
+                props =
+                    buildMap {
+                        put("type", "checkbox")
+                        put("disabled", "")
+                        if (it) put("checked", "")
+                    },
+            )
+        }
     val children = buildList {
         val loose = spread || node.spread
         for ((index, child) in node.children.withIndex()) {
@@ -110,7 +173,11 @@ private fun listItem(node: MdListItem, spread: Boolean): HastElement {
         }
         if (node.children.isEmpty() && check != null) add(check)
     }
-    return element("li", children, if (check == null) emptyMap() else mapOf("className" to "task-list-item"))
+    return element(
+        "li",
+        children,
+        if (check == null) emptyMap() else mapOf("className" to "task-list-item"),
+    )
 }
 
 private fun inlineNode(node: MdInline): HastNode =
@@ -120,15 +187,25 @@ private fun inlineNode(node: MdInline): HastNode =
         is MdEmphasis -> element("em", node.children.map(::inlineNode))
         is MdStrong -> element("strong", node.children.map(::inlineNode))
         is MdDelete -> element("del", node.children.map(::inlineNode))
-        is MdLink -> element("a", node.children.map(::inlineNode), buildMap {
-            safeUrl(node.url)?.let { put("href", it) }
-            node.title?.let { put("title", it) }
-        })
-        is MdImage -> element("img", props = buildMap {
-            imageUrl(node.url)?.let { put("src", it) }
-            put("alt", node.alt)
-            node.title?.let { put("title", it) }
-        })
+        is MdLink ->
+            element(
+                "a",
+                node.children.map(::inlineNode),
+                buildMap {
+                    safeUrl(node.url)?.let { put("href", it) }
+                    node.title?.let { put("title", it) }
+                },
+            )
+        is MdImage ->
+            element(
+                "img",
+                props =
+                    buildMap {
+                        imageUrl(node.url)?.let { put("src", it) }
+                        put("alt", node.alt)
+                        node.title?.let { put("title", it) }
+                    },
+            )
         MdBreak -> element("br")
         is MdInlineHtml -> text(node.value)
     }
@@ -180,7 +257,8 @@ private fun StringBuilder.appendNode(node: HastNode, depth: Int) {
 
 private fun allowedAttribute(tag: String, name: String, value: String): String? =
     when (name) {
-        "class", "title" -> value
+        "class",
+        "title" -> value
         "id" -> value.takeIf(safeId::matches)
         "href" -> if (tag == "a") safeUrl(value) else null
         "src" -> if (tag == "img") imageUrl(value) else null
@@ -189,8 +267,11 @@ private fun allowedAttribute(tag: String, name: String, value: String): String? 
         "type" -> value.takeIf { tag == "input" && value == "checkbox" }
         "checked" -> value.takeIf { tag == "input" && value in setOf("", "checked", "true") }
         "disabled" -> value.takeIf { tag == "input" }
-        "align" -> value.takeIf { tag in setOf("th", "td") && value in setOf("left", "center", "right") }
-        "colspan", "rowspan" -> value.toIntOrNull()?.takeIf { tag in setOf("th", "td") && it in 1..1000 }?.toString()
+        "align" ->
+            value.takeIf { tag in setOf("th", "td") && value in setOf("left", "center", "right") }
+        "colspan",
+        "rowspan" ->
+            value.toIntOrNull()?.takeIf { tag in setOf("th", "td") && it in 1..1000 }?.toString()
         else -> null
     }
 
@@ -205,7 +286,7 @@ private fun StringBuilder.appendEscaped(value: String) {
                 '\'' -> "&#39;"
                 '\u0000' -> "�"
                 else -> char.toString()
-            }
+            },
         )
     }
 }

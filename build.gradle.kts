@@ -31,7 +31,14 @@ spotless {
 }
 
 val publishedModules =
-    listOf(":modules:text", ":modules:measure", ":modules:android", ":modules:satteri", ":modules:satteri-compose", ":tooling:detekt-testballoon")
+    listOf(
+        ":modules:text",
+        ":modules:measure",
+        ":modules:android",
+        ":modules:satteri",
+        ":modules:satteri-compose",
+        ":tooling:detekt-testballoon",
+    )
 
 tasks.register("publishSmoke") {
     group = "publishing"

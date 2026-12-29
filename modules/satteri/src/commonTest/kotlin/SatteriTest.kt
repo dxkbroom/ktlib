@@ -17,9 +17,14 @@ val SatteriTest by testSuite {
         assertTrue(paragraph.children.any { it == MdInlineCode("code") })
     }
     test("reference definitions resolve to links and images before Kotlin visitors") {
-        val root = markdownToMdast("[Read][ref] ![Alt][ref]\n\n[ref]: https://example.com \"Title\"")
+        val root =
+            markdownToMdast("[Read][ref] ![Alt][ref]\n\n[ref]: https://example.com \"Title\"")
         val paragraph = assertIs<MdParagraph>(root.children.single())
-        assertTrue(paragraph.children.contains(MdLink("https://example.com", "Title", listOf(MdText("Read")))))
+        assertTrue(
+            paragraph.children.contains(
+                MdLink("https://example.com", "Title", listOf(MdText("Read"))),
+            ),
+        )
         assertTrue(paragraph.children.contains(MdImage("https://example.com", "Alt", "Title")))
     }
     test("GFM table, task item and deletion are parsed node types") {
@@ -29,22 +34,46 @@ val SatteriTest by testSuite {
         assertEquals(listOf(MdText("a")), table.rows.single().cells[0].children)
         val list = assertIs<MdList>(root.children[1])
         assertEquals(true, list.items.single().checked)
-        assertIs<MdDelete>(assertIs<MdParagraph>(list.items.single().children.single()).children.single())
+        assertIs<MdDelete>(
+            assertIs<MdParagraph>(list.items.single().children.single()).children.single(),
+        )
     }
     test("GFM configurable; code fences retain language and meta") {
         val processor = Satteri { gfm = false }
-        assertFalse(assertIs<MdParagraph>(processor.markdownToMdast("~~literal~~").children.single()).children.any { it is MdDelete })
-        val code = assertIs<MdCode>(markdownToMdast("```kotlin title\nval n = 1\n```").children.single())
+        assertFalse(
+            assertIs<MdParagraph>(processor.markdownToMdast("~~literal~~").children.single())
+                .children
+                .any { it is MdDelete },
+        )
+        val code =
+            assertIs<MdCode>(markdownToMdast("```kotlin title\nval n = 1\n```").children.single())
         assertEquals("kotlin", code.language)
         assertEquals("title", code.meta)
         assertEquals("val n = 1", code.value)
     }
     test("typed plugins affect Markdown then HTML stages") {
         val processor = Satteri {
-            mdast(defineMdastPlugin("strip-inline-code") { inlineCode { node, ctx -> ctx.replaceNode(node, MdText(node.value)) } })
-            hast(defineHastPlugin("mark-paragraph") { element { node, ctx -> if (node.tagName == "p") ctx.replaceNode(node, node.copy(properties = mapOf("class" to "marked"))) } })
+            mdast(
+                defineMdastPlugin("strip-inline-code") {
+                    inlineCode { node, ctx -> ctx.replaceNode(node, MdText(node.value)) }
+                },
+            )
+            hast(
+                defineHastPlugin("mark-paragraph") {
+                    element { node, ctx ->
+                        if (node.tagName == "p")
+                            ctx.replaceNode(
+                                node,
+                                node.copy(properties = mapOf("class" to "marked")),
+                            )
+                    }
+                },
+            )
         }
-        assertEquals("<p class=\"marked\">Use let instead of var.</p>", processor.markdownToHtml("Use `let` instead of `var`."))
+        assertEquals(
+            "<p class=\"marked\">Use let instead of var.</p>",
+            processor.markdownToHtml("Use `let` instead of `var`."),
+        )
         assertEquals("<p>Use <code>let</code>.</p>", markdownToHtml("Use `let`."))
     }
     test("raw source never executes; unsafe links do not survive serialization") {

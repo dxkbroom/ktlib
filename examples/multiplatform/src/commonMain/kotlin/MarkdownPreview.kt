@@ -21,10 +21,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.dxkbroom.satteri.MdText
 import io.github.dxkbroom.satteri.Satteri
-import io.github.dxkbroom.satteri.defineMdastPlugin
 import io.github.dxkbroom.satteri.compose.SatteriMarkdown
+import io.github.dxkbroom.satteri.defineMdastPlugin
 
-private val sampleMarkdown = """
+private val sampleMarkdown =
+    """
     ## A small Markdown document
 
     Convert **storage units** using the `formatBytes` function.
@@ -36,7 +37,8 @@ private val sampleMarkdown = """
     > The core parser has no Compose dependency.
 
     [Sätteri inspiration](https://satteri.bruits.org/docs/)
-""".trimIndent()
+    """
+        .trimIndent()
 
 @Composable
 internal fun MarkdownPreview(modifier: Modifier = Modifier) {
@@ -66,7 +68,8 @@ internal fun MarkdownPreview(modifier: Modifier = Modifier) {
                 Switch(
                     checked = stripCode,
                     onCheckedChange = { stripCode = it },
-                    modifier = Modifier.semantics { contentDescription = "Strip inline-code style" },
+                    modifier =
+                        Modifier.semantics { contentDescription = "Strip inline-code style" },
                 )
             }
             Text(

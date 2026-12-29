@@ -15,8 +15,13 @@ public class Satteri(configure: Configuration.() -> Unit = {}) {
         internal val mdastPlugins = mutableListOf<MdastPlugin>()
         internal val hastPlugins = mutableListOf<HastPlugin>()
 
-        public fun mdast(plugin: MdastPlugin) { mdastPlugins.add(plugin) }
-        public fun hast(plugin: HastPlugin) { hastPlugins.add(plugin) }
+        public fun mdast(plugin: MdastPlugin) {
+            mdastPlugins.add(plugin)
+        }
+
+        public fun hast(plugin: HastPlugin) {
+            hastPlugins.add(plugin)
+        }
     }
 
     /** Parse with Rust and normalize resolved reference definitions before Kotlin transforms. */
@@ -25,8 +30,12 @@ public class Satteri(configure: Configuration.() -> Unit = {}) {
         return decodeMdast(parseMdastJson(source, gfm))
     }
 
-    public fun markdownToMdast(source: String): MdRoot = applyMdastPlugins(parse(source), mdastPlugins)
-    public fun markdownToHast(source: String): HastRoot = applyHastPlugins(toHast(markdownToMdast(source)), hastPlugins)
+    public fun markdownToMdast(source: String): MdRoot =
+        applyMdastPlugins(parse(source), mdastPlugins)
+
+    public fun markdownToHast(source: String): HastRoot =
+        applyHastPlugins(toHast(markdownToMdast(source)), hastPlugins)
+
     public fun markdownToHtml(source: String): String = renderHtml(markdownToHast(source))
 
     public companion object {
@@ -36,6 +45,9 @@ public class Satteri(configure: Configuration.() -> Unit = {}) {
 }
 
 public fun markdownToMdast(source: String): MdRoot = Satteri.Default.markdownToMdast(source)
+
 public fun markdownToHast(source: String): HastRoot = Satteri.Default.markdownToHast(source)
+
 public fun markdownToHtml(source: String): String = Satteri.Default.markdownToHtml(source)
+
 public fun hastToHtml(root: HastRoot): String = renderHtml(root)

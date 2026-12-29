@@ -30,19 +30,22 @@ internal actual fun parseMdastJson(
     status.value = UInt.MAX_VALUE
 
     input.usePinned { pinned ->
-        val output = ktlib_satteri_parse(
-            pinned.addressOf(0).reinterpret(),
-            encoded.size.convert(),
-            if (gfm) 1u else 0u,
-            outputLength.ptr,
-            status.ptr,
-        )
+        val output =
+            ktlib_satteri_parse(
+                pinned.addressOf(0).reinterpret(),
+                encoded.size.convert(),
+                if (gfm) 1u else 0u,
+                outputLength.ptr,
+                status.ptr,
+            )
         checkNotNull(output) { "Satteri native bridge returned no result (status ${status.value})" }
         try {
             check(outputLength.value <= Int.MAX_VALUE.toULong()) { "Satteri result is too large" }
-            val value = output.reinterpret<ByteVar>()
-                .readBytes(outputLength.value.toInt())
-                .decodeToString(throwOnInvalidSequence = true)
+            val value =
+                output
+                    .reinterpret<ByteVar>()
+                    .readBytes(outputLength.value.toInt())
+                    .decodeToString(throwOnInvalidSequence = true)
             if (status.value != 0u) throw IllegalArgumentException(value)
             value
         } finally {

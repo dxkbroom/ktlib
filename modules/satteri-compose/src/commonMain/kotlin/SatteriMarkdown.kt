@@ -59,10 +59,10 @@ import io.github.dxkbroom.satteri.isSafeLink
 /**
  * Displays an already parsed and transformed MDAST document as native Compose UI.
  *
- * Links never open a browser automatically. When [onLinkClick] is supplied, it receives
- * ordinary relative, HTTP(S), mail or fragment destinations; executable schemes are
- * displayed as plain text. Raw HTML and code fences are literal, not executable content.
- * Images render their alternative text rather than fetching remote resources.
+ * Links never open a browser automatically. When [onLinkClick] is supplied, it receives ordinary
+ * relative, HTTP(S), mail or fragment destinations; executable schemes are displayed as plain text.
+ * Raw HTML and code fences are literal, not executable content. Images render their alternative
+ * text rather than fetching remote resources.
  */
 @Composable
 public fun SatteriMarkdown(
@@ -95,14 +95,15 @@ private fun MarkdownBlock(block: MdBlock, onLinkClick: ((String) -> Unit)?) {
     val typography = MaterialTheme.typography
     when (block) {
         is MdHeading -> {
-            val style = when (block.depth) {
-                1 -> typography.headlineLarge
-                2 -> typography.headlineMedium
-                3 -> typography.headlineSmall
-                4 -> typography.titleLarge
-                5 -> typography.titleMedium
-                else -> typography.titleSmall
-            }
+            val style =
+                when (block.depth) {
+                    1 -> typography.headlineLarge
+                    2 -> typography.headlineMedium
+                    3 -> typography.headlineSmall
+                    4 -> typography.titleLarge
+                    5 -> typography.titleMedium
+                    else -> typography.titleSmall
+                }
             InlineText(
                 block.children,
                 style.copy(fontWeight = FontWeight.SemiBold),
@@ -110,7 +111,8 @@ private fun MarkdownBlock(block: MdBlock, onLinkClick: ((String) -> Unit)?) {
                 onLinkClick,
             )
         }
-        is MdParagraph -> InlineText(block.children, typography.bodyLarge, onLinkClick = onLinkClick)
+        is MdParagraph ->
+            InlineText(block.children, typography.bodyLarge, onLinkClick = onLinkClick)
         is MdBlockQuote -> {
             Surface(
                 color = colors.surfaceVariant,
@@ -129,16 +131,20 @@ private fun MarkdownBlock(block: MdBlock, onLinkClick: ((String) -> Unit)?) {
         is MdList -> {
             Column(verticalArrangement = Arrangement.spacedBy(if (block.spread) 12.dp else 6.dp)) {
                 for ((index, item) in block.items.withIndex()) {
-                    val marker = when (item.checked) {
-                        true -> "☑"
-                        false -> "☐"
-                        null -> if (block.ordered) "${(block.start ?: 1).toLong() + index}." else "•"
-                    }
-                    val markerModifier = when (item.checked) {
-                        true -> Modifier.semantics { contentDescription = "Completed task" }
-                        false -> Modifier.semantics { contentDescription = "Incomplete task" }
-                        null -> Modifier
-                    }
+                    val marker =
+                        when (item.checked) {
+                            true -> "☑"
+                            false -> "☐"
+                            null ->
+                                if (block.ordered) "${(block.start ?: 1).toLong() + index}."
+                                else "•"
+                        }
+                    val markerModifier =
+                        when (item.checked) {
+                            true -> Modifier.semantics { contentDescription = "Completed task" }
+                            false -> Modifier.semantics { contentDescription = "Incomplete task" }
+                            null -> Modifier
+                        }
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         modifier = Modifier.fillMaxWidth(),
@@ -146,7 +152,8 @@ private fun MarkdownBlock(block: MdBlock, onLinkClick: ((String) -> Unit)?) {
                         Text(marker, modifier = markerModifier, style = typography.bodyLarge)
                         Column(
                             Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(if (item.spread) 12.dp else 6.dp),
+                            verticalArrangement =
+                                Arrangement.spacedBy(if (item.spread) 12.dp else 6.dp),
                         ) {
                             for (child in item.children) MarkdownBlock(child, onLinkClick)
                         }
@@ -182,12 +189,13 @@ private fun MarkdownTableRow(
 ) {
     Row(Modifier.fillMaxWidth()) {
         for ((index, cell) in cells.withIndex()) {
-            val alignment = when (alignments.getOrNull(index)) {
-                MdTableAlignment.Left -> TextAlign.Left
-                MdTableAlignment.Center -> TextAlign.Center
-                MdTableAlignment.Right -> TextAlign.Right
-                null -> TextAlign.Start
-            }
+            val alignment =
+                when (alignments.getOrNull(index)) {
+                    MdTableAlignment.Left -> TextAlign.Left
+                    MdTableAlignment.Center -> TextAlign.Center
+                    MdTableAlignment.Right -> TextAlign.Right
+                    null -> TextAlign.Start
+                }
             InlineText(
                 cell.children,
                 MaterialTheme.typography.bodyMedium.copy(
@@ -239,10 +247,13 @@ private fun AnnotatedString.Builder.appendInlines(
 ) {
     for (inline in children) {
         when (inline) {
-            is MdText -> append(inline.value.replace("\r\n", " ").replace('\n', ' ').replace('\r', ' '))
+            is MdText ->
+                append(inline.value.replace("\r\n", " ").replace('\n', ' ').replace('\r', ' '))
             MdBreak -> append('\n')
             is MdInlineCode ->
-                withStyle(SpanStyle(fontFamily = FontFamily.Monospace, background = codeBackground)) {
+                withStyle(
+                    SpanStyle(fontFamily = FontFamily.Monospace, background = codeBackground),
+                ) {
                     append(inline.value)
                 }
             is MdEmphasis ->
@@ -262,9 +273,14 @@ private fun AnnotatedString.Builder.appendInlines(
                     withLink(
                         LinkAnnotation.Clickable(
                             tag = inline.url,
-                            styles = TextLinkStyles(
-                                style = SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline),
-                            ),
+                            styles =
+                                TextLinkStyles(
+                                    style =
+                                        SpanStyle(
+                                            color = linkColor,
+                                            textDecoration = TextDecoration.Underline,
+                                        ),
+                                ),
                             linkInteractionListener = { onLinkClick(inline.url) },
                         ),
                     ) {
