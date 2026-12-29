@@ -6,7 +6,11 @@ import io.github.dxkbroom.satteri.*
  * Materializes the explicit upstream MDAR arena export, format version 1 with byte-unit remapped
  * string references. No visitor walk or lazy-node RPCs.
  */
-internal class RawArena(private val wire: ByteArray, private val hast: Boolean, private val positions: Boolean = false) {
+internal class RawArena(
+    private val wire: ByteArray,
+    private val hast: Boolean,
+    private val positions: Boolean = false,
+) {
     private fun word(at: Int): Int = WireReader(wire, at).u32()
 
     private fun byte(at: Int): Int = WireReader(wire, at).byte()
@@ -99,7 +103,6 @@ internal class RawArena(private val wire: ByteArray, private val hast: Boolean, 
         }
     }
 
-
     private val rawData by lazy {
         val count = word(56)
         val offset = word(60)
@@ -118,12 +121,13 @@ internal class RawArena(private val wire: ByteArray, private val hast: Boolean, 
         var units = 0
         while (at < sourceLength) {
             val lead = byte(poolBase + at)
-            val width = when {
-                lead < 0x80 -> 1
-                lead < 0xe0 -> 2
-                lead < 0xf0 -> 3
-                else -> 4
-            }
+            val width =
+                when {
+                    lead < 0x80 -> 1
+                    lead < 0xe0 -> 2
+                    lead < 0xf0 -> 3
+                    else -> 4
+                }
             require(at + width <= sourceLength)
             repeat(width) { result[at + it] = units }
             at += width
@@ -136,16 +140,20 @@ internal class RawArena(private val wire: ByteArray, private val hast: Boolean, 
     private fun metadata(id: Int): NodeMetadata {
         val at = nodeAt(id)
         val startLine = word(at + 20)
-        val position = if (positions && startLine > 0) SourcePosition(
-            SourcePoint(utf16Offsets[word(at + 12)], startLine, word(at + 24)),
-            SourcePoint(utf16Offsets[word(at + 16)], word(at + 28), word(at + 32)),
-        ) else null
+        val position =
+            if (positions && startLine > 0)
+                SourcePosition(
+                    SourcePoint(utf16Offsets[word(at + 12)], startLine, word(at + 24)),
+                    SourcePoint(utf16Offsets[word(at + 16)], word(at + 28), word(at + 32)),
+                )
+            else null
         return NodeMetadata(position, rawData[id])
     }
 
     fun materialize(): Any {
         require(type(0) == 0)
-        return if (hast) HastRoot(children(0).map { decodeHast(it, 1) }, metadata(0)) else MdRoot(blocks(0, 1), metadata(0))
+        return if (hast) HastRoot(children(0).map { decodeHast(it, 1) }, metadata(0))
+        else MdRoot(blocks(0, 1), metadata(0))
     }
 
     private fun blocks(id: Int, depth: Int): List<MdBlock> =
@@ -185,7 +193,10 @@ internal class RawArena(private val wire: ByteArray, private val hast: Boolean, 
             }
             7 -> {
                 val parent = word(nodeAt(id) + 8)
-                if (parent >= 0 && type(parent) in setOf(1, 2, 11, 12, 15, 17, 23, 24, 31, 32, 33, 34, 36)) {
+                if (
+                    parent >= 0 &&
+                        type(parent) in setOf(1, 2, 11, 12, 15, 17, 23, 24, 31, 32, 33, 34, 36)
+                ) {
                     MdInlineHtml(f.stringAt(0), m)
                 } else MdRawHtml(f.stringAt(0), m)
             }
@@ -228,10 +239,17 @@ internal class RawArena(private val wire: ByteArray, private val hast: Boolean, 
             26 -> MdToml(f.stringAt(0), m)
             27 -> MdMath(f.stringAt(8), f.stringAt(0).ifEmpty { null }, m)
             28 -> MdInlineMath(f.stringAt(8), m)
-            30, 31, 32 -> {
+            30,
+            31,
+            32 -> {
                 val count = f.intAt(8)
                 require(count >= 0 && count <= (f.length - 16).coerceAtLeast(0) / 16)
-                val attrs = buildMap { repeat(count) { val at = 16 + 16 * it; put(f.stringAt(at), f.stringAt(at + 8)) } }
+                val attrs = buildMap {
+                    repeat(count) {
+                        val at = 16 + 16 * it
+                        put(f.stringAt(at), f.stringAt(at + 8))
+                    }
+                }
                 when (type(id)) {
                     30 -> MdContainerDirective(f.stringAt(0), attrs, blocks(id, next), m)
                     31 -> MdLeafDirective(f.stringAt(0), attrs, inlines(id, next), m)
@@ -240,7 +258,11 @@ internal class RawArena(private val wire: ByteArray, private val hast: Boolean, 
             }
             33 -> MdSuperscript(inlines(id, next), m)
             34 -> MdSubscript(inlines(id, next), m)
-            35 -> MdDescriptionList(children(id).map { decodeMdast(it, next) as MdDescriptionItem }, m)
+            35 ->
+                MdDescriptionList(
+                    children(id).map { decodeMdast(it, next) as MdDescriptionItem },
+                    m,
+                )
             36 -> MdDescriptionTerm(inlines(id, next), m)
             37 -> MdDescriptionDetails(blocks(id, next), f.byteAt(0) != 0, m)
             else -> error("Unsupported materialized MDAST node type ${type(id)}")

@@ -49,13 +49,16 @@ internal val hastTypes: Map<KClass<*>, Int> =
     )
 
 internal data class MdastHandle(val value: Int)
+
 internal data class HastHandle(val value: Int)
 
-private fun decodeHandle(bytes: ByteArray): Int = WireReader(bytes).u32().also {
-    check(it != 0) { "Native arena returned an invalid handle" }
-}
+private fun decodeHandle(bytes: ByteArray): Int =
+    WireReader(bytes).u32().also {
+        check(it != 0) { "Native arena returned an invalid handle" }
+    }
 
-internal class NativeMdastArena private constructor(
+internal class NativeMdastArena
+private constructor(
     private val handle: MdastHandle,
     private val binding: ArenaBinding,
     private val positions: Boolean,
@@ -64,21 +67,30 @@ internal class NativeMdastArena private constructor(
 
     companion object {
         fun parse(source: ByteArray, flags: Int, binding: ArenaBinding): NativeMdastArena =
-            NativeMdastArena(MdastHandle(decodeHandle(binding.parse(source, flags))), binding, flags and ParseFlags.SKIP_POSITIONS == 0)
+            NativeMdastArena(
+                MdastHandle(decodeHandle(binding.parse(source, flags))),
+                binding,
+                flags and ParseFlags.SKIP_POSITIONS == 0,
+            )
     }
 
-    fun close() { binding.close(handle.value) }
+    fun close() {
+        binding.close(handle.value)
+    }
+
     fun mdast(): MdRoot = arena.materialize() as MdRoot
+
     fun applyPlugins(plugins: List<MdastPlugin>, deferLast: Boolean = false): ByteArray =
         arena.applyPlugins(plugins.map { it.visitors }, deferLast)
 
     fun compile(options: ByteArray, edits: ByteArray = ByteArray(0)): String =
         (if (edits.isEmpty()) binding.compile(handle.value, options)
-        else binding.applyCompile(handle.value, edits, options))
+            else binding.applyCompile(handle.value, edits, options))
             .decodeToString(throwOnInvalidSequence = true)
 
     fun convert(options: ByteArray, edits: ByteArray = ByteArray(0)): NativeHastArena {
-        val result = if (edits.isEmpty()) binding.convert(handle.value, options)
+        val result =
+            if (edits.isEmpty()) binding.convert(handle.value, options)
             else binding.applyConvert(handle.value, edits, options)
         return NativeHastArena(HastHandle(decodeHandle(result)), binding, positions)
     }
@@ -90,13 +102,19 @@ internal class NativeHastArena(
     positions: Boolean,
 ) {
     private val arena = NativeArena(handle.value, true, binding, positions)
-    fun close() { binding.close(handle.value) }
+
+    fun close() {
+        binding.close(handle.value)
+    }
+
     fun hast(): HastRoot = arena.materialize() as HastRoot
+
     fun applyPlugins(plugins: List<HastPlugin>, deferLast: Boolean = false): ByteArray =
         arena.applyPlugins(plugins.map { it.visitors }, deferLast)
 
     fun html(edits: ByteArray = ByteArray(0)): String =
-        (if (edits.isEmpty()) binding.render(handle.value) else binding.applyRender(handle.value, edits))
+        (if (edits.isEmpty()) binding.render(handle.value)
+            else binding.applyRender(handle.value, edits))
             .decodeToString(throwOnInvalidSequence = true)
 }
 
@@ -106,14 +124,18 @@ private class NativeArena(
     private val binding: ArenaBinding,
     private val positions: Boolean,
 ) {
-    private fun walk(types: List<Int>): ByteArray =
-        binding.walk(handle, subscriptions(types))
+    private fun walk(types: List<Int>): ByteArray = binding.walk(handle, subscriptions(types))
 
     private fun fetch(ids: List<Int>): ByteArray =
-        binding.getNodes(handle, WireWriter().apply {
-            u32(ids.size)
-            ids.forEach(::u32)
-        }.result())
+        binding.getNodes(
+            handle,
+            WireWriter()
+                .apply {
+                    u32(ids.size)
+                    ids.forEach(::u32)
+                }
+                .result(),
+        )
 
     fun materialize(): Any = RawArena(binding.materialize(handle), hast, positions).materialize()
 
@@ -169,7 +191,11 @@ private class NativeArena(
 
 private data class Record(val type: Int, val wire: ByteArray, val match: WalkMatch)
 
-private class Pass(private val hast: Boolean, private val positions: Boolean, private val fetch: (List<Int>) -> ByteArray) {
+private class Pass(
+    private val hast: Boolean,
+    private val positions: Boolean,
+    private val fetch: (List<Int>) -> ByteArray,
+) {
     private val records = mutableMapOf<Int, Record>()
     private val nodes = mutableMapOf<Int, Any>()
     val edits = mutableMapOf<Int, List<Any>>()
@@ -227,7 +253,12 @@ private class Pass(private val hast: Boolean, private val positions: Boolean, pr
     private inline fun <reified T : Any> children(refs: List<ChildRef>): List<T> {
         val readers = refs.flatMap { ref ->
             if (!hast && ref.type == 9) emptyList()
-            else edits[ref.id]?.map { value -> { value as T } } ?: listOf({ prefetch(refs); node(ref) as T })
+            else
+                edits[ref.id]?.map { value -> { value as T } }
+                    ?: listOf({
+                        prefetch(refs)
+                        node(ref) as T
+                    })
         }
         return object : AbstractList<T>() {
             override val size: Int
@@ -278,7 +309,13 @@ private class Pass(private val hast: Boolean, private val positions: Boolean, pr
             5 -> {
                 val start = d.u32()
                 val ordered = d.byte() != 0
-                MdList(ordered, if (ordered) start else null, children(p.children), d.byte() != 0, m)
+                MdList(
+                    ordered,
+                    if (ordered) start else null,
+                    children(p.children),
+                    d.byte() != 0,
+                    m,
+                )
             }
             6 -> {
                 val checked = d.byte()
@@ -291,7 +328,8 @@ private class Pass(private val hast: Boolean, private val positions: Boolean, pr
             }
             7 -> {
                 val content = d.str32()
-                if ((metadata and 127) in setOf(1, 2, 11, 12, 15, 17, 23, 24, 31, 32, 33, 34, 36)) MdInlineHtml(content, m)
+                if ((metadata and 127) in setOf(1, 2, 11, 12, 15, 17, 23, 24, 31, 32, 33, 34, 36))
+                    MdInlineHtml(content, m)
                 else MdRawHtml(content, m)
             }
             8 -> {
@@ -359,9 +397,14 @@ private class Pass(private val hast: Boolean, private val positions: Boolean, pr
             24 -> MdDelete(children(p.children), m)
             25 -> MdYaml(d.str32(), m)
             26 -> MdToml(d.str32(), m)
-            27 -> { val meta = d.str16().ifEmpty { null }; MdMath(d.str32(), meta, m) }
+            27 -> {
+                val meta = d.str16().ifEmpty { null }
+                MdMath(d.str32(), meta, m)
+            }
             28 -> MdInlineMath(d.str32(), m)
-            30, 31, 32 -> {
+            30,
+            31,
+            32 -> {
                 val name = d.str16()
                 val attrs = buildMap { repeat(d.u16()) { put(d.str16(), d.str16()) } }
                 when (type) {
@@ -424,15 +467,19 @@ private fun detached(node: Any): Any =
         is MdEmphasis -> node.copy(children = node.children.map { detached(it) as MdInline })
         is MdStrong -> node.copy(children = node.children.map { detached(it) as MdInline })
         is MdDelete -> node.copy(children = node.children.map { detached(it) as MdInline })
-        is MdFootnoteDefinition -> node.copy(children = node.children.map { detached(it) as MdBlock })
-        is MdContainerDirective -> node.copy(children = node.children.map { detached(it) as MdBlock })
+        is MdFootnoteDefinition ->
+            node.copy(children = node.children.map { detached(it) as MdBlock })
+        is MdContainerDirective ->
+            node.copy(children = node.children.map { detached(it) as MdBlock })
         is MdLeafDirective -> node.copy(children = node.children.map { detached(it) as MdInline })
         is MdTextDirective -> node.copy(children = node.children.map { detached(it) as MdInline })
         is MdSuperscript -> node.copy(children = node.children.map { detached(it) as MdInline })
         is MdSubscript -> node.copy(children = node.children.map { detached(it) as MdInline })
-        is MdDescriptionList -> node.copy(children = node.children.map { detached(it) as MdDescriptionItem })
+        is MdDescriptionList ->
+            node.copy(children = node.children.map { detached(it) as MdDescriptionItem })
         is MdDescriptionTerm -> node.copy(children = node.children.map { detached(it) as MdInline })
-        is MdDescriptionDetails -> node.copy(children = node.children.map { detached(it) as MdBlock })
+        is MdDescriptionDetails ->
+            node.copy(children = node.children.map { detached(it) as MdBlock })
         is HastRoot -> node.copy(children = node.children.map { detached(it) as HastNode })
         is HastElement -> node.copy(children = node.children.map { detached(it) as HastNode })
         else -> node

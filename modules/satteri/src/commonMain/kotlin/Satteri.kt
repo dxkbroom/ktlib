@@ -85,7 +85,9 @@ internal constructor(
 
     public fun markdownToHtml(source: String): String {
         if (mdastPlugins.isEmpty() && hastPlugins.isEmpty()) {
-            return binding.parseRender(input(source), flags, conversion).decodeToString(throwOnInvalidSequence = true)
+            return binding
+                .parseRender(input(source), flags, conversion)
+                .decodeToString(throwOnInvalidSequence = true)
         }
         if (hastPlugins.isEmpty()) {
             return withMdast(source) {

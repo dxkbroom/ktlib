@@ -25,7 +25,8 @@ internal fun callNative(
     val status = alloc<UIntVar>()
     length.value = 0uL
     status.value = UInt.MAX_VALUE
-    val output = checkNotNull(operation(length.ptr, status.ptr)) { "Satteri returned no native result" }
+    val output =
+        checkNotNull(operation(length.ptr, status.ptr)) { "Satteri returned no native result" }
     try {
         check(length.value <= Int.MAX_VALUE.toULong()) { "Satteri result is too large" }
         val bytes = output.reinterpret<ByteVar>().readBytes(length.value.toInt())

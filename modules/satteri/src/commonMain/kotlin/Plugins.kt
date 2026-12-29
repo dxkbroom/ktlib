@@ -146,11 +146,13 @@ class MdastPluginBuilder internal constructor() {
     fun descriptionList(handler: (MdDescriptionList, NodeTransformContext<MdBlock>) -> Unit) =
         visitors.add(MdDescriptionList::class, handler)
 
-    fun descriptionTerm(handler: (MdDescriptionTerm, NodeTransformContext<MdDescriptionItem>) -> Unit) =
-        visitors.add(MdDescriptionTerm::class, handler)
+    fun descriptionTerm(
+        handler: (MdDescriptionTerm, NodeTransformContext<MdDescriptionItem>) -> Unit,
+    ) = visitors.add(MdDescriptionTerm::class, handler)
 
-    fun descriptionDetails(handler: (MdDescriptionDetails, NodeTransformContext<MdDescriptionItem>) -> Unit) =
-        visitors.add(MdDescriptionDetails::class, handler)
+    fun descriptionDetails(
+        handler: (MdDescriptionDetails, NodeTransformContext<MdDescriptionItem>) -> Unit,
+    ) = visitors.add(MdDescriptionDetails::class, handler)
 
     internal fun build(name: String) = MdastPlugin(name, visitors.snapshot())
 }
@@ -207,7 +209,9 @@ private class MdastTraversal(private val visitors: Map<KClass<*>, (Any) -> List<
                 is MdContainerDirective -> node.copy(children = node.children.flatMap(::block))
                 is MdLeafDirective -> node.copy(children = node.children.flatMap(::inline))
                 is MdDescriptionList -> node.copy(children = node.children.flatMap(::description))
-                is MdYaml, is MdToml, is MdMath,
+                is MdYaml,
+                is MdToml,
+                is MdMath,
                 is MdCode,
                 is MdThematicBreak,
                 is MdRawHtml -> node
@@ -224,10 +228,12 @@ private class MdastTraversal(private val visitors: Map<KClass<*>, (Any) -> List<
         visitors.visit(node.copy(children = node.children.flatMap(::inline)))
 
     private fun description(node: MdDescriptionItem): List<MdDescriptionItem> =
-        visitors.visit(when (node) {
-            is MdDescriptionTerm -> node.copy(children = node.children.flatMap(::inline))
-            is MdDescriptionDetails -> node.copy(children = node.children.flatMap(::block))
-        })
+        visitors.visit(
+            when (node) {
+                is MdDescriptionTerm -> node.copy(children = node.children.flatMap(::inline))
+                is MdDescriptionDetails -> node.copy(children = node.children.flatMap(::block))
+            },
+        )
 
     private fun inline(node: MdInline): List<MdInline> =
         visitors.visit<MdInline>(
@@ -239,7 +245,8 @@ private class MdastTraversal(private val visitors: Map<KClass<*>, (Any) -> List<
                 is MdSuperscript -> node.copy(children = node.children.flatMap(::inline))
                 is MdSubscript -> node.copy(children = node.children.flatMap(::inline))
                 is MdTextDirective -> node.copy(children = node.children.flatMap(::inline))
-                is MdFootnoteReference, is MdInlineMath,
+                is MdFootnoteReference,
+                is MdInlineMath,
                 is MdText,
                 is MdInlineCode,
                 is MdImage,

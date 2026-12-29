@@ -70,19 +70,23 @@ abstract class GenerateSatteriBindings : DefaultTask() {
 
     private data class Operation(val name: String, val args: List<String>) {
         val kotlinName: String
-            get() = name.split('_').let { parts ->
-                parts.first() + parts.drop(1).joinToString("") { it.replaceFirstChar(Char::uppercaseChar) }
+            get() =
+                name.split('_').let { parts ->
+                    parts.first() +
+                        parts.drop(1).joinToString("") { it.replaceFirstChar(Char::uppercaseChar) }
+                }
+
+        fun signature(): String =
+            args.joinToString(", ") { arg ->
+                "$arg: " + if (arg == "input" || arg == "options") "ByteArray" else "Int"
             }
 
-        fun signature(): String = args.joinToString(", ") { arg ->
-            "$arg: " + if (arg == "input" || arg == "options") "ByteArray" else "Int"
-        }
-
         fun nativeCall(): String {
-            val arguments = args.flatMap { arg ->
-                if (arg == "input" || arg == "options") listOf("${arg}Ptr", "${arg}Len")
-                else listOf("$arg.toUInt()")
-            } + listOf("outLen", "status")
+            val arguments =
+                args.flatMap { arg ->
+                    if (arg == "input" || arg == "options") listOf("${arg}Ptr", "${arg}Len")
+                    else listOf("$arg.toUInt()")
+                } + listOf("outLen", "status")
             var expression = "ktlib_satteri_$name(${arguments.joinToString(", ")})"
             for (arg in args.asReversed().filter { it == "input" || it == "options" }) {
                 expression = "withNativeBytes($arg) { ${arg}Ptr, ${arg}Len -> $expression }"
@@ -93,80 +97,130 @@ abstract class GenerateSatteriBindings : DefaultTask() {
 
     @TaskAction
     fun generate() {
-        val operations = operationsFile.get().asFile.readLines()
-            .filter { it.isNotBlank() && !it.startsWith('#') }
-            .drop(1).map { line ->
-                val fields = line.split('\t', limit = 2)
-                val name = fields[0]
-                val args = fields.getOrElse(1) { "" }.split(Regex("[, ]+")).filter(String::isNotBlank)
-                require(name.matches(Regex("[a-z_]+")))
-                require(args.all { it in setOf("handle", "input", "flags", "options") } && args.distinct() == args)
-                Operation(name, args)
-            }
-        require(operations.isNotEmpty() && operations.map { it.name }.distinct().size == operations.size)
-        val flags = flagsFile.get().asFile.readLines()
-            .filter { it.isNotBlank() && !it.startsWith('#') }.drop(1).map { line ->
-                val (name, bit) = line.split('\t')
-                require(name.matches(Regex("[A-Z][A-Z0-9_]*")))
-                val value = bit.toInt()
-                require(value in 0..31)
-                "    const val $name: Int = ${1 shl value}"
-            }
-        val header = "// Generated from the Rust ABI descriptors. Do not edit.\npackage io.github.dxkbroom.satteri.internal\n\n"
+        val operations =
+            operationsFile
+                .get()
+                .asFile
+                .readLines()
+                .filter { it.isNotBlank() && !it.startsWith('#') }
+                .drop(1)
+                .map { line ->
+                    val fields = line.split('\t', limit = 2)
+                    val name = fields[0]
+                    val args =
+                        fields.getOrElse(1) { "" }.split(Regex("[, ]+")).filter(String::isNotBlank)
+                    require(name.matches(Regex("[a-z_]+")))
+                    require(
+                        args.all { it in setOf("handle", "input", "flags", "options") } &&
+                            args.distinct() == args,
+                    )
+                    Operation(name, args)
+                }
+        require(
+            operations.isNotEmpty() &&
+                operations.map { it.name }.distinct().size == operations.size,
+        )
+        val flags =
+            flagsFile
+                .get()
+                .asFile
+                .readLines()
+                .filter { it.isNotBlank() && !it.startsWith('#') }
+                .drop(1)
+                .map { line ->
+                    val (name, bit) = line.split('\t')
+                    require(name.matches(Regex("[A-Z][A-Z0-9_]*")))
+                    val value = bit.toInt()
+                    require(value in 0..31)
+                    "    const val $name: Int = ${1 shl value}"
+                }
+        val header =
+            "// Generated from the Rust ABI descriptors. Do not edit.\npackage io.github.dxkbroom.satteri.internal\n\n"
         fun write(sourceSet: String, content: String) {
             val dir = outputDirectory.dir(sourceSet).get().asFile
             dir.mkdirs()
             dir.resolve("SatteriBindings.kt").writeText(header + content + "\n")
         }
-        write("commonMain", buildString {
-            appendLine("internal interface ArenaBinding {")
-            operations.forEach { appendLine("    fun ${it.kotlinName}(${it.signature()}): ByteArray") }
-            appendLine("}")
-            appendLine()
-            appendLine("internal expect val nativeBinding: ArenaBinding")
-            appendLine()
-            appendLine("internal object ParseFlags {")
-            flags.forEach { appendLine(it) }
-            appendLine("}")
-        })
-        for (sourceSet in listOf("jvmMain", "androidMain")) {
-            write(sourceSet, buildString {
-                appendLine("internal object NativeSatteri {")
-                appendLine("    init { loadNativeSatteri() }")
-                operations.forEach { appendLine("    @JvmStatic external fun ${it.kotlinName}(${it.signature()}): ByteArray") }
-                appendLine("}")
-                appendLine()
-                appendLine("internal actual val nativeBinding: ArenaBinding = object : ArenaBinding {")
+        write(
+            "commonMain",
+            buildString {
+                appendLine("internal interface ArenaBinding {")
                 operations.forEach {
-                    appendLine("    override fun ${it.kotlinName}(${it.signature()}): ByteArray = NativeSatteri.${it.kotlinName}(${it.args.joinToString(", ")})")
+                    appendLine("    fun ${it.kotlinName}(${it.signature()}): ByteArray")
                 }
                 appendLine("}")
-            })
+                appendLine()
+                appendLine("internal expect val nativeBinding: ArenaBinding")
+                appendLine()
+                appendLine("internal object ParseFlags {")
+                flags.forEach { appendLine(it) }
+                appendLine("}")
+            },
+        )
+        for (sourceSet in listOf("jvmMain", "androidMain")) {
+            write(
+                sourceSet,
+                buildString {
+                    appendLine("internal object NativeSatteri {")
+                    appendLine("    init { loadNativeSatteri() }")
+                    operations.forEach {
+                        appendLine(
+                            "    @JvmStatic external fun ${it.kotlinName}(${it.signature()}): ByteArray",
+                        )
+                    }
+                    appendLine("}")
+                    appendLine()
+                    appendLine(
+                        "internal actual val nativeBinding: ArenaBinding = object : ArenaBinding {",
+                    )
+                    operations.forEach {
+                        appendLine(
+                            "    override fun ${it.kotlinName}(${it.signature()}): ByteArray = NativeSatteri.${it.kotlinName}(${it.args.joinToString(", ")})",
+                        )
+                    }
+                    appendLine("}")
+                },
+            )
         }
-        write("nativeBridge", buildString {
-            operations.forEach { appendLine("import io.github.dxkbroom.satteri.internal.cinterop.ktlib_satteri_${it.name}") }
-            appendLine("import kotlinx.cinterop.ExperimentalForeignApi")
-            appendLine()
-            appendLine("@OptIn(ExperimentalForeignApi::class)")
-            appendLine("internal actual val nativeBinding: ArenaBinding = object : ArenaBinding {")
-            operations.forEach {
-                appendLine("    override fun ${it.kotlinName}(${it.signature()}): ByteArray = ${it.nativeCall()}")
-            }
-            appendLine("}")
-        })
+        write(
+            "nativeBridge",
+            buildString {
+                operations.forEach {
+                    appendLine(
+                        "import io.github.dxkbroom.satteri.internal.cinterop.ktlib_satteri_${it.name}",
+                    )
+                }
+                appendLine("import kotlinx.cinterop.ExperimentalForeignApi")
+                appendLine()
+                appendLine("@OptIn(ExperimentalForeignApi::class)")
+                appendLine(
+                    "internal actual val nativeBinding: ArenaBinding = object : ArenaBinding {",
+                )
+                operations.forEach {
+                    appendLine(
+                        "    override fun ${it.kotlinName}(${it.signature()}): ByteArray = ${it.nativeCall()}",
+                    )
+                }
+                appendLine("}")
+            },
+        )
     }
 }
 
-val generateSatteriBindings = tasks.register<GenerateSatteriBindings>("generateSatteriBindings") {
-    operationsFile.set(layout.projectDirectory.file("rust/operations.tsv"))
-    flagsFile.set(layout.projectDirectory.file("rust/parse-options.tsv"))
-    outputDirectory.set(layout.buildDirectory.dir("generated/satteriBindings"))
-}
+val generateSatteriBindings =
+    tasks.register<GenerateSatteriBindings>("generateSatteriBindings") {
+        operationsFile.set(layout.projectDirectory.file("rust/operations.tsv"))
+        flagsFile.set(layout.projectDirectory.file("rust/parse-options.tsv"))
+        outputDirectory.set(layout.buildDirectory.dir("generated/satteriBindings"))
+    }
 
 kotlin {
     for (name in listOf("commonMain", "jvmMain", "androidMain")) {
         sourceSets.named(name) {
-            kotlin.srcDir(generateSatteriBindings.flatMap { it.outputDirectory }.map { it.dir(name) })
+            kotlin.srcDir(
+                files(layout.buildDirectory.dir("generated/satteriBindings/$name"))
+                    .builtBy(generateSatteriBindings),
+            )
         }
     }
 }
@@ -186,7 +240,10 @@ rust {
         definitionFile = layout.projectDirectory.file("src/nativeInterop/cinterop/satteri.def")
         includeDirectories.from(layout.projectDirectory.dir("rust/include"))
         bindingsSource.from(layout.projectDirectory.dir("src/nativeBridge/kotlin"))
-        bindingsSource.from(generateSatteriBindings.flatMap { it.outputDirectory }.map { it.dir("nativeBridge") })
+        bindingsSource.from(
+            files(layout.buildDirectory.dir("generated/satteriBindings/nativeBridge"))
+                .builtBy(generateSatteriBindings),
+        )
     }
     web {}
 }
@@ -234,33 +291,44 @@ abstract class GenerateSatteriWebBridge : DefaultTask() {
         require('$' !in bridge && tripleQuote !in bridge)
         val rows = operationsFile.get().asFile.readLines()
         require(rows.firstOrNull() == "name\targs") { "Invalid Satteri operations header" }
-        val operations = rows.drop(1).filter { it.isNotBlank() }.map { row ->
-            val (name, arguments) = row.split('\t').also { require(it.size == 2) }
-            require(name.matches(Regex("[a-z]+(?:_[a-z]+)*")))
-            val kotlinName = name.split('_').let { segments ->
-                segments.first() + segments.drop(1).joinToString("") { it.replaceFirstChar(Char::uppercase) }
-            }
-            val args = arguments.split(',')
-            require(args.all { it in setOf("input", "options", "handle", "flags") })
-            require(args.size == args.distinct().size)
-            Triple(name, kotlinName, args)
-        }
+        val operations =
+            rows
+                .drop(1)
+                .filter { it.isNotBlank() }
+                .map { row ->
+                    val (name, arguments) = row.split('\t').also { require(it.size == 2) }
+                    require(name.matches(Regex("[a-z]+(?:_[a-z]+)*")))
+                    val kotlinName =
+                        name.split('_').let { segments ->
+                            segments.first() +
+                                segments.drop(1).joinToString("") {
+                                    it.replaceFirstChar(Char::uppercase)
+                                }
+                        }
+                    val args = arguments.split(',')
+                    require(args.all { it in setOf("input", "options", "handle", "flags") })
+                    require(args.size == args.distinct().size)
+                    Triple(name, kotlinName, args)
+                }
         require(operations.map { it.first }.distinct().size == operations.size)
-        val descriptors = operations.joinToString(",", "[", "]") { (name, kotlinName, args) ->
-            "[\"$name\",\"$kotlinName\",${args.joinToString(",", "[", "]") { "\"$it\"" }}]"
-        }
+        val descriptors =
+            operations.joinToString(",", "[", "]") { (name, kotlinName, args) ->
+                "[\"$name\",\"$kotlinName\",${args.joinToString(",", "[", "]") { "\"$it\"" }}]"
+            }
         fun isBytes(arg: String) = arg == "input" || arg == "options"
-        fun parameters(args: List<String>, byteType: String) = args.joinToString(", ") {
-            "$it: ${if (isBytes(it)) byteType else "Int"}"
-        }
+        fun parameters(args: List<String>, byteType: String) =
+            args.joinToString(", ") {
+                "$it: ${if (isBytes(it)) byteType else "Int"}"
+            }
         val chunks = Base64.getEncoder().encodeToString(bytes).chunked(8192)
         val encoded = chunks.joinToString(",\n") { "    \"$it\"" }
         for ((sourceSet, type) in listOf("jsMain" to "dynamic", "wasmJsMain" to "JsAny")) {
             val destination = outputDirectory.dir(sourceSet).get().asFile
             destination.mkdirs()
             val isJs = sourceSet == "jsMain"
-            val functions = if (isJs) {
-                """
+            val functions =
+                if (isJs) {
+                    """
                 private fun createParser(base64: String): dynamic {
                     val factory: dynamic = js($tripleQuote$bridge$tripleQuote)
                     return factory(base64, js($tripleQuote$descriptors$tripleQuote))
@@ -275,9 +343,10 @@ abstract class GenerateSatteriWebBridge : DefaultTask() {
                     2 -> throw IllegalStateException(result.message as String)
                     else -> error("Invalid Satteri bridge response")
                 }
-                """.trimIndent()
-            } else {
                 """
+                        .trimIndent()
+                } else {
+                    """
                 private fun createParser(base64: String): JsAny =
                     js($tripleQuote$bridge(base64, $descriptors)$tripleQuote)
 
@@ -304,22 +373,29 @@ abstract class GenerateSatteriWebBridge : DefaultTask() {
                     2 -> throw IllegalStateException(message(result))
                     else -> error("Invalid Satteri bridge response")
                 }
-                """.trimIndent() + "\n\n" + operations.joinToString("\n\n") { (_, kotlinName, args) ->
-                    val invoke = "invoke" + kotlinName.replaceFirstChar(Char::uppercase)
-                    "private fun $invoke(parser: JsAny, ${parameters(args, "JsAny")}): JsAny =\n" +
-                        "    js(\"parser.$kotlinName(${args.joinToString(", ")})\")"
-                }
-            }
-            val implementations = operations.joinToString("\n\n") { (_, kotlinName, args) ->
-                val invoke = if (isJs) {
-                    "parser.$kotlinName(${args.joinToString(", ")})"
-                } else {
-                    "invoke${kotlinName.replaceFirstChar(Char::uppercase)}(parser, ${args.joinToString(", ") { if (isBytes(it)) "$it.toJsBytes()" else it }})"
-                }
-                "    override fun $kotlinName(${parameters(args, "ByteArray")}): ByteArray =\n        unpack($invoke)"
-            }
-            destination.resolve("SatteriWebBridge.kt").writeText(
                 """
+                        .trimIndent() +
+                        "\n\n" +
+                        operations.joinToString("\n\n") { (_, kotlinName, args) ->
+                            val invoke = "invoke" + kotlinName.replaceFirstChar(Char::uppercase)
+                            "private fun $invoke(parser: JsAny, ${parameters(args, "JsAny")}): JsAny =\n" +
+                                "    js(\"parser.$kotlinName(${args.joinToString(", ")})\")"
+                        }
+                }
+            val implementations =
+                operations.joinToString("\n\n") { (_, kotlinName, args) ->
+                    val invoke =
+                        if (isJs) {
+                            "parser.$kotlinName(${args.joinToString(", ")})"
+                        } else {
+                            "invoke${kotlinName.replaceFirstChar(Char::uppercase)}(parser, ${args.joinToString(", ") { if (isBytes(it)) "$it.toJsBytes()" else it }})"
+                        }
+                    "    override fun $kotlinName(${parameters(args, "ByteArray")}): ByteArray =\n        unpack($invoke)"
+                }
+            destination
+                .resolve("SatteriWebBridge.kt")
+                .writeText(
+                    """
                 package io.github.dxkbroom.satteri.internal
 
                 $functions
@@ -333,8 +409,9 @@ abstract class GenerateSatteriWebBridge : DefaultTask() {
                 internal actual val nativeBinding: ArenaBinding = object : ArenaBinding {
                 $implementations
                 }
-                """.trimIndent(),
-            )
+                """
+                        .trimIndent(),
+                )
         }
     }
 }

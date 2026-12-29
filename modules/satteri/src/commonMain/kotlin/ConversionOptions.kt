@@ -9,10 +9,13 @@ public class ConversionOptions {
     public var footnoteBackContent: String = "↩"
     public var footnoteBackLabel: String = "Back to reference {reference}"
 
-    internal fun encode(): ByteArray = WireWriter().apply {
-        string(clobberPrefix)
-        string(footnoteLabel)
-        string(footnoteBackContent)
-        string(footnoteBackLabel)
-    }.result()
+    internal fun encode(): ByteArray =
+        WireWriter()
+            .apply {
+                string(clobberPrefix)
+                string(footnoteLabel)
+                string(footnoteBackContent)
+                string(footnoteBackLabel)
+            }
+            .result()
 }

@@ -23,19 +23,31 @@ val NativePipelineTest by testSuite {
 
     test("MDAST-only pipeline compiles without a HAST handle") {
         val ops = mutableListOf<String>()
-        val edited = Satteri({
-            mdast(defineMdastPlugin("edit") {
-                text { node, context -> context.replaceNode(node, MdText("edited")) }
-            })
-        }, recordingBinding(ops))
+        val edited =
+            Satteri(
+                {
+                    mdast(
+                        defineMdastPlugin("edit") {
+                            text { node, context -> context.replaceNode(node, MdText("edited")) }
+                        },
+                    )
+                },
+                recordingBinding(ops),
+            )
         assertContains(edited.markdownToHtml("original"), "<p>edited</p>")
         assertEquals(listOf("parse", "walk", "applyCompile", "close"), ops)
         ops.clear()
-        val unchanged = Satteri({
-            mdast(defineMdastPlugin("observe") {
-                text { node, _ -> assertEquals("original", node.value) }
-            })
-        }, recordingBinding(ops))
+        val unchanged =
+            Satteri(
+                {
+                    mdast(
+                        defineMdastPlugin("observe") {
+                            text { node, _ -> assertEquals("original", node.value) }
+                        },
+                    )
+                },
+                recordingBinding(ops),
+            )
         assertContains(unchanged.markdownToHtml("original"), "<p>original</p>")
         assertEquals(listOf("parse", "walk", "compile", "close"), ops)
     }
@@ -79,15 +91,21 @@ val NativePipelineTest by testSuite {
 
     test("lazy sibling reads use one batched request") {
         val ops = mutableListOf<String>()
-        val processor = Satteri({
-            mdast(defineMdastPlugin("siblings") {
-                heading { node, _ ->
-                    assertEquals(3, node.children.size)
-                    assertEquals(MdText("hello "), node.children[0])
-                    assertEquals(MdText(" world"), node.children[2])
-                }
-            })
-        }, recordingBinding(ops))
+        val processor =
+            Satteri(
+                {
+                    mdast(
+                        defineMdastPlugin("siblings") {
+                            heading { node, _ ->
+                                assertEquals(3, node.children.size)
+                                assertEquals(MdText("hello "), node.children[0])
+                                assertEquals(MdText(" world"), node.children[2])
+                            }
+                        },
+                    )
+                },
+                recordingBinding(ops),
+            )
         processor.markdownToHtml("## hello **bright** world")
         assertEquals(1, ops.count { it == "getNodes" })
     }
@@ -175,42 +193,67 @@ val NativePipelineTest by testSuite {
 internal fun recordingBinding(ops: MutableList<String>): ArenaBinding =
     object : ArenaBinding by nativeBinding {
         override fun parse(input: ByteArray, flags: Int): ByteArray {
-            ops.add("parse"); return nativeBinding.parse(input, flags)
+            ops.add("parse")
+            return nativeBinding.parse(input, flags)
         }
+
         override fun close(handle: Int): ByteArray {
-            ops.add("close"); return nativeBinding.close(handle)
+            ops.add("close")
+            return nativeBinding.close(handle)
         }
+
         override fun walk(handle: Int, input: ByteArray): ByteArray {
-            ops.add("walk"); return nativeBinding.walk(handle, input)
+            ops.add("walk")
+            return nativeBinding.walk(handle, input)
         }
+
         override fun getNodes(handle: Int, input: ByteArray): ByteArray {
-            ops.add("getNodes"); return nativeBinding.getNodes(handle, input)
+            ops.add("getNodes")
+            return nativeBinding.getNodes(handle, input)
         }
+
         override fun apply(handle: Int, input: ByteArray): ByteArray {
-            ops.add("apply"); return nativeBinding.apply(handle, input)
+            ops.add("apply")
+            return nativeBinding.apply(handle, input)
         }
+
         override fun compile(handle: Int, options: ByteArray): ByteArray {
-            ops.add("compile"); return nativeBinding.compile(handle, options)
+            ops.add("compile")
+            return nativeBinding.compile(handle, options)
         }
+
         override fun applyCompile(handle: Int, input: ByteArray, options: ByteArray): ByteArray {
-            ops.add("applyCompile"); return nativeBinding.applyCompile(handle, input, options)
+            ops.add("applyCompile")
+            return nativeBinding.applyCompile(handle, input, options)
         }
+
         override fun convert(handle: Int, options: ByteArray): ByteArray {
-            ops.add("convert"); return nativeBinding.convert(handle, options)
+            ops.add("convert")
+            return nativeBinding.convert(handle, options)
         }
+
         override fun render(handle: Int): ByteArray {
-            ops.add("render"); return nativeBinding.render(handle)
+            ops.add("render")
+            return nativeBinding.render(handle)
         }
+
         override fun applyConvert(handle: Int, input: ByteArray, options: ByteArray): ByteArray {
-            ops.add("applyConvert"); return nativeBinding.applyConvert(handle,input,options)
+            ops.add("applyConvert")
+            return nativeBinding.applyConvert(handle, input, options)
         }
+
         override fun applyRender(handle: Int, input: ByteArray): ByteArray {
-            ops.add("applyRender"); return nativeBinding.applyRender(handle,input)
+            ops.add("applyRender")
+            return nativeBinding.applyRender(handle, input)
         }
+
         override fun materialize(handle: Int): ByteArray {
-            ops.add("materialize"); return nativeBinding.materialize(handle)
+            ops.add("materialize")
+            return nativeBinding.materialize(handle)
         }
+
         override fun parseRender(input: ByteArray, flags: Int, options: ByteArray): ByteArray {
-            ops.add("parseRender"); return nativeBinding.parseRender(input,flags,options)
+            ops.add("parseRender")
+            return nativeBinding.parseRender(input, flags, options)
         }
     }

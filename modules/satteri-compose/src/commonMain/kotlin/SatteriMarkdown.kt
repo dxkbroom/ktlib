@@ -194,33 +194,39 @@ private fun MarkdownBlock(block: MdBlock, onLinkClick: ((String) -> Unit)?) {
         is MdYaml -> LabeledBlock("YAML metadata") { LiteralBlock(block.value) }
         is MdToml -> LabeledBlock("TOML metadata") { LiteralBlock(block.value) }
         is MdMath -> LabeledBlock("Math source") { LiteralBlock(block.value) }
-        is MdFootnoteDefinition -> LabeledBlock("Footnote [${block.label}]") {
-            for (child in block.children) MarkdownBlock(child, onLinkClick)
-        }
-        is MdContainerDirective -> LabeledBlock(directiveLabel(block.name, block.attributes)) {
-            for (child in block.children) MarkdownBlock(child, onLinkClick)
-        }
-        is MdLeafDirective -> LabeledBlock(directiveLabel(block.name, block.attributes)) {
-            InlineText(block.children, typography.bodyLarge, onLinkClick = onLinkClick)
-        }
-        is MdDescriptionList -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            for (item in block.children) {
-                when (item) {
-                    is MdDescriptionTerm ->
-                        InlineText(
-                            item.children,
-                            typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
-                            onLinkClick = onLinkClick,
-                        )
-                    is MdDescriptionDetails -> Column(
-                        modifier = Modifier.padding(start = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(if (item.spread) 12.dp else 6.dp),
-                    ) {
-                        for (child in item.children) MarkdownBlock(child, onLinkClick)
+        is MdFootnoteDefinition ->
+            LabeledBlock("Footnote [${block.label}]") {
+                for (child in block.children) MarkdownBlock(child, onLinkClick)
+            }
+        is MdContainerDirective ->
+            LabeledBlock(directiveLabel(block.name, block.attributes)) {
+                for (child in block.children) MarkdownBlock(child, onLinkClick)
+            }
+        is MdLeafDirective ->
+            LabeledBlock(directiveLabel(block.name, block.attributes)) {
+                InlineText(block.children, typography.bodyLarge, onLinkClick = onLinkClick)
+            }
+        is MdDescriptionList ->
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                for (item in block.children) {
+                    when (item) {
+                        is MdDescriptionTerm ->
+                            InlineText(
+                                item.children,
+                                typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+                                onLinkClick = onLinkClick,
+                            )
+                        is MdDescriptionDetails ->
+                            Column(
+                                modifier = Modifier.padding(start = 16.dp),
+                                verticalArrangement =
+                                    Arrangement.spacedBy(if (item.spread) 12.dp else 6.dp),
+                            ) {
+                                for (child in item.children) MarkdownBlock(child, onLinkClick)
+                            }
                     }
                 }
             }
-        }
     }
 }
 
@@ -375,26 +381,30 @@ private fun AnnotatedString.Builder.appendInlines(
             }
             is MdImage -> append(inline.alt.ifBlank { "Image" })
             is MdInlineHtml -> append(inline.value)
-            is MdInlineMath -> withStyle(
-                SpanStyle(fontFamily = FontFamily.Monospace, background = codeBackground),
-            ) {
-                append(inline.value)
-            }
-            is MdFootnoteReference -> withStyle(
-                SpanStyle(baselineShift = BaselineShift.Superscript, fontSize = 0.75.em),
-            ) {
-                append("[${inline.label}]")
-            }
-            is MdSuperscript -> withStyle(
-                SpanStyle(baselineShift = BaselineShift.Superscript, fontSize = 0.75.em),
-            ) {
-                appendInlines(inline.children, linkColor, codeBackground, onLinkClick)
-            }
-            is MdSubscript -> withStyle(
-                SpanStyle(baselineShift = BaselineShift.Subscript, fontSize = 0.75.em),
-            ) {
-                appendInlines(inline.children, linkColor, codeBackground, onLinkClick)
-            }
+            is MdInlineMath ->
+                withStyle(
+                    SpanStyle(fontFamily = FontFamily.Monospace, background = codeBackground),
+                ) {
+                    append(inline.value)
+                }
+            is MdFootnoteReference ->
+                withStyle(
+                    SpanStyle(baselineShift = BaselineShift.Superscript, fontSize = 0.75.em),
+                ) {
+                    append("[${inline.label}]")
+                }
+            is MdSuperscript ->
+                withStyle(
+                    SpanStyle(baselineShift = BaselineShift.Superscript, fontSize = 0.75.em),
+                ) {
+                    appendInlines(inline.children, linkColor, codeBackground, onLinkClick)
+                }
+            is MdSubscript ->
+                withStyle(
+                    SpanStyle(baselineShift = BaselineShift.Subscript, fontSize = 0.75.em),
+                ) {
+                    appendInlines(inline.children, linkColor, codeBackground, onLinkClick)
+                }
             is MdTextDirective -> {
                 withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) {
                     append(directiveLabel(inline.name, inline.attributes))

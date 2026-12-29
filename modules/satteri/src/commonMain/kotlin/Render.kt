@@ -36,7 +36,13 @@ private val tags =
         "td",
         "input",
         "span",
-        "div", "sup", "sub", "dl", "dt", "dd", "section",
+        "div",
+        "sup",
+        "sub",
+        "dl",
+        "dt",
+        "dd",
+        "section",
     )
 private val voidTags = setOf("img", "hr", "br", "input")
 
@@ -89,14 +95,22 @@ private fun HastNode.withMetadata(metadata: NodeMetadata): HastNode =
         is HastComment -> copy(metadata = metadata)
         is HastElement -> {
             val attrs = metadata.data?.get("hProperties") as? JsonObject
-            val propertiesFromData = attrs.orEmpty().mapNotNull { (key, value) ->
-                val string = when (value) {
-                    is JsonPrimitive -> value.content
-                    is JsonArray -> value.mapNotNull { (it as? JsonPrimitive)?.content }.joinToString(" ")
-                    else -> null
-                }
-                string?.let { key to it }
-            }.toMap()
+            val propertiesFromData =
+                attrs
+                    .orEmpty()
+                    .mapNotNull { (key, value) ->
+                        val string =
+                            when (value) {
+                                is JsonPrimitive -> value.content
+                                is JsonArray ->
+                                    value
+                                        .mapNotNull { (it as? JsonPrimitive)?.content }
+                                        .joinToString(" ")
+                                else -> null
+                            }
+                        string?.let { key to it }
+                    }
+                    .toMap()
             copy(properties = properties + propertiesFromData, metadata = metadata)
         }
     }
@@ -128,18 +142,27 @@ private fun block(node: MdBlock): HastNode =
         }
         is MdThematicBreak -> element("hr")
         is MdRawHtml -> text(node.value)
-        is MdFootnoteDefinition -> element("section", node.children.map(::block), mapOf("className" to "footnote"))
-        is MdYaml -> element("pre", listOf(text(node.value)), mapOf("className" to "frontmatter-yaml"))
-        is MdToml -> element("pre", listOf(text(node.value)), mapOf("className" to "frontmatter-toml"))
+        is MdFootnoteDefinition ->
+            element("section", node.children.map(::block), mapOf("className" to "footnote"))
+        is MdYaml ->
+            element("pre", listOf(text(node.value)), mapOf("className" to "frontmatter-yaml"))
+        is MdToml ->
+            element("pre", listOf(text(node.value)), mapOf("className" to "frontmatter-toml"))
         is MdMath -> element("pre", listOf(text(node.value)), mapOf("className" to "math"))
         is MdContainerDirective -> element("div", node.children.map(::block), node.attributes)
         is MdLeafDirective -> element("div", node.children.map(::inlineNode), node.attributes)
-        is MdDescriptionList -> element("dl", node.children.map {
-            when (it) {
-                is MdDescriptionTerm -> element("dt", it.children.map(::inlineNode)).withMetadata(it.metadata)
-                is MdDescriptionDetails -> element("dd", it.children.map(::block)).withMetadata(it.metadata)
-            }
-        })
+        is MdDescriptionList ->
+            element(
+                "dl",
+                node.children.map {
+                    when (it) {
+                        is MdDescriptionTerm ->
+                            element("dt", it.children.map(::inlineNode)).withMetadata(it.metadata)
+                        is MdDescriptionDetails ->
+                            element("dd", it.children.map(::block)).withMetadata(it.metadata)
+                    }
+                },
+            )
         is MdTable -> {
             val header =
                 element(
