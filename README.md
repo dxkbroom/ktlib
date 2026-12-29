@@ -10,7 +10,7 @@ An experimental MIT-licensed Kotlin library monorepo. The Maven group and source
 | `modules/android` | Android Kotlin library | App-storage reporting through Android APIs |
 | `modules/measure` | Kotlin Multiplatform library | Portable, exact byte formatting for JVM, JS/Node and Linux x64 |
 | `examples/cli` | JVM executable | Exercises text and measure libraries |
-| `examples/android` | Android application | Exercises Android library via actual device storage |
+| `examples/android` | Jetpack Compose Material 3 application | Exercises Android library via actual device storage |
 | `tooling/detekt-testballoon` | Kotlin/JVM library | Reusable TestBalloon adapter for real Detekt Analysis API tests |
 | `tooling/lint-rules` | Kotlin/JVM build tooling | Semantic stdout and Jupiter annotation bans |
 | `tooling/lint-fixtures` | Lint integration test | Real type-resolved source set with expected findings |
