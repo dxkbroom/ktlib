@@ -2,6 +2,10 @@ plugins {
     alias(libs.plugins.android.application)
 }
 
+// The app and AAR intentionally share the leaf project name "android".
+// Keep their Gradle module identities distinct for dependency resolution.
+group = "io.github.dxkbroom.examples"
+
 android {
     namespace = "io.github.dxkbroom.examples.android"
     compileSdk = 36

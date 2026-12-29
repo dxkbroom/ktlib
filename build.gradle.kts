@@ -28,6 +28,7 @@ spotless {
 }
 
 val publishedModules = listOf(":modules:text", ":modules:measure", ":modules:android")
+
 tasks.register("publishSmoke") {
     group = "publishing"
     description = "Publish only to the local build/maven-repo directory."
@@ -37,7 +38,9 @@ tasks.register("publishSmoke") {
 subprojects {
     if (path.startsWith(":modules:") || path.startsWith(":examples:")) {
         pluginManager.apply("dev.detekt")
+        val kotlinSources = fileTree("src") { include("**/*.kt") }
         extensions.configure<dev.detekt.gradle.extensions.DetektExtension> {
+            source.setFrom(kotlinSources)
             config.setFrom(rootProject.file("config/detekt/detekt.yml"))
             buildUponDefaultConfig = false
         }
@@ -59,18 +62,20 @@ tasks.register("syntaxLint") {
     )
 }
 
-val semanticLint = tasks.register("semanticLint") {
-    group = "verification"
-    description = "Run type-resolved Detekt on JVM, KMP JVM and Android debug compilations; verify custom lint fixture."
-    dependsOn(
-        ":modules:text:detektMain",
-        ":modules:measure:detektMainJvm",
-        ":modules:android:detektDebug",
-        ":examples:cli:detektMain",
-        ":examples:android:detektDebug",
-        ":tooling:lint-fixtures:verifySemanticLint",
-    )
-}
+val semanticLint =
+    tasks.register("semanticLint") {
+        group = "verification"
+        description =
+            "Run type-resolved Detekt on JVM, KMP JVM and Android debug compilations; verify custom lint fixture."
+        dependsOn(
+            ":modules:text:detektMain",
+            ":modules:measure:detektMainJvm",
+            ":modules:android:detektDebug",
+            ":examples:cli:detektMain",
+            ":examples:android:detektDebug",
+            ":tooling:lint-fixtures:verifySemanticLint",
+        )
+    }
 
 tasks.named("check") {
     dependsOn("syntaxLint", semanticLint)
