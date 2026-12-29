@@ -1,4 +1,5 @@
 [versions]
+serialization = "1.13.0"
 kotlin = "2.5.0"
 agp = "9.4.1"
 compose-bom = "2026.06.01"
@@ -16,6 +17,7 @@ junit4 = "4.13.2"
 junit = "5.14.3"
 
 [libraries]
+serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
 compose-mp-runtime = { module = "org.jetbrains.compose.runtime:runtime", version.ref = "compose-multiplatform" }
 compose-mp-foundation = { module = "org.jetbrains.compose.foundation:foundation", version.ref = "compose-multiplatform" }
 compose-mp-ui = { module = "org.jetbrains.compose.ui:ui", version.ref = "compose-multiplatform" }

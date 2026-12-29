@@ -1,0 +1,19 @@
+[package]
+name = "ktlib_satteri"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["rlib", "cdylib", "staticlib"]
+
+[features]
+default = []
+jni = ["dep:jni"]
+
+[dependencies]
+satteri-parser = { git = "https://github.com/bruits/satteri.git", rev = "3bc9a0f4505f6267da3dc67933f18c2d1f4f2656", default-features = false }
+satteri-arena = { git = "https://github.com/bruits/satteri.git", rev = "3bc9a0f4505f6267da3dc67933f18c2d1f4f2656" }
+satteri-ast = { git = "https://github.com/bruits/satteri.git", rev = "3bc9a0f4505f6267da3dc67933f18c2d1f4f2656", default-features = false }
+jni = { version = "=0.21.1", optional = true }
+satteri-plugin-api = { git = "https://github.com/bruits/satteri.git", rev = "3bc9a0f4505f6267da3dc67933f18c2d1f4f2656", default-features = false }
