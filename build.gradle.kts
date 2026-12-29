@@ -9,6 +9,7 @@ plugins {
     alias(libs.plugins.kotlin.jvm) apply false
     alias(libs.plugins.kotlin.compose) apply false
     alias(libs.plugins.compose.multiplatform) apply false
+    id("org.jetbrains.compose.hot-reload") version "1.3.0" apply false
     alias(libs.plugins.android.kmp) apply false
     alias(libs.plugins.kotlin.multiplatform) apply false
     alias(libs.plugins.android.library) apply false
@@ -21,6 +22,18 @@ plugins {
 allprojects {
     group = "io.github.dxkbroom"
     version = "0.1.0-SNAPSHOT"
+
+    // Use mise-managed Node.js instead of downloading a Gradle-local distribution.
+    val nodeProject = this
+    plugins.withType<org.jetbrains.kotlin.gradle.targets.js.nodejs.NodeJsPlugin> {
+        nodeProject.the<org.jetbrains.kotlin.gradle.targets.js.nodejs.NodeJsEnvSpec>().download =
+            false
+    }
+    plugins.withType<org.jetbrains.kotlin.gradle.targets.wasm.nodejs.WasmNodeJsPlugin> {
+        nodeProject
+            .the<org.jetbrains.kotlin.gradle.targets.wasm.nodejs.WasmNodeJsEnvSpec>()
+            .download = false
+    }
 }
 
 spotless {
@@ -65,6 +78,9 @@ subprojects {
             source.setFrom(kotlinSources)
             config.setFrom(rootProject.file("config/detekt/detekt.yml"))
             buildUponDefaultConfig = false
+        }
+        tasks.withType<dev.detekt.gradle.Detekt>().configureEach {
+            exclude { element -> element.file.invariantSeparatorsPath.contains("/build/") }
         }
         // The rules module analyzes its own source against the main-rule JAR only.
         // runtimeElements is built by jar/compileKotlin, never the rule module's check/test tasks.

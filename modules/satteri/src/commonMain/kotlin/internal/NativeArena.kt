@@ -636,7 +636,9 @@ private class Pass(
             val record = record(ref)
             val payload = WalkPayload(record.wire, record.match.offset, positions)
             payload.children.forEachIndexed { index, child ->
-                relations.getOrPut(child.id) { Relation(ref.id, ref.type, index) }
+                if (child.id !in relations) {
+                    relations[child.id] = Relation(ref.id, ref.type, index)
+                }
             }
             if (hast) decodeHast(record.type, payload)
             else decodeMdast(record.type, record.match.metadata, payload)

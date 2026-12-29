@@ -74,7 +74,10 @@ file. The caller supplies its header and package in the definition template;
 `staticLibraries` is inferred when omitted. `targetOverrides` permits an explicit
 mapping from a custom Kotlin target name to a supported `RustTarget`. This
 does not invent missing cross-linkers: Linux normally uses its matching host;
-Apple targets need Xcode/macOS.
+Apple targets need Xcode/macOS. Native targets whose Rust triple cannot be
+built on the current host (for example iOS on Linux) are left without Rust
+tasks or cinterop wiring, so IDE sync and other host targets never run Cargo
+for them.
 
 The web lane provides a lazy `rust.artifacts.webWasm: Provider<RegularFile>`.
 Connect it directly to the library's own managed generator input; this carries

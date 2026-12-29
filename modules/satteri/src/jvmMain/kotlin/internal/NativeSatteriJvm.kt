@@ -22,8 +22,12 @@ internal fun loadNativeSatteri() {
         input.use { Files.copy(it, library) }
         System.load(library.toAbsolutePath().toString())
     } catch (failure: Throwable) {
-        runCatching { Files.deleteIfExists(library) }
-        runCatching { Files.deleteIfExists(directory) }
+        try {
+            Files.deleteIfExists(library)
+        } catch (_: Throwable) {}
+        try {
+            Files.deleteIfExists(directory)
+        } catch (_: Throwable) {}
         throw failure
     }
 }

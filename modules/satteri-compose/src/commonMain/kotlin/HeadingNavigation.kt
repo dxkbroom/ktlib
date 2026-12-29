@@ -240,9 +240,11 @@ public class HeadingNavigationState internal constructor(public val outline: Hea
         return remember(this, scope) {
             { url ->
                 val entry = outline.resolveFragment(url)
-                if (entry != null) scope.launch { navigateTo(entry.id) }
-                else if (isSafeLink(url)) external?.invoke(url)
-                Unit
+                if (entry != null) {
+                    scope.launch { navigateTo(entry.id) }
+                } else if (isSafeLink(url)) {
+                    external?.invoke(url)
+                }
             }
         }
     }

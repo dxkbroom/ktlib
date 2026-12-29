@@ -63,24 +63,6 @@ rust {
     web {}
 }
 
-plugins.withType<org.jetbrains.kotlin.gradle.targets.js.nodejs.NodeJsPlugin> {
-    project.the<org.jetbrains.kotlin.gradle.targets.js.nodejs.NodeJsEnvSpec>().download = false
-}
-
-rootProject.plugins.withType<org.jetbrains.kotlin.gradle.targets.js.nodejs.NodeJsPlugin> {
-    rootProject.the<org.jetbrains.kotlin.gradle.targets.js.nodejs.NodeJsEnvSpec>().download = false
-}
-
-plugins.withType<org.jetbrains.kotlin.gradle.targets.wasm.nodejs.WasmNodeJsPlugin> {
-    project.the<org.jetbrains.kotlin.gradle.targets.wasm.nodejs.WasmNodeJsEnvSpec>().download =
-        false
-}
-
-rootProject.plugins.withType<org.jetbrains.kotlin.gradle.targets.wasm.nodejs.WasmNodeJsPlugin> {
-    rootProject.the<org.jetbrains.kotlin.gradle.targets.wasm.nodejs.WasmNodeJsEnvSpec>().download =
-        false
-}
-
 @CacheableTask
 abstract class GenerateCheckedMathWeb : DefaultTask() {
     @get:InputFile
@@ -115,12 +97,19 @@ abstract class GenerateCheckedMathWeb : DefaultTask() {
                     """
                         .trimIndent()
                 }
+            val optIn =
+                if (target == "wasmJsMain") {
+                    "@file:OptIn(kotlin.js.ExperimentalWasmJsInterop::class)\n\n"
+                } else {
+                    ""
+                }
             val destination = outputDirectory.dir(target).get().asFile
             destination.mkdirs()
             destination
                 .resolve("CheckedMathWeb.kt")
                 .writeText(
-                    """
+                    optIn +
+                        """
                     package io.github.dxkbroom.rustfixture
 
                     $create
@@ -133,7 +122,7 @@ abstract class GenerateCheckedMathWeb : DefaultTask() {
 
                     internal actual fun rawSquare(value: Int): Int = invoke(square, value)
                     """
-                        .trimIndent(),
+                            .trimIndent(),
                 )
         }
     }
@@ -146,15 +135,13 @@ val generateCheckedMathWeb =
     }
 
 kotlin {
+    val jsWebBridgeDirectory = layout.buildDirectory.dir("generated/checkedMathWeb/jsMain")
+    val wasmWebBridgeDirectory = layout.buildDirectory.dir("generated/checkedMathWeb/wasmJsMain")
     sourceSets.named("jsMain") {
-        kotlin.srcDir(
-            generateCheckedMathWeb.flatMap { it.outputDirectory }.map { it.dir("jsMain") },
-        )
+        kotlin.srcDir(files(jsWebBridgeDirectory).builtBy(generateCheckedMathWeb))
     }
     sourceSets.named("wasmJsMain") {
-        kotlin.srcDir(
-            generateCheckedMathWeb.flatMap { it.outputDirectory }.map { it.dir("wasmJsMain") },
-        )
+        kotlin.srcDir(files(wasmWebBridgeDirectory).builtBy(generateCheckedMathWeb))
     }
 }
 

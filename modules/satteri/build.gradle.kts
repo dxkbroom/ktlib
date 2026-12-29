@@ -268,24 +268,6 @@ artifacts.add(androidHostJni.name, cargoHostJni.flatMap { it.artifactFile }) {
     builtBy(cargoHostJni)
 }
 
-plugins.withType<org.jetbrains.kotlin.gradle.targets.js.nodejs.NodeJsPlugin> {
-    project.the<org.jetbrains.kotlin.gradle.targets.js.nodejs.NodeJsEnvSpec>().download = false
-}
-
-rootProject.plugins.withType<org.jetbrains.kotlin.gradle.targets.js.nodejs.NodeJsPlugin> {
-    rootProject.the<org.jetbrains.kotlin.gradle.targets.js.nodejs.NodeJsEnvSpec>().download = false
-}
-
-plugins.withType<org.jetbrains.kotlin.gradle.targets.wasm.nodejs.WasmNodeJsPlugin> {
-    project.the<org.jetbrains.kotlin.gradle.targets.wasm.nodejs.WasmNodeJsEnvSpec>().download =
-        false
-}
-
-rootProject.plugins.withType<org.jetbrains.kotlin.gradle.targets.wasm.nodejs.WasmNodeJsPlugin> {
-    rootProject.the<org.jetbrains.kotlin.gradle.targets.wasm.nodejs.WasmNodeJsEnvSpec>().download =
-        false
-}
-
 @CacheableTask
 abstract class GenerateSatteriWebBridge : DefaultTask() {
     @get:InputFile
@@ -412,10 +394,13 @@ abstract class GenerateSatteriWebBridge : DefaultTask() {
                         }
                     "    override fun $kotlinName(${parameters(args, "ByteArray")}): ByteArray =\n        unpack($invoke)"
                 }
+            val optIn =
+                if (isJs) "" else "@file:OptIn(kotlin.js.ExperimentalWasmJsInterop::class)\n\n"
             destination
                 .resolve("SatteriWebBridge.kt")
                 .writeText(
-                    """
+                    optIn +
+                        """
                 package io.github.dxkbroom.satteri.internal
 
                 $functions
@@ -430,7 +415,7 @@ abstract class GenerateSatteriWebBridge : DefaultTask() {
                 $implementations
                 }
                 """
-                        .trimIndent(),
+                            .trimIndent(),
                 )
         }
     }
@@ -445,14 +430,12 @@ val generateSatteriWebBridge =
     }
 
 kotlin {
+    val jsWebBridgeDirectory = layout.buildDirectory.dir("generated/satteriWebBridge/jsMain")
+    val wasmWebBridgeDirectory = layout.buildDirectory.dir("generated/satteriWebBridge/wasmJsMain")
     sourceSets.named("jsMain") {
-        kotlin.srcDir(
-            generateSatteriWebBridge.flatMap { it.outputDirectory }.map { it.dir("jsMain") },
-        )
+        kotlin.srcDir(files(jsWebBridgeDirectory).builtBy(generateSatteriWebBridge))
     }
     sourceSets.named("wasmJsMain") {
-        kotlin.srcDir(
-            generateSatteriWebBridge.flatMap { it.outputDirectory }.map { it.dir("wasmJsMain") },
-        )
+        kotlin.srcDir(files(wasmWebBridgeDirectory).builtBy(generateSatteriWebBridge))
     }
 }

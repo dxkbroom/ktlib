@@ -6,6 +6,7 @@ import org.gradle.api.Action
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.api.file.ConfigurableFileCollection
+import org.gradle.api.file.Directory
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.RegularFile
 import org.gradle.api.file.RegularFileProperty
@@ -153,8 +154,16 @@ public abstract class RustKmpExtension @Inject constructor(private val project: 
                     "$os-$arch/${target.artifactFileName(name, RustArtifact.SharedLibrary)}"
                 }
                 .zip(lane.resourcePrefix) { path, prefix -> "${prefix.trim('/')}/$path" }
+        val outputDirectory = project.layout.buildDirectory.dir("generated/rust-kmp/cargoBuildJvm")
         val task =
-            cargo("cargoBuildJvm", lane, lane.target, RustArtifact.SharedLibrary, relativePath)
+            cargo(
+                "cargoBuildJvm",
+                lane,
+                lane.target,
+                RustArtifact.SharedLibrary,
+                relativePath,
+                outputDirectory,
+            )
 
         jvmTask = task
         artifacts.jvm.set(task.flatMap { it.artifactFile })
@@ -165,7 +174,9 @@ public abstract class RustKmpExtension @Inject constructor(private val project: 
                         .getByName("main")
                         .defaultSourceSet
                         .resources
-                        .srcDir(task.flatMap { it.outputDirectory })
+                        // Keep the directory static for IDE model builders; attach the producer
+                        // explicitly instead of exposing a task-output provider as a source root.
+                        .srcDir(project.files(outputDirectory).builtBy(task))
                 }
             }
         }
@@ -256,10 +267,15 @@ public abstract class RustKmpExtension @Inject constructor(private val project: 
                 },
             )
         withKmp { kmp ->
+            val host = RustTarget.host()
             kmp.targets.withType(KotlinNativeTarget::class.java).configureEach {
                 val kotlinTarget = name
                 val rustTarget =
                     lane.targetOverrides.get()[kotlinTarget] ?: defaultRustTarget(konanTarget.name)
+                // Kotlin/Native leaves unsupported targets out of normal builds, but IDE sync
+                // still follows cinterop wiring. Do not attach Rust tasks to targets this host
+                // cannot build (for example iOS on Linux).
+                if (!rustTarget.canBuildOn(host)) return@configureEach
                 val capitalized = kotlinTarget.titlecaseFirst()
                 val cargoTask =
                     cargo(
@@ -343,6 +359,8 @@ public abstract class RustKmpExtension @Inject constructor(private val project: 
         target: Provider<RustTarget>,
         kind: RustArtifact,
         relativePath: Provider<String>,
+        outputDirectory: Provider<Directory> =
+            project.layout.buildDirectory.dir("generated/rust-kmp/$name"),
     ): TaskProvider<CargoBuild> =
         project.tasks.register(name, CargoBuild::class.java) {
             group = "rust"
@@ -374,7 +392,7 @@ public abstract class RustKmpExtension @Inject constructor(private val project: 
                     common + local
                 },
             )
-            outputDirectory.set(project.layout.buildDirectory.dir("generated/rust-kmp/$name"))
+            this.outputDirectory.set(outputDirectory)
             outputRelativePath.set(relativePath)
             cargoTargetDirectory.set(project.layout.buildDirectory.dir("cargo/$name"))
         }
