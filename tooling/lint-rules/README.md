@@ -17,8 +17,8 @@ fixture classpath dependency to resolve actual banned symbols.
 Both rules implement `RequiresAnalysisApi`, so run `semanticLint` for actual
 compilation-aware main and test analysis. `syntaxLint` is a separate plain
 source check and cannot enforce semantic-only rules. Rule tests use ordinary
-TestBalloon test bodies with the reusable `:tooling:detekt-testballoon`
-adapter and strict snippet compilation (`compile-test-snippets=true`). The
+TestBalloon test bodies with a native `detektFixture().asParameterForEach`
+fixture from the reusable `:tooling:detekt-testballoon` adapter and strict snippet compilation (`compile-test-snippets=true`). The
 adapter invokes Detekt's actual `createEnvironment` and `lintWithContext`
 helpers; it does not run JUnit extensions or simulate a compiler.
 

@@ -9,13 +9,15 @@ kotlin {
     jvmToolchain(17)
     sourceSets.named("main") {
         dependencies {
-            api(libs.detekt.test.utils)
+            api(libs.testballoon.core)
+            api(libs.detekt.api)
+            implementation(libs.detekt.test)
+            implementation(libs.testballoon.coroutines.core)
         }
     }
     sourceSets.named("test") {
         dependencies {
             implementation(kotlin("test"))
-            implementation(libs.testballoon.core)
         }
     }
 }
@@ -37,3 +39,5 @@ publishing {
         }
     }
 }
+
+tasks.withType<Test>().configureEach { systemProperty("compile-test-snippets", "true") }

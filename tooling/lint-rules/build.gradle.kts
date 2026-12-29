@@ -15,7 +15,6 @@ kotlin {
             implementation(kotlin("test"))
             implementation(libs.testballoon.core)
             implementation(libs.detekt.api)
-            implementation(libs.detekt.test)
             implementation(project(":tooling:detekt-testballoon"))
             // Semantic fixture classpath only: resolve the real forbidden annotation.
             runtimeOnly(libs.junit.jupiter.api)

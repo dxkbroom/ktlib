@@ -1,31 +1,39 @@
-# Detekt + TestBalloon bridge
+# Detekt + TestBalloon integration
 
-Detekt 2.0.0-alpha.8's JUnit parameter resolver is a convenience around its
-public `createEnvironment` helper. A KotlinEnvironmentContainer contains
-source and classpath paths; it is not an open compiler session. Detekt's
-`lintWithContext` opens an actual K2 Analysis API engine per invocation
-and closes it with `use`, also on failure.
-
-Use the adapter from ordinary TestBalloon bodies:
+Use a genuine TestBalloon test-level fixture with Detekt's Kotlin Analysis API:
 
 ```kotlin
-test("detects a real resolved call") {
-    val count = withDetektEnvironment { environment ->
-        MyRule(Config.empty).lintWithContext(environment, "fun main() = Unit").size
+val MyRuleTest by testSuite {
+    detektFixture().asParameterForEach {
+        test("reports a resolved call") { detekt ->
+            val findings = detekt.lint(MyRule(Config.empty), "fun main() = Unit")
+            assertEquals(0, findings.size)
+        }
     }
-    assertEquals(0, count)
 }
 ```
 
-The bridge captures the caller's context-classloader classpath on each
-invocation, supports additional Java source roots, and serializes synchronous
-semantic analysis within its JVM. It does not open or manage a second engine,
-replace Detekt's semantic analysis with text matching, invoke JUnit
-extensions, or hold a compiler session across suspended test bodies.
+`detektFixture()` extends TestBalloon's `TestSuiteScope` and delegates to its
+native `testFixture` factory. Choose `asParameterForEach` (or
+`asContextForEach`) so each test receives a lazily created, isolated fixture.
+Optional Java source roots are captured along with the test worker's actual
+context-classloader classpath.
+
+Detekt alpha.8's JUnit resolver only builds this path container, not an
+open compiler session. The fixture calls Detekt's real `lintWithContext`
+for every invocation, which creates and disposes its own K2 Analysis API
+engine with `use`, including on failure. A shared coroutine mutex is
+acquired only for the synchronous compiler invocation, not the test body.
+The adapter returns immutable finding snapshots, rather than retaining PSI
+or analysis sessions. Tests may suspend freely between invocations. Pass a fresh Rule instance for each call; finding positions refer to the exact supplied source. The coroutine dependency matches the version published by TestBalloon 1.2.1 (1.10.2), rather than independently upgrading core while leaving test on the old ABI.
+
+Set `systemProperty("compile-test-snippets", "true")` on your Gradle Test
+task to reject invalid snippets, as Detekt otherwise permits compilation
+errors by default.
 
 ## Local Maven smoke publication
 
-From the repository root, run:
+From the repository root:
 
 ```sh
 ./gradlew :tooling:detekt-testballoon:test
@@ -33,7 +41,12 @@ From the repository root, run:
 ```
 
 The local artifact is `io.github.dxkbroom:detekt-testballoon:0.1.0-SNAPSHOT`
-in the root `build/maven-repo`. A separate Gradle test project can consume
-the same helper with `testImplementation` and Detekt's semantic
-`detekt-test` API. The adapter exposes Detekt's test-utils types transitively
-as an API dependency. No remote publication is configured.
+in the root `build/maven-repo`. It exposes TestBalloon Core and Detekt API
+types transitively and implements semantic analysis with `detekt-test`.
+No remote publication is configured.
+
+Reference: TestBalloon 1.2.1
+[fixture API](https://github.com/infix-de/testBalloon/blob/1.2.1/testBalloon-framework-core/src/commonMain/kotlin/de/infix/testBalloon/framework/core/TestFixture.kt);
+Detekt alpha.8
+[environment factory](https://github.com/detekt/detekt/blob/v2.0.0-alpha.8/detekt-test-utils/src/main/kotlin/dev/detekt/test/utils/KotlinEnvironmentContainer.kt)
+and [semantic test lifecycle](https://github.com/detekt/detekt/blob/v2.0.0-alpha.8/detekt-test/src/main/kotlin/dev/detekt/test/RuleExtensions.kt).
