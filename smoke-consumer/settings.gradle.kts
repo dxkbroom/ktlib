@@ -1,8 +1,14 @@
 pluginManagement {
     repositories {
-        google()
-        gradlePluginPortal()
         mavenCentral()
+        google {
+            content {
+                includeGroupByRegex("com\\.android.*")
+                includeGroupByRegex("com\\.google.*")
+                includeGroupByRegex("androidx.*")
+            }
+        }
+        gradlePluginPortal()
     }
     plugins { id("com.android.application") version "9.4.1" }
 }
@@ -14,8 +20,14 @@ dependencyResolutionManagement {
             url = uri("../build/maven-repo")
             content { includeGroup("io.github.dxkbroom") }
         }
-        google()
         mavenCentral()
+        google {
+            content {
+                includeGroupByRegex("com\\.android.*")
+                includeGroupByRegex("com\\.google.*")
+                includeGroupByRegex("androidx.*")
+            }
+        }
     }
 }
 

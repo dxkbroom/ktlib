@@ -1,5 +1,6 @@
 plugins {
     kotlin("jvm") version "2.5.0"
+    id("com.android.application") apply false
     application
 }
 
