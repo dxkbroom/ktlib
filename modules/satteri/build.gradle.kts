@@ -11,7 +11,6 @@ import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputFile
 import org.gradle.api.tasks.InputFiles
 import org.gradle.api.tasks.Internal
-import org.gradle.api.tasks.LocalState
 import org.gradle.api.tasks.OutputDirectory
 import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
@@ -114,7 +113,7 @@ abstract class BuildSatteriJni : DefaultTask() {
     @get:Input abstract val sourceLibrary: Property<String>
     @get:Input abstract val relativeOutput: Property<String>
     @get:Input abstract val ndkHome: Property<String>
-    @get:LocalState abstract val cargoTargetDirectory: DirectoryProperty
+    @get:Internal abstract val cargoTargetDirectory: DirectoryProperty
     @get:OutputDirectory abstract val outputDirectory: DirectoryProperty
 
     @TaskAction
@@ -416,8 +415,8 @@ abstract class GenerateSatteriWebBridge : DefaultTask() {
     }
 }
 
-val generateSatteriWebBridge by
-    tasks.registering(GenerateSatteriWebBridge::class) {
+val generateSatteriWebBridge =
+    tasks.register<GenerateSatteriWebBridge>("generateSatteriWebBridge") {
         dependsOn("buildSatteriWasm") // Replace with actual Cargo producer task.
         wasmFile.set(satteriWasmBinary)
         bridgeFile.set(layout.projectDirectory.file("web/bridge.js"))
@@ -426,9 +425,9 @@ val generateSatteriWebBridge by
 
 kotlin {
     sourceSets.named("jsMain") {
-        kotlin.srcDir(generateSatteriWebBridge.map { it.outputDirectory.dir("jsMain") })
+        kotlin.srcDir(generateSatteriWebBridge.flatMap { it.outputDirectory }.map { it.dir("jsMain") })
     }
     sourceSets.named("wasmJsMain") {
-        kotlin.srcDir(generateSatteriWebBridge.map { it.outputDirectory.dir("wasmJsMain") })
+        kotlin.srcDir(generateSatteriWebBridge.flatMap { it.outputDirectory }.map { it.dir("wasmJsMain") })
     }
 }

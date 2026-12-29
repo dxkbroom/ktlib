@@ -20,7 +20,10 @@ internal fun decodeMdast(json: String): MdRoot {
 }
 
 private fun collectDefinitions(node: JsonObject, definitions: MutableMap<String, JsonObject>) {
-    if (node.kind == "definition") definitions.getOrPut(node.text("identifier")) { node }
+    if (node.kind == "definition") {
+        val identifier = node.text("identifier")
+        if (identifier !in definitions) definitions[identifier] = node
+    }
     node.children().forEach { collectDefinitions(it, definitions) }
 }
 
