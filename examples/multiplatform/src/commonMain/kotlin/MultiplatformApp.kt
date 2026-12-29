@@ -10,22 +10,29 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -33,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -45,34 +53,17 @@ fun MultiplatformApp() {
         Surface(modifier = Modifier.fillMaxSize()) {
             var showStorage by rememberSaveable { mutableStateOf(false) }
             val pageState = rememberSaveableStateHolder()
-            Column(
-                Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        "ktlib",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                    FilterChip(
-                        !showStorage,
-                        { showStorage = false },
-                        label = { Text("Markdown playground") },
-                    )
-                    FilterChip(
-                        showStorage,
-                        { showStorage = true },
-                        label = { Text("Storage converter") },
-                    )
-                }
+            val navigation: @Composable () -> Unit = {
+                ExampleSwitcher(showStorage) { showStorage = it }
+            }
+            Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 8.dp)) {
                 if (showStorage) {
+                    navigation()
                     pageState.SaveableStateProvider("storage") {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                        Box(
+                            Modifier.weight(1f).fillMaxWidth(),
+                            contentAlignment = Alignment.TopCenter,
+                        ) {
                             Column(
                                 Modifier.widthIn(max = 640.dp)
                                     .fillMaxWidth()
@@ -80,10 +71,6 @@ fun MultiplatformApp() {
                                     .padding(8.dp),
                                 verticalArrangement = Arrangement.spacedBy(16.dp),
                             ) {
-                                Text(
-                                    "Storage converter",
-                                    style = MaterialTheme.typography.headlineLarge,
-                                )
                                 Text(
                                     "Convert a whole quantity into an exact byte count and a readable binary size.",
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -94,11 +81,62 @@ fun MultiplatformApp() {
                     }
                 } else {
                     pageState.SaveableStateProvider("markdown") {
-                        MarkdownPreview(Modifier.weight(1f).fillMaxWidth())
+                        MarkdownPreview(
+                            navigation = navigation,
+                            modifier = Modifier.weight(1f).fillMaxWidth(),
+                        )
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ExampleSwitcher(showStorage: Boolean, onSelect: (Boolean) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    val examples = listOf(false to "Markdown playground", true to "Storage converter")
+    Box {
+        MenuButton(
+            if (showStorage) "Storage converter" else "Markdown playground",
+            expanded,
+            onClick = { expanded = true },
+        )
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            Text(
+                "ktlib examples",
+                Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                style = MaterialTheme.typography.labelMedium,
+            )
+            examples.forEach { (storage, title) ->
+                DropdownMenuItem(
+                    text = { Text(title) },
+                    onClick = {
+                        expanded = false
+                        onSelect(storage)
+                    },
+                    modifier = Modifier.semantics { selected = showStorage == storage },
+                )
+            }
+        }
+    }
+}
+
+/** Shared compact, accessible menu trigger using Material's own animated indicator. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun MenuButton(
+    label: String,
+    expanded: Boolean,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+) {
+    TextButton(onClick = onClick, enabled = enabled) {
+        Text(label, style = MaterialTheme.typography.labelLarge)
+        ExposedDropdownMenuDefaults.TrailingIcon(
+            expanded = expanded,
+            modifier = Modifier.size(18.dp),
+        )
     }
 }
 

@@ -54,8 +54,8 @@ compose.desktop {
     application {
         mainClass = "io.github.dxkbroom.examples.multiplatform.DesktopMainKt"
         nativeDistributions {
-            packageName = "ktlib-storage-converter"
-            packageVersion = "0.1.0"
+            packageName = "ktlib-playground"
+            packageVersion = "0.2.1"
         }
     }
 }
