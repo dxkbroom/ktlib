@@ -15,7 +15,7 @@ dependencies {
 }
 
 detekt {
-    config.setFrom(rootProject.file("config/detekt/detekt.yml"))
+    config.setFrom(layout.projectDirectory.file("detekt.yml"))
     buildUponDefaultConfig = false
     disableDefaultRuleSets = true
     // This fixture deliberately contains violations. Verification below enforces them.
@@ -34,7 +34,7 @@ val analyzeFixture = tasks.named<Detekt>("detektMain") {
     }
 }
 
-val verifySemanticLint by tasks.registering {
+val verifySemanticLint = tasks.register("verifySemanticLint") {
     group = "verification"
     description = "Checks actual Detekt Gradle findings against semantic fixture markers."
     dependsOn(analyzeFixture)

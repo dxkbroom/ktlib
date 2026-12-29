@@ -44,3 +44,34 @@ subprojects {
         dependencies.add("detektPlugins", project(":tooling:lint-rules"))
     }
 }
+
+// Plain source analysis and compilation-aware analysis are intentionally separate.
+// The latter is the only task advertised as semantic lint.
+tasks.register("syntaxLint") {
+    group = "verification"
+    description = "Run Detekt's syntax-only lint on library and example modules."
+    dependsOn(
+        ":modules:text:detekt",
+        ":modules:measure:detekt",
+        ":modules:android:detekt",
+        ":examples:cli:detekt",
+        ":examples:android:detekt",
+    )
+}
+
+val semanticLint = tasks.register("semanticLint") {
+    group = "verification"
+    description = "Run type-resolved Detekt on JVM, KMP JVM and Android debug compilations; verify custom lint fixture."
+    dependsOn(
+        ":modules:text:detektMain",
+        ":modules:measure:detektMainJvm",
+        ":modules:android:detektDebug",
+        ":examples:cli:detektMain",
+        ":examples:android:detektDebug",
+        ":tooling:lint-fixtures:verifySemanticLint",
+    )
+}
+
+tasks.named("check") {
+    dependsOn("syntaxLint", semanticLint)
+}

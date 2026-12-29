@@ -2,3 +2,28 @@ ktlib:
   active: true
   NoImplicitStdout:
     active: true
+
+
+# Focused standard baseline plus the project-specific semantic rule.
+empty-blocks:
+  active: true
+  EmptyCatchBlock:
+    active: true
+
+potential-bugs:
+  active: true
+  EqualsAlwaysReturnsTrueOrFalse:
+    active: true
+  UnreachableCode:
+    active: true
+  UnusedUnaryOperator:
+    active: true
+
+style:
+  active: true
+  ForbiddenComment:
+    active: true
+  UnusedPrivateFunction:
+    active: true
+  UnusedPrivateProperty:
+    active: true

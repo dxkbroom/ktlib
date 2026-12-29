@@ -1,0 +1,4 @@
+ktlib:
+  active: true
+  NoImplicitStdout:
+    active: true
