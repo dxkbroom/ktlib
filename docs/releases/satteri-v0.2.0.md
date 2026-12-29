@@ -36,11 +36,11 @@ library ZIP bytes, DEX aggregate, resources/assets and ZIP overhead, and compare
 unoptimized vs optimized artifacts from the same revision rather than claiming
 all differences are caused by the Markdown library.
 
-The same-revision ARM64 debug APK is 34,270,545 bytes; the optimized signed
+The same-revision ARM64 debug APK is 34,492,996 bytes; the optimized signed
 release APK is 4,467,714 bytes (87.0% smaller), below 5 MiB. Both native
 libraries remain byte-identical: Satteri JNI is 2,107,896 bytes and Compose's
-small graphics path library is 10,096 bytes. Optimized DEX is 2,181,996 bytes
-versus 31,587,332 in debug; aggregate DEX bytes cannot be attributed exactly to
+small graphics path library is 10,096 bytes. Optimized DEX is 2,181,980 bytes
+versus 31,587,312 in debug; aggregate DEX bytes cannot be attributed exactly to
 individual inlined or merged library classes. The prior verified debug artifact
 was 33,959,525 bytes, for context only (not a controlled same-revision delta).
 
