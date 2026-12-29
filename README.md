@@ -11,7 +11,8 @@ An experimental MIT-licensed Kotlin library monorepo. The Maven group and source
 | `modules/measure` | Kotlin Multiplatform library | Portable, exact byte formatting for JVM, JS/Node and Linux x64 |
 | `examples/cli` | JVM executable | Exercises text and measure libraries |
 | `examples/android` | Android application | Exercises Android library via actual device storage |
-| `tooling/lint-rules` | Kotlin/JVM build tooling | A real semantic Detekt rule |
+| `tooling/detekt-testballoon` | Kotlin/JVM library | Reusable TestBalloon adapter for real Detekt Analysis API tests |
+| `tooling/lint-rules` | Kotlin/JVM build tooling | Semantic stdout and Jupiter annotation bans |
 | `tooling/lint-fixtures` | Lint integration test | Real type-resolved source set with expected findings |
 
 ## Source layout
@@ -25,8 +26,12 @@ Use **Gradle** as the canonical build graph for this mixed repository. Its Kotli
 - Kotlin **2.5.0**, stable, Gradle **9.8.1**, AGP **9.4.1**, JDK 17 target/toolchain.
 - **TestBalloon 1.2.1** is the test DSL/runner; it explicitly supports Kotlin 2.5.0.
 - **Spotless 8.12.0 + ktfmt 0.65.1** formats Kotlin source and Gradle scripts. Formatting is a separate concern from linting.
-- **Detekt 2.0.0-alpha.8** uses the Kotlin 2.5 Analysis API. The example rule needs actual type resolution, not AST spelling; see the fixture and rule unit tests. It is prerelease software.
+- **Detekt 2.0.0-alpha.8** uses the Kotlin 2.5 Analysis API. Both custom rules need actual type resolution, not AST spelling. `NoJupiterTest` rejects the resolved `org.junit.jupiter.api.Test` annotation (including aliases/typealiases), allowing unrelated same-named annotations and TestBalloon test DSL. See the compilation-aware fixture and TestBalloon rule tests. It is prerelease software.
 - **Kotlin Toolchain 0.15.0** (formerly Amper) already defaults to Kotlin 2.5.0 and has concise YAML modules. It is alpha; the old Gradle-based Amper integration was removed. Avoid two overlapping production build graphs. See `tooling/toolchain-probe` for the independent experiment, and the verification record for exactly what ran.
+
+## Dependency DSL
+
+Kotlin/JVM modules use `kotlin { sourceSets.named("main") { dependencies { implementation(...) } } }` (and `named("test")` for test libraries); KMP uses its existing `commonMain`/`commonTest` scoped dependency DSL. Android app/library modules keep standard AGP `dependencies` with `implementation`, `testImplementation`, etc., because built-in Kotlin’s `AndroidSourceSet` does not expose the same Kotlin dependency handler. Tool-specific configurations such as `detektPlugins` stay at project scope.
 
 ## Getting started
 
@@ -37,7 +42,7 @@ Install JDK 17+ and Android SDK Platform 36 (plus the build tools required by AG
 ./gradlew spotlessCheck
 ./gradlew :modules:text:test :modules:measure:jvmTest :modules:measure:jsNodeTest :modules:measure:linuxX64Test
 ./gradlew :modules:android:testDebugUnitTest :examples:android:assembleDebug
-./gradlew :tooling:lint-rules:test semanticLint syntaxLint
+./gradlew :tooling:detekt-testballoon:test :tooling:lint-rules:test semanticLint syntaxLint
 ./gradlew :examples:cli:run --args='sample 1536'
 ```
 
@@ -47,10 +52,10 @@ Install `examples/android/build/outputs/apk/debug/android-debug.apk` via `adb in
 
 ```sh
 ./gradlew publishSmoke
-./gradlew -p smoke-consumer run :android:assembleDebug
+./gradlew -p smoke-consumer test run :android:assembleDebug
 ```
 
-The first command publishes Maven publications only under `build/maven-repo/`. The second runs a separate Gradle build that resolves `io.github.dxkbroom:text`, `io.github.dxkbroom:measure` and the JVM variant artifacts using coordinates, not project dependencies; its Android app resolves the published `io.github.dxkbroom:android` AAR and its transitive libraries. This is a local publishing smoke test; package ownership and public publishing are not configured or exercised. Android publication is an AAR plus metadata and sources; the multiplatform publication includes common metadata and separate `measure-jvm`, `measure-js` and `measure-linuxx64` artifacts.
+The first command publishes Maven publications only under `build/maven-repo/`. The second runs a separate Gradle build that resolves `io.github.dxkbroom:text`, `io.github.dxkbroom:measure` and the JVM variant artifacts using coordinates, not project dependencies; its Android app resolves the published `io.github.dxkbroom:android` AAR and its transitive libraries. This is a local publishing smoke test; package ownership and public publishing are not configured or exercised. The standalone TestBalloon test also exercises the published `io.github.dxkbroom:detekt-testballoon` JAR with Detekt’s actual Analysis API. Android publication is an AAR plus metadata and sources; the multiplatform publication includes common metadata and separate `measure-jvm`, `measure-js` and `measure-linuxx64` artifacts.
 
 ## References
 
