@@ -21,6 +21,8 @@ kotlin {
             implementation("dev.detekt:detekt-api:2.0.0-alpha.8")
             implementation("dev.detekt:detekt-test:2.0.0-alpha.8")
             implementation("dev.detekt:detekt-rules-style:2.0.0-alpha.8")
+            // Detekt CLI normally supplies this runtime for built-in rule sets.
+            runtimeOnly("dev.detekt:detekt-psi-utils:2.0.0-alpha.8")
         }
     }
 }
