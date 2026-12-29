@@ -199,3 +199,13 @@ second grammar oracle.
   real link click invoked the safe host callback without external network
   navigation. All four bundled assets returned HTTP 200; no page runtime
   errors (software-graphics WebGL warnings only).
+- Final independent core snapshot verification: all **10** targeted Detekt
+  syntax/type-aware tasks across Satteri and Compose main/test JVM/Android
+  compilations, Spotless check, and local root KMP metadata + JVM publication
+  passed in 1m46s (62 tasks). The standalone Maven-coordinate consumer passed
+  **1/1** (28s), without project dependencies. Later stack-layer AAR publication
+  exposed AGP's producer ordering on the generated bindings directory; the
+  explicit dependency is fixed in this core layer and verified by the visitor
+  layer's actual AAR publication. No remote Maven release or Apple/device
+  runtime claim. The subsequent visitor layer records full six-platform local
+  publication and signed ARM64 APK in its separate verification document.
