@@ -1,10 +1,15 @@
 package io.github.dxkbroom.satteri.compose
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
@@ -32,7 +37,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.em
 import io.github.dxkbroom.satteri.MdBlock
 import io.github.dxkbroom.satteri.MdBlockQuote
@@ -59,7 +64,6 @@ import io.github.dxkbroom.satteri.MdLeafDirective
 import io.github.dxkbroom.satteri.MdLink
 import io.github.dxkbroom.satteri.MdLinkReference
 import io.github.dxkbroom.satteri.MdList
-import io.github.dxkbroom.satteri.MdListItem
 import io.github.dxkbroom.satteri.MdMath
 import io.github.dxkbroom.satteri.MdNode
 import io.github.dxkbroom.satteri.MdParagraph
@@ -71,7 +75,6 @@ import io.github.dxkbroom.satteri.MdSuperscript
 import io.github.dxkbroom.satteri.MdTable
 import io.github.dxkbroom.satteri.MdTableAlignment
 import io.github.dxkbroom.satteri.MdTableCell
-import io.github.dxkbroom.satteri.MdTableRow
 import io.github.dxkbroom.satteri.MdText
 import io.github.dxkbroom.satteri.MdTextDirective
 import io.github.dxkbroom.satteri.MdThematicBreak
@@ -83,8 +86,9 @@ import io.github.dxkbroom.satteri.isSafeLink
 /**
  * Displays an already parsed and transformed MDAST document as native Compose UI.
  *
- * Links never open a browser automatically. When [onLinkClick] is supplied, it receives ordinary
- * relative, HTTP(S), mail or fragment destinations; executable schemes are displayed as plain text.
+ * Links never open a browser automatically. A supplied [navigation] handles known local heading
+ * fragments. Other safe destinations go to [onLinkClick]; executable schemes are plain text.
+ * An Obsidian callout transformed by the opt-in plugin uses the native default callout card.
  * Raw HTML and code fences are literal, not executable content. Images render their alternative
  * text rather than fetching remote resources.
  */
@@ -93,12 +97,18 @@ public fun SatteriMarkdown(
     root: MdRoot,
     modifier: Modifier = Modifier,
     onLinkClick: ((String) -> Unit)? = null,
+    renderers: SatteriRenderers = SatteriRenderers.Default,
+    style: SatteriMarkdownStyle = SatteriMarkdownDefaults.style(),
+    nodeModifier: @Composable (MdNode) -> Modifier = { Modifier },
+    navigation: HeadingNavigationState? = null,
 ) {
-    val renderer = remember(root) { MarkdownRenderer(collectDefinitions(root)) }
-    SelectionContainer(modifier) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            renderer.Document(root, onLinkClick)
-        }
+    val definitions = remember(root) { collectDefinitions(root) }
+    val linkHandler = if (navigation != null) navigation.linkHandler(onLinkClick) else onLinkClick
+    val renderer = MarkdownRenderer(definitions, renderers, style, nodeModifier, navigation)
+    if (style.selectable) {
+        SelectionContainer(modifier) { renderer.Document(root, linkHandler) }
+    } else {
+        Box(modifier) { renderer.Document(root, linkHandler) }
     }
 }
 
@@ -109,51 +119,96 @@ public fun SatteriMarkdown(
     processor: Satteri = Satteri.Default,
     modifier: Modifier = Modifier,
     onLinkClick: ((String) -> Unit)? = null,
+    renderers: SatteriRenderers = SatteriRenderers.Default,
+    style: SatteriMarkdownStyle = SatteriMarkdownDefaults.style(),
+    nodeModifier: @Composable (MdNode) -> Modifier = { Modifier },
+    navigation: HeadingNavigationState? = null,
 ) {
     val root = remember(source, processor) { processor.markdownToMdast(source) }
-    SatteriMarkdown(root, modifier, onLinkClick)
+    SatteriMarkdown(root, modifier, onLinkClick, renderers, style, nodeModifier, navigation)
 }
 
-private class MarkdownRenderer(private val definitions: Map<String, MdDefinition>) {
+private class MarkdownRenderer(
+    private val definitions: Map<String, MdDefinition>,
+    private val renderers: SatteriRenderers,
+    private val style: SatteriMarkdownStyle,
+    private val nodeModifier: @Composable (MdNode) -> Modifier,
+    private val navigation: HeadingNavigationState?,
+) {
+    @Composable
+    private fun RenderNode(
+        node: MdNode,
+        onLinkClick: ((String) -> Unit)?,
+        modifier: Modifier = Modifier,
+        default: @Composable () -> Unit,
+    ) {
+        val customRenderer = renderers.block(node)
+        val anchor = if (navigation != null) navigation.anchor(node) else Modifier
+        Box(modifier.then(nodeModifier(node)).then(anchor)) {
+            if (customRenderer == null) {
+                default()
+            } else {
+                customRenderer(node, SatteriBlockScope(
+                    style = style,
+                    modifier = Modifier,
+                    default = default,
+                    blocks = { children -> Blocks(children, onLinkClick) },
+                    inline = { children, textStyle, innerModifier ->
+                        InlineText(children, textStyle, innerModifier, onLinkClick)
+                    },
+                ))
+            }
+        }
+    }
+
+    @Composable
+    private fun Blocks(children: List<MdBlock>, onLinkClick: ((String) -> Unit)?) {
+        Column(verticalArrangement = Arrangement.spacedBy(style.blockSpacing)) {
+            for (block in children) MarkdownBlock(block, onLinkClick)
+        }
+    }
+
     @Composable
     fun Document(root: MdRoot, onLinkClick: ((String) -> Unit)?) {
-        for (block in root.children) MarkdownBlock(block, onLinkClick)
+        RenderNode(root, onLinkClick) { Blocks(root.children, onLinkClick) }
     }
 
     @Composable
     private fun MarkdownBlock(block: MdBlock, onLinkClick: ((String) -> Unit)?) {
-        val colors = MaterialTheme.colorScheme
-        val typography = MaterialTheme.typography
+        if (block is MdDefinition && renderers.block(block) == null) return
+        RenderNode(block, onLinkClick) { DefaultBlock(block, onLinkClick) }
+    }
+
+    @Composable
+    private fun DefaultBlock(block: MdBlock, onLinkClick: ((String) -> Unit)?) {
         when (block) {
             is MdHeading -> {
-                val style =
-                    when (block.depth) {
-                        1 -> typography.headlineLarge
-                        2 -> typography.headlineMedium
-                        3 -> typography.headlineSmall
-                        4 -> typography.titleLarge
-                        5 -> typography.titleMedium
-                        else -> typography.titleSmall
-                    }
                 InlineText(
                     block.children,
-                    style.copy(fontWeight = FontWeight.SemiBold),
+                    style.heading(block.depth),
                     Modifier.semantics { heading() },
                     onLinkClick,
                 )
             }
             is MdParagraph ->
-                InlineText(block.children, typography.bodyLarge, onLinkClick = onLinkClick)
+                InlineText(block.children, style.body, onLinkClick = onLinkClick)
             is MdBlockQuote -> {
+                val callout = calloutInfo(block)
+                if (callout != null) {
+                    CalloutCard(callout, navigation = navigation, node = block) {
+                        for (child in block.children) MarkdownBlock(child, onLinkClick)
+                    }
+                    return
+                }
                 Surface(
-                    color = colors.surfaceVariant,
-                    contentColor = colors.onSurfaceVariant,
+                    color = style.panelColor,
+                    contentColor = style.panelContentColor,
                     shape = MaterialTheme.shapes.small,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(
-                        Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        Modifier.padding(style.panelPadding),
+                        verticalArrangement = Arrangement.spacedBy(style.nestedSpacing),
                     ) {
                         for (child in block.children) MarkdownBlock(child, onLinkClick)
                     }
@@ -161,47 +216,49 @@ private class MarkdownRenderer(private val definitions: Map<String, MdDefinition
             }
             is MdList -> {
                 Column(
-                    verticalArrangement = Arrangement.spacedBy(if (block.spread) 12.dp else 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(if (block.spread) style.looseListSpacing else style.tightListSpacing),
                 ) {
                     for ((index, item) in block.items.withIndex()) {
-                        val checked = item.checked
-                        val marker =
-                            when (checked) {
-                                true,
-                                false -> ""
-                                null ->
-                                    if (block.ordered) "${(block.start ?: 1L) + index}." else "•"
-                            }
-                        val markerModifier =
-                            when (item.checked) {
-                                true -> Modifier.semantics { contentDescription = "Completed task" }
-                                false ->
-                                    Modifier.semantics { contentDescription = "Incomplete task" }
-                                null -> Modifier
-                            }
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            if (checked == null) {
-                                Text(
-                                    marker,
-                                    modifier = markerModifier,
-                                    style = typography.bodyLarge,
-                                )
-                            } else {
-                                Checkbox(
-                                    checked = checked,
-                                    onCheckedChange = null,
-                                    modifier = markerModifier,
-                                )
-                            }
-                            Column(
-                                Modifier.weight(1f),
-                                verticalArrangement =
-                                    Arrangement.spacedBy(if (item.spread) 12.dp else 6.dp),
+                        RenderNode(item, onLinkClick, Modifier.fillMaxWidth()) {
+                            val checked = item.checked
+                            val marker =
+                                when (checked) {
+                                    true,
+                                    false -> ""
+                                    null ->
+                                        if (block.ordered) "${(block.start ?: 1L) + index}." else "•"
+                                }
+                            val markerModifier =
+                                when (item.checked) {
+                                    true -> Modifier.semantics { contentDescription = "Completed task" }
+                                    false ->
+                                        Modifier.semantics { contentDescription = "Incomplete task" }
+                                    null -> Modifier
+                                }
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(style.listMarkerSpacing),
+                                modifier = Modifier.fillMaxWidth(),
                             ) {
-                                for (child in item.children) MarkdownBlock(child, onLinkClick)
+                                if (checked == null) {
+                                    Text(
+                                        marker,
+                                        modifier = markerModifier,
+                                        style = style.body,
+                                    )
+                                } else {
+                                    Checkbox(
+                                        checked = checked,
+                                        onCheckedChange = null,
+                                        modifier = markerModifier,
+                                    )
+                                }
+                                Column(
+                                    Modifier.weight(1f),
+                                    verticalArrangement =
+                                        Arrangement.spacedBy(if (item.spread) style.looseListSpacing else style.tightListSpacing),
+                                ) {
+                                    for (child in item.children) MarkdownBlock(child, onLinkClick)
+                                }
                             }
                         }
                     }
@@ -217,17 +274,17 @@ private class MarkdownRenderer(private val definitions: Map<String, MdDefinition
             is MdDefinition -> Unit
             is MdCustom ->
                 LabeledBlock(block.name) {
-                    block.value?.let { Text(it, style = typography.bodyLarge) }
+                    block.value?.let { Text(it, style = style.body) }
                     for (child in block.children.orEmpty()) {
                         when (child) {
                             is MdBlock -> MarkdownBlock(child, onLinkClick)
                             is MdInline ->
                                 InlineText(
                                     listOf(child),
-                                    typography.bodyLarge,
+                                    style.body,
                                     onLinkClick = onLinkClick,
                                 )
-                            else -> Text(plainNode(child), style = typography.bodyLarge)
+                            else -> RenderNode(child, onLinkClick) { Text(plainNode(child), style = style.body) }
                         }
                     }
                 }
@@ -241,26 +298,28 @@ private class MarkdownRenderer(private val definitions: Map<String, MdDefinition
                 }
             is MdLeafDirective ->
                 LabeledBlock(directiveLabel(block.name, block.attributes)) {
-                    InlineText(block.children, typography.bodyLarge, onLinkClick = onLinkClick)
+                    InlineText(block.children, style.body, onLinkClick = onLinkClick)
                 }
             is MdDescriptionList ->
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(style.tightListSpacing)) {
                     for (item in block.children) {
-                        when (item) {
-                            is MdDescriptionTerm ->
-                                InlineText(
-                                    item.children,
-                                    typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
-                                    onLinkClick = onLinkClick,
-                                )
-                            is MdDescriptionDetails ->
-                                Column(
-                                    modifier = Modifier.padding(start = 16.dp),
-                                    verticalArrangement =
-                                        Arrangement.spacedBy(if (item.spread) 12.dp else 6.dp),
-                                ) {
-                                    for (child in item.children) MarkdownBlock(child, onLinkClick)
-                                }
+                        RenderNode(item, onLinkClick) {
+                            when (item) {
+                                is MdDescriptionTerm ->
+                                    InlineText(
+                                        item.children,
+                                        style.body.copy(fontWeight = FontWeight.SemiBold),
+                                        onLinkClick = onLinkClick,
+                                    )
+                                is MdDescriptionDetails ->
+                                    Column(
+                                        modifier = Modifier.padding(start = style.descriptionIndent),
+                                        verticalArrangement =
+                                            Arrangement.spacedBy(if (item.spread) style.looseListSpacing else style.tightListSpacing),
+                                    ) {
+                                        for (child in item.children) MarkdownBlock(child, onLinkClick)
+                                    }
+                            }
                         }
                     }
                 }
@@ -270,16 +329,16 @@ private class MarkdownRenderer(private val definitions: Map<String, MdDefinition
     @Composable
     private fun LabeledBlock(label: String, content: @Composable () -> Unit) {
         Surface(
-            color = MaterialTheme.colorScheme.surfaceVariant,
-            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = style.panelColor,
+            contentColor = style.panelContentColor,
             shape = MaterialTheme.shapes.small,
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(
-                Modifier.padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                Modifier.padding(style.panelPadding),
+                verticalArrangement = Arrangement.spacedBy(style.nestedSpacing),
             ) {
-                Text(label, style = MaterialTheme.typography.labelLarge)
+                Text(label, style = style.label)
                 content()
             }
         }
@@ -287,10 +346,18 @@ private class MarkdownRenderer(private val definitions: Map<String, MdDefinition
 
     @Composable
     private fun MarkdownTable(table: MdTable, onLinkClick: ((String) -> Unit)?) {
-        Column(Modifier.fillMaxWidth()) {
-            for ((index, row) in table.rows.withIndex()) {
-                MarkdownTableRow(row.cells, table.alignments, index == 0, onLinkClick)
-                HorizontalDivider()
+        val columns = table.rows.maxOfOrNull { it.cells.size } ?: 0
+        if (columns == 0) return
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val cellWidth = if (maxWidth == Dp.Infinity) style.tableMinColumnWidth else
+                maxOf(style.tableMinColumnWidth, maxWidth / columns)
+            Column(Modifier.horizontalScroll(rememberScrollState()).width(cellWidth * columns)) {
+                for ((index, row) in table.rows.withIndex()) {
+                    RenderNode(row, onLinkClick, Modifier.fillMaxWidth()) {
+                        MarkdownTableRow(row.cells, table.alignments, index == 0, cellWidth, onLinkClick)
+                    }
+                    HorizontalDivider()
+                }
             }
         }
     }
@@ -300,6 +367,7 @@ private class MarkdownRenderer(private val definitions: Map<String, MdDefinition
         cells: List<MdTableCell>,
         alignments: List<MdTableAlignment?>,
         header: Boolean,
+        cellWidth: Dp,
         onLinkClick: ((String) -> Unit)?,
     ) {
         Row(Modifier.fillMaxWidth()) {
@@ -311,15 +379,17 @@ private class MarkdownRenderer(private val definitions: Map<String, MdDefinition
                         MdTableAlignment.Right -> TextAlign.Right
                         null -> TextAlign.Start
                     }
-                InlineText(
-                    cell.children,
-                    MaterialTheme.typography.bodyMedium.copy(
-                        fontWeight = if (header) FontWeight.SemiBold else FontWeight.Normal,
-                        textAlign = alignment,
-                    ),
-                    Modifier.weight(1f).padding(6.dp),
-                    onLinkClick,
-                )
+                RenderNode(cell, onLinkClick, Modifier.width(cellWidth).padding(style.tableCellPadding)) {
+                    InlineText(
+                        cell.children,
+                        style.smallBody.copy(
+                            fontWeight = if (header) FontWeight.SemiBold else FontWeight.Normal,
+                            textAlign = alignment,
+                        ),
+                        Modifier.fillMaxWidth(),
+                        onLinkClick,
+                    )
+                }
             }
         }
     }
@@ -327,15 +397,15 @@ private class MarkdownRenderer(private val definitions: Map<String, MdDefinition
     @Composable
     private fun LiteralBlock(value: String) {
         Surface(
-            color = MaterialTheme.colorScheme.surfaceVariant,
-            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = style.panelColor,
+            contentColor = style.panelContentColor,
             shape = MaterialTheme.shapes.small,
             modifier = Modifier.fillMaxWidth(),
         ) {
             Text(
                 value,
-                modifier = Modifier.padding(12.dp),
-                style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+                modifier = Modifier.padding(style.panelPadding),
+                style = style.smallBody.copy(fontFamily = FontFamily.Monospace),
             )
         }
     }
@@ -347,9 +417,8 @@ private class MarkdownRenderer(private val definitions: Map<String, MdDefinition
         modifier: Modifier = Modifier,
         onLinkClick: ((String) -> Unit)?,
     ) {
-        val colors = MaterialTheme.colorScheme
         val text =
-            inlineText(children, colors.primary, colors.surfaceVariant, onLinkClick, definitions)
+            inlineText(children, style.linkColor, style.inlineCodeBackground, onLinkClick, definitions, renderers)
         Text(text, modifier, style = textStyle)
     }
 }
@@ -364,8 +433,9 @@ internal fun inlineText(
     codeBackground: Color,
     onLinkClick: ((String) -> Unit)? = null,
     definitions: Map<String, MdDefinition> = emptyMap(),
+    renderers: SatteriRenderers = SatteriRenderers.Default,
 ): AnnotatedString = buildAnnotatedString {
-    appendInlines(children, linkColor, codeBackground, onLinkClick, definitions)
+    appendInlines(children, linkColor, codeBackground, onLinkClick, definitions, renderers)
 }
 
 private fun AnnotatedString.Builder.appendInlines(
@@ -374,8 +444,26 @@ private fun AnnotatedString.Builder.appendInlines(
     codeBackground: Color,
     onLinkClick: ((String) -> Unit)?,
     definitions: Map<String, MdDefinition>,
+    renderers: SatteriRenderers,
 ) {
     for (inline in children) {
+        val default = { appendInlineDefault(inline, linkColor, codeBackground, onLinkClick, definitions, renderers) }
+        val customRenderer = renderers.inline(inline)
+        if (customRenderer == null) default()
+        else customRenderer(inline, SatteriInlineScope(this, linkColor, codeBackground, default) {
+            appendInlines(it, linkColor, codeBackground, onLinkClick, definitions, renderers)
+        })
+    }
+}
+
+private fun AnnotatedString.Builder.appendInlineDefault(
+    inline: MdInline,
+    linkColor: Color,
+    codeBackground: Color,
+    onLinkClick: ((String) -> Unit)?,
+    definitions: Map<String, MdDefinition>,
+    renderers: SatteriRenderers,
+) {
         when (inline) {
             is MdText ->
                 append(inline.value.replace("\r\n", " ").replace('\n', ' ').replace('\r', ' '))
@@ -394,6 +482,7 @@ private fun AnnotatedString.Builder.appendInlines(
                         codeBackground,
                         onLinkClick,
                         definitions,
+                        renderers,
                     )
                 }
             is MdStrong ->
@@ -404,6 +493,7 @@ private fun AnnotatedString.Builder.appendInlines(
                         codeBackground,
                         onLinkClick,
                         definitions,
+                        renderers,
                     )
                 }
             is MdDelete ->
@@ -414,6 +504,7 @@ private fun AnnotatedString.Builder.appendInlines(
                         codeBackground,
                         onLinkClick,
                         definitions,
+                        renderers,
                     )
                 }
             is MdLink -> {
@@ -432,21 +523,22 @@ private fun AnnotatedString.Builder.appendInlines(
                             linkInteractionListener = { onLinkClick(inline.url) },
                         ),
                     ) {
-                        appendInlines(inline.children, linkColor, codeBackground, null, definitions)
+                        appendInlines(inline.children, linkColor, codeBackground, null, definitions, renderers)
                     }
-                } else appendInlines(inline.children, linkColor, codeBackground, null, definitions)
+                } else appendInlines(inline.children, linkColor, codeBackground, null, definitions, renderers)
             }
             is MdLinkReference -> {
                 val definition = definitions[inline.identifier]
                 if (definition != null) {
-                    appendInlines(
-                        listOf(MdLink(definition.url, definition.title, inline.children)),
+                    appendInlineDefault(
+                        MdLink(definition.url, definition.title, inline.children),
                         linkColor,
                         codeBackground,
                         onLinkClick,
                         definitions,
+                        renderers,
                     )
-                } else appendInlines(inline.children, linkColor, codeBackground, null, definitions)
+                } else appendInlines(inline.children, linkColor, codeBackground, null, definitions, renderers)
             }
             is MdImage -> append(inline.alt.orEmpty().ifBlank { "Image" })
             is MdImageReference -> append(inline.alt.orEmpty().ifBlank { "Image" })
@@ -465,6 +557,7 @@ private fun AnnotatedString.Builder.appendInlines(
                             codeBackground,
                             onLinkClick,
                             definitions,
+                            renderers,
                         )
                     } else append(plainNode(child))
                 }
@@ -492,6 +585,7 @@ private fun AnnotatedString.Builder.appendInlines(
                         codeBackground,
                         onLinkClick,
                         definitions,
+                        renderers,
                     )
                 }
             is MdSubscript ->
@@ -504,6 +598,7 @@ private fun AnnotatedString.Builder.appendInlines(
                         codeBackground,
                         onLinkClick,
                         definitions,
+                        renderers,
                     )
                 }
             is MdTextDirective -> {
@@ -511,10 +606,9 @@ private fun AnnotatedString.Builder.appendInlines(
                     append(directiveLabel(inline.name, inline.attributes))
                     if (inline.children.isNotEmpty()) append(": ")
                 }
-                appendInlines(inline.children, linkColor, codeBackground, onLinkClick, definitions)
+                appendInlines(inline.children, linkColor, codeBackground, onLinkClick, definitions, renderers)
             }
         }
-    }
 }
 
 /** Definitions are lexical document metadata; duplicate identifiers retain the first definition. */
@@ -525,35 +619,6 @@ internal fun collectDefinitions(root: MdRoot): Map<String, MdDefinition> = build
     }
     visit(root)
 }
-
-private fun nodeChildren(node: MdNode): List<MdNode> =
-    when (node) {
-        is MdRoot -> node.children
-        is MdParagraph -> node.children
-        is MdHeading -> node.children
-        is MdBlockQuote -> node.children
-        is MdList -> node.items
-        is MdListItem -> node.children
-        is MdTable -> node.rows
-        is MdTableRow -> node.cells
-        is MdTableCell -> node.children
-        is MdEmphasis -> node.children
-        is MdStrong -> node.children
-        is MdDelete -> node.children
-        is MdLink -> node.children
-        is MdLinkReference -> node.children
-        is MdFootnoteDefinition -> node.children
-        is MdContainerDirective -> node.children
-        is MdLeafDirective -> node.children
-        is MdTextDirective -> node.children
-        is MdSuperscript -> node.children
-        is MdSubscript -> node.children
-        is MdDescriptionList -> node.children
-        is MdDescriptionTerm -> node.children
-        is MdDescriptionDetails -> node.children
-        is MdCustom -> node.children.orEmpty()
-        else -> emptyList()
-    }
 
 /** Safe literal fallback for heterogeneous custom children; never creates HTML or navigates. */
 private fun plainNode(node: MdNode): String =
