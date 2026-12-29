@@ -58,9 +58,9 @@ internal constructor(
         }
     }
 
-    private inline fun <T> withHast(source: String, action: (NativeHastArena) -> T): T =
+    private inline fun <T> withHast(source: String, document: DocumentContext, action: (NativeHastArena) -> T): T =
         withMdast(source) { mdast ->
-            val edits = mdast.applyPlugins(mdastPlugins, deferLast = true)
+            val edits = mdast.applyPlugins(mdastPlugins, document, deferLast = true)
             val hast = mdast.convert(conversion, edits)
             try {
                 action(hast)
@@ -73,17 +73,29 @@ internal constructor(
 
     public fun markdownToMdast(source: String): MdRoot =
         withMdast(source) {
-            it.applyPlugins(mdastPlugins)
+            it.applyPlugins(mdastPlugins, DocumentContext(source.removePrefix("\uFEFF")))
             it.mdast()
         }
 
-    public fun markdownToHast(source: String): HastRoot =
-        withHast(source) {
-            it.applyPlugins(hastPlugins)
+    public fun markdownToHast(source: String): HastRoot {
+        val document = DocumentContext(source.removePrefix("\uFEFF"))
+        return withHast(source, document) {
+            it.applyPlugins(hastPlugins, document)
             it.hast()
         }
+    }
 
-    public fun markdownToHtml(source: String): String {
+    public fun markdownToHtml(source: String): String =
+        render(source, DocumentContext(source.removePrefix("\uFEFF")))
+
+    /** Compile once, returning HTML, shared document data and visitor reports. */
+    public fun compile(source: String, fileURL: String? = null, data: Map<String, Any?> = emptyMap()): MarkdownResult {
+        val document = DocumentContext(source.removePrefix("\uFEFF"), fileURL, data.toMutableMap())
+        val html = render(source, document)
+        return MarkdownResult(html, document.data.toMap(), document.diagnostics.toList())
+    }
+
+    private fun render(source: String, document: DocumentContext): String {
         if (mdastPlugins.isEmpty() && hastPlugins.isEmpty()) {
             return binding
                 .parseRender(input(source), flags, conversion)
@@ -91,12 +103,12 @@ internal constructor(
         }
         if (hastPlugins.isEmpty()) {
             return withMdast(source) {
-                val edits = it.applyPlugins(mdastPlugins, deferLast = true)
+                val edits = it.applyPlugins(mdastPlugins, document, deferLast = true)
                 it.compile(conversion, edits)
             }
         }
-        return withHast(source) {
-            val edits = it.applyPlugins(hastPlugins, deferLast = true)
+        return withHast(source, document) {
+            val edits = it.applyPlugins(hastPlugins, document, deferLast = true)
             it.html(edits)
         }
     }

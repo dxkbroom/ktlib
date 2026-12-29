@@ -157,7 +157,7 @@ internal class RawArena(
     }
 
     private fun blocks(id: Int, depth: Int): List<MdBlock> =
-        children(id).filter { type(it) != 9 }.map { decodeMdast(it, depth) as MdBlock }
+        children(id).map { decodeMdast(it, depth) as MdBlock }
 
     private fun inlines(id: Int, depth: Int): List<MdInline> =
         children(id).map { decodeMdast(it, depth) as MdInline }
@@ -176,7 +176,7 @@ internal class RawArena(
                 val ordered = f.byteAt(4) != 0
                 MdList(
                     ordered,
-                    if (ordered) f.intAt(0) else null,
+                    if (ordered) f.intAt(0).toLong() and 0xffffffffL else null,
                     children(id).map { decodeMdast(it, next) as MdListItem },
                     f.byteAt(5) != 0,
                     m,
@@ -207,15 +207,18 @@ internal class RawArena(
                     f.stringAt(8).ifEmpty { null },
                     m,
                 )
+            9 -> MdDefinition(f.stringAt(16), f.stringAt(24).ifEmpty { null }, f.stringAt(0), f.stringAt(8).ifEmpty { null }, m)
             10 -> MdText(f.stringAt(0), m)
             11 -> MdEmphasis(inlines(id, next), m)
             12 -> MdStrong(inlines(id, next), m)
             13 -> MdInlineCode(f.stringAt(0), m)
             14 -> MdBreak(m)
             15 -> MdLink(f.stringAt(0), f.stringAt(8).ifEmpty { null }, inlines(id, next), m)
-            16 -> MdImage(f.stringAt(0), f.stringAt(8), f.stringAt(16).ifEmpty { null }, m)
-            19 -> MdFootnoteDefinition(f.stringAt(0), f.stringAt(8), blocks(id, next), m)
-            20 -> MdFootnoteReference(f.stringAt(0), f.stringAt(8), m)
+            16 -> MdImage(f.stringAt(0), f.stringAt(8).ifEmpty { null }, f.stringAt(16).ifEmpty { null }, m)
+            17 -> MdLinkReference(f.stringAt(0), f.stringAt(8).ifEmpty { null }, referenceType(f.byteAt(16)), inlines(id, next), m)
+            18 -> MdImageReference(f.stringAt(0), f.stringAt(8).ifEmpty { null }, referenceType(f.byteAt(16)), f.stringAt(20).ifEmpty { null }, m)
+            19 -> MdFootnoteDefinition(f.stringAt(0), f.stringAt(8).ifEmpty { null }, blocks(id, next), m)
+            20 -> MdFootnoteReference(f.stringAt(0), f.stringAt(8).ifEmpty { null }, m)
             21 -> {
                 val count = f.intAt(0)
                 require(count >= 0 && count <= (f.length - 4).coerceAtLeast(0))
@@ -230,7 +233,7 @@ internal class RawArena(
                         }
                     }
                 val rows = children(id).map { decodeMdast(it, next) as MdTableRow }
-                MdTable(rows.firstOrNull()?.cells.orEmpty(), rows.drop(1), align, m)
+                MdTable(rows, align, m)
             }
             22 -> MdTableRow(children(id).map { decodeMdast(it, next) as MdTableCell }, m)
             23 -> MdTableCell(inlines(id, next), m)
@@ -265,6 +268,14 @@ internal class RawArena(
                 )
             36 -> MdDescriptionTerm(inlines(id, next), m)
             37 -> MdDescriptionDetails(blocks(id, next), f.byteAt(0) != 0, m)
+            38 -> {
+                val name = f.stringAt(0)
+                val value = f.stringAt(8).ifEmpty { null }
+                val refs = children(id)
+                val leaf = customIsLeaf(value, refs.size, m)
+                val kids = if (leaf) null else refs.map { decodeMdast(it, next) }
+                MdCustom(name, value, kids, m)
+            }
             else -> error("Unsupported materialized MDAST node type ${type(id)}")
         }
     }
@@ -281,16 +292,19 @@ internal class RawArena(
                     repeat(count) {
                         val base = 16 + 20 * it
                         val kind = f.byteAt(base + 8)
-                        propertyValue(kind, f.stringAt(base + 12))?.let {
-                            put(f.stringAt(base), it)
-                        }
+                        put(f.stringAt(base), propertyValue(kind, f.stringAt(base + 12)))
                     }
                 }
-                HastElement(f.stringAt(0), props, children(id).map { decodeHast(it, depth + 1) }, m)
+                val tag = f.stringAt(0)
+                val kids = children(id).map { decodeHast(it, depth + 1) }
+                val content = if (tag == "template") kids.lastOrNull() as? HastRoot else null
+                HastElement(tag, props, if (content == null) kids else kids.dropLast(1), content, m)
             }
-            2,
-            5 -> HastText(f.stringAt(0), m)
+            0 -> HastRoot(children(id).map { decodeHast(it, depth + 1) }, m)
+            2 -> HastText(f.stringAt(0), m)
             3 -> HastComment(f.stringAt(0), m)
+            4 -> HastDoctype(m)
+            5 -> HastRaw(f.stringAt(0), m)
             else -> error("Unsupported materialized HAST node type ${type(id)}")
         }
     }

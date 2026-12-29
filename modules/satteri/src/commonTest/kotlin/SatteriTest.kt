@@ -21,11 +21,11 @@ val SatteriTest by testSuite {
         assertEquals(MdCode("val n = 1", "kotlin", "title"), root.children[1])
         val table = assertIs<MdTable>(root.children[2])
         assertEquals(listOf(MdTableAlignment.Left, MdTableAlignment.Right), table.alignments)
-        assertEquals(listOf(MdText("a")), table.rows.single().cells.first().children)
+        assertEquals(listOf(MdText("a")), table.rows.last().cells.first().children)
         assertEquals(true, assertIs<MdList>(root.children[3]).items.single().checked)
     }
 
-    test("normalizes reference nodes into the public Kotlin link and image model") {
+    test("preserves reference nodes and their definition in the public model") {
         val root =
             markdownToMdast("[Read][ref] ![Alt][ref]\n\n[ref]: https://example.com \"Title\"")
         assertEquals(
@@ -33,11 +33,12 @@ val SatteriTest by testSuite {
                 listOf(
                     MdParagraph(
                         listOf(
-                            MdLink("https://example.com", "Title", listOf(MdText("Read"))),
+                            MdLinkReference("ref", "ref", MdReferenceType.Full, listOf(MdText("Read"))),
                             MdText(" "),
-                            MdImage("https://example.com", "Alt", "Title"),
+                            MdImageReference("ref", "ref", MdReferenceType.Full, "Alt"),
                         ),
                     ),
+                    MdDefinition("ref", "ref", "https://example.com", "Title"),
                 ),
             ),
             root,
@@ -131,7 +132,7 @@ val SatteriTest by testSuite {
                                     assertEquals(listOf(HastText("let")), node.children)
                                     ctx.replaceNode(
                                         node,
-                                        node.copy(properties = mapOf("class" to "marked")),
+                                        node.copy(properties = mapOf("class" to HastProperty.Text("marked"))),
                                     )
                                 }
                             }
@@ -171,7 +172,7 @@ val SatteriTest by testSuite {
                                 node,
                                 HastElement(
                                     "a",
-                                    mapOf("href" to "javascript:x", "onclick" to "x"),
+                                    mapOf("href" to HastProperty.Text("javascript:x"), "onclick" to HastProperty.Text("x")),
                                     node.children,
                                 ),
                             )

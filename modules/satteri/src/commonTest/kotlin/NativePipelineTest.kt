@@ -217,6 +217,14 @@ internal fun recordingBinding(ops: MutableList<String>): ArenaBinding =
             return nativeBinding.apply(handle, input)
         }
 
+        override fun relation(handle: Int, input: ByteArray): ByteArray {
+            ops.add("relation")
+            return nativeBinding.relation(handle, input)
+        }
+        override fun textContent(handle: Int, input: ByteArray): ByteArray {
+            ops.add("textContent")
+            return nativeBinding.textContent(handle, input)
+        }
         override fun compile(handle: Int, options: ByteArray): ByteArray {
             ops.add("compile")
             return nativeBinding.compile(handle, options)

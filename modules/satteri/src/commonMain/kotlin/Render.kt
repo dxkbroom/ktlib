@@ -82,17 +82,39 @@ private fun imageUrl(url: String): String? =
 private fun element(
     tag: String,
     children: List<HastNode> = emptyList(),
-    props: Map<String, String> = emptyMap(),
-): HastElement = HastElement(tag, props, children)
+    props: Map<String, String?> = emptyMap(),
+): HastElement = HastElement(tag, props.mapNotNull { (key, value) -> value?.let { key to HastProperty.Text(it) } }.toMap(), children)
 
 private fun text(value: String): HastText = HastText(value)
 
-fun toHast(root: MdRoot): HastRoot = HastRoot(root.children.map(::block), root.metadata)
+fun toHast(root: MdRoot): HastRoot {
+    val definitions = mutableMapOf<String, MdDefinition>()
+    fun collect(node: MdNode) {
+        when (node) {
+            is MdDefinition -> if (node.identifier !in definitions) definitions[node.identifier] = node
+            is MdRoot -> node.children.forEach(::collect)
+            is MdBlockQuote -> node.children.forEach(::collect)
+            is MdList -> node.items.forEach(::collect)
+            is MdListItem -> node.children.forEach(::collect)
+            is MdFootnoteDefinition -> node.children.forEach(::collect)
+            is MdContainerDirective -> node.children.forEach(::collect)
+            is MdDescriptionList -> node.children.forEach(::collect)
+            is MdDescriptionDetails -> node.children.forEach(::collect)
+            is MdCustom -> node.children.orEmpty().forEach(::collect)
+            else -> Unit
+        }
+    }
+    collect(root)
+    return HastRoot(root.children.filterNot { it is MdDefinition }.map(Projection(definitions)::block), root.metadata)
+}
 
 private fun HastNode.withMetadata(metadata: NodeMetadata): HastNode =
     when (this) {
         is HastText -> copy(metadata = metadata)
         is HastComment -> copy(metadata = metadata)
+        is HastRaw -> copy(metadata = metadata)
+        is HastDoctype -> copy(metadata = metadata)
+        is HastRoot -> copy(metadata = metadata)
         is HastElement -> {
             val attrs = metadata.data?.get("hProperties") as? JsonObject
             val propertiesFromData =
@@ -108,21 +130,26 @@ private fun HastNode.withMetadata(metadata: NodeMetadata): HastNode =
                                         .joinToString(" ")
                                 else -> null
                             }
-                        string?.let { key to it }
+                        string?.let { key to HastProperty.Text(it) }
                     }
                     .toMap()
             copy(properties = properties + propertiesFromData, metadata = metadata)
         }
     }
 
-private fun block(node: MdBlock): HastNode =
+private class Projection(private val definitions: Map<String, MdDefinition>) {
+private fun custom(value: String?, children: List<MdNode>?): List<HastNode> =
+    children?.mapNotNull { when (it) { is MdBlock -> block(it); is MdInline -> inlineNode(it); else -> null } }
+        ?: listOf(text(value.orEmpty()))
+
+fun block(node: MdBlock): HastNode =
     when (node) {
         is MdParagraph -> element("p", node.children.map(::inlineNode))
         is MdHeading -> element("h${node.depth}", node.children.map(::inlineNode))
         is MdBlockQuote -> element("blockquote", node.children.map(::block))
         is MdList -> {
             val props = buildMap {
-                if (node.ordered && node.start != null && node.start != 1)
+                if (node.ordered && node.start != null && node.start != 1L)
                     put("start", node.start.toString())
                 if (node.items.any { it.checked != null }) put("className", "contains-task-list")
             }
@@ -141,7 +168,9 @@ private fun block(node: MdBlock): HastNode =
             element("pre", listOf(element("code", listOf(text(body)), props)))
         }
         is MdThematicBreak -> element("hr")
-        is MdRawHtml -> text(node.value)
+        is MdRawHtml -> HastRaw(node.value)
+        is MdDefinition -> HastComment("")
+        is MdCustom -> element("div", custom(node.value, node.children))
         is MdFootnoteDefinition ->
             element("section", node.children.map(::block), mapOf("className" to "footnote"))
         is MdYaml ->
@@ -167,7 +196,7 @@ private fun block(node: MdBlock): HastNode =
             val header =
                 element(
                     "tr",
-                    node.headers.mapIndexed { index, cell ->
+                    node.rows.firstOrNull()?.cells.orEmpty().mapIndexed { index, cell ->
                         element(
                             "th",
                             cell.children.map(::inlineNode),
@@ -176,7 +205,7 @@ private fun block(node: MdBlock): HastNode =
                     },
                 )
             val rows =
-                node.rows.map { row ->
+                node.rows.drop(1).map { row ->
                     element(
                         "tr",
                         row.cells.mapIndexed { index, cell ->
@@ -259,18 +288,36 @@ private fun inlineNode(node: MdInline): HastNode =
                 props =
                     buildMap {
                         imageUrl(node.url)?.let { put("src", it) }
-                        put("alt", node.alt)
+                        node.alt?.let { put("alt", it) }
                         node.title?.let { put("title", it) }
                     },
             )
+        is MdLinkReference -> {
+            val definition = definitions[node.identifier]
+            element("a", node.children.map(::inlineNode), buildMap {
+                definition?.url?.let(::safeUrl)?.let { put("href", it) }
+                definition?.title?.let { put("title", it) }
+            })
+        }
+        is MdImageReference -> {
+            val definition = definitions[node.identifier]
+            element("img", props = buildMap {
+                definition?.url?.let(::imageUrl)?.let { put("src", it) }
+                definition?.title?.let { put("title", it) }
+                node.alt?.let { put("alt", it) }
+            })
+        }
+        is MdCustom -> element("span", custom(node.value, node.children))
         is MdBreak -> element("br")
-        is MdFootnoteReference -> element("sup", listOf(text(node.label)))
+        is MdFootnoteReference -> element("sup", listOf(text(node.label ?: node.identifier)))
         is MdInlineMath -> element("code", listOf(text(node.value)), mapOf("className" to "math"))
         is MdTextDirective -> element("span", node.children.map(::inlineNode), node.attributes)
         is MdSuperscript -> element("sup", node.children.map(::inlineNode))
         is MdSubscript -> element("sub", node.children.map(::inlineNode))
-        is MdInlineHtml -> text(node.value)
+        is MdInlineHtml -> HastRaw(node.value)
     }.withMetadata(node.metadata)
+
+}
 
 fun renderHtml(root: MdRoot): String = renderHtml(toHast(root))
 
@@ -286,16 +333,19 @@ private fun StringBuilder.appendNode(node: HastNode, depth: Int) {
     require(depth <= 256) { "HTML nesting exceeds 256 levels" }
     when (node) {
         is HastText -> appendEscaped(node.value)
-        is HastComment -> Unit
+        is HastComment, is HastDoctype -> Unit
+        is HastRaw -> appendEscaped(node.value)
+        is HastRoot -> node.children.forEach { appendNode(it, depth + 1) }
         is HastElement -> {
             val tag = node.tagName.lowercase()
             if (tag !in tags) {
                 node.children.forEach { appendNode(it, depth + 1) }
+                node.content?.let { appendNode(it, depth + 1) }
                 return
             }
-            if (tag == "input" && node.properties["type"] != "checkbox") return
+            if (tag == "input" && node.properties["type"]?.asText() != "checkbox") return
             append('<').append(tag)
-            val props = node.properties.toMutableMap()
+            val props = node.properties.mapNotNull { (key, value) -> value.asText()?.let { key to it } }.toMap().toMutableMap()
             if (tag == "input") props["disabled"] = ""
             val written = mutableSetOf<String>()
             for ((key, value) in props) {
