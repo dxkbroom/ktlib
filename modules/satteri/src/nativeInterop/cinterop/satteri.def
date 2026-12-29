@@ -1,0 +1,7 @@
+headers = ktlib_satteri.h
+headerFilter = ktlib_satteri.h
+package = io.github.dxkbroom.satteri.internal.cinterop
+staticLibraries = libktlib_satteri.a
+# libraryPaths is appended by each target's generate task; the actual archive
+# is embedded in its generated cinterop KLIB, not required beside consumers.
+linkerOpts.linux = -ldl -lpthread -lm -lrt -lutil

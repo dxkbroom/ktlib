@@ -42,6 +42,8 @@ include(
     ":modules:text",
     ":modules:android",
     ":modules:measure",
+    ":modules:satteri",
+    ":modules:satteri-compose",
     ":examples:cli",
     ":examples:android",
     ":examples:multiplatform",

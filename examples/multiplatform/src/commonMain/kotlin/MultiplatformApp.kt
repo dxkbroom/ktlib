@@ -66,6 +66,7 @@ fun MultiplatformApp() {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     StorageConverter()
+                    MarkdownPreview()
                 }
             }
         }

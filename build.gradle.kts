@@ -31,7 +31,7 @@ spotless {
 }
 
 val publishedModules =
-    listOf(":modules:text", ":modules:measure", ":modules:android", ":tooling:detekt-testballoon")
+    listOf(":modules:text", ":modules:measure", ":modules:android", ":modules:satteri", ":modules:satteri-compose", ":tooling:detekt-testballoon")
 
 tasks.register("publishSmoke") {
     group = "publishing"
@@ -72,6 +72,8 @@ tasks.register("syntaxLint") {
     dependsOn(
         ":modules:text:detekt",
         ":modules:measure:detekt",
+        ":modules:satteri:detekt",
+        ":modules:satteri-compose:detekt",
         ":modules:android:detekt",
         ":examples:cli:detekt",
         ":examples:android:detekt",
@@ -94,6 +96,12 @@ val semanticLint =
             ":modules:measure:detektTestJvm",
             ":modules:measure:detektMainAndroid",
             ":modules:measure:detektHostTestAndroid",
+            ":modules:satteri:detektMainJvm",
+            ":modules:satteri:detektTestJvm",
+            ":modules:satteri:detektMainAndroid",
+            ":modules:satteri:detektHostTestAndroid",
+            ":modules:satteri-compose:detektMainJvm",
+            ":modules:satteri-compose:detektMainAndroid",
             ":modules:android:detektDebug",
             ":modules:android:detektDebugUnitTest",
             ":examples:cli:detektMain",
