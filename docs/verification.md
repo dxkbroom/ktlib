@@ -60,3 +60,9 @@ fun fixture(output: Output) {
 ```
 
 The verification was executed in independent lanes to isolate and fix real graph/setup failures (duplicate Android module identity; root Node download configuration; native cache layout), not by marking upstream failures as successful. No external Maven publication was attempted.
+
+## Source layout follow-up
+
+After omitting the common package-directory prefixes, all 14 relocated Kotlin files remained byte-identical. Existing package names, source-set roots, manifests, resource/service descriptors, and Maven coordinates remain unchanged. The semantic fixture now reads `src/main/kotlin/SemanticFixture.kt`.
+
+On a fresh Gradle cache, the full wrapper verification succeeded again: 33 tests (27 TestBalloon + 6 semantic lint tests, 0 skipped/failures/errors); exact two expected fixture findings at the new path; all syntax/typed lint and Spotless checks; CLI output `sample: 1.5 KiB`; Android example APK assembled and signature verified; full local-only `publishSmoke` (all six published artifacts); independent Maven JVM consumer execution and Android APK build. Native Linux x64 tests actually ran at the relocated source path. No Android device execution or remote Maven publication. This follows the [official Kotlin directory convention](https://kotlinlang.org/docs/coding-conventions.html#directory-structure).
