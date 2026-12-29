@@ -1,0 +1,62 @@
+# Integration verification — 2026-12-29
+
+This is an actual local experiment, not merely a proposed stack. Runs used Linux x86_64, Temurin JDK 17.0.21.1, Node.js 24.24.0/npm 11.21.3, Android SDK 36/build-tools 36, Kotlin project compiler 2.5.0 and Gradle 9.8.1. The Gradle wrapper itself reports embedded Kotlin 2.4.10; that is Gradle's script compiler, not the Kotlin version compiling this project. AGP's Android source and D8 tasks consumed Kotlin stdlib 2.5.0.
+
+## Results
+
+**27 TestBalloon tests and six semantic lint unit tests passed (33 total)**, plus the real Detekt fixture. Both independent Maven consumer builds succeeded.
+
+| Lane | Evidence |
+|---|---|
+| Checked-in Gradle wrapper | Downloaded and ran with verified official distribution SHA-256 `dce76f55f8e251a3a1f130eb120f30b3d271de2b76c9b0729d316b5a1b6dc01f`; wrapper JAR SHA-256 `3b8a25775a69158b5ad2b1d17a80a88dc7b40a352a73eb27d06c612a7ce68e98` matched official checksum. |
+| Text JVM TestBalloon | 5 tests, 0 skipped/failures/errors |
+| Measure KMP/JVM TestBalloon | 6 tests, 0 skipped/failures/errors |
+| Measure KMP/JS Node TestBalloon | 6 tests, 0 skipped/failures/errors |
+| Measure KMP/Linux x64 TestBalloon | 6 tests, 0 skipped/failures/errors, compiled and linked native executable |
+| Android host TestBalloon | 4 tests, 0 skipped/failures/errors (actual JUnit4 bridge; tests cover pure storage model and formatting) |
+| Custom type-aware rule | 6 JUnit tests, 0 skipped/failures/errors; actual Detekt Gradle fixture emits exactly two expected findings and no false positives |
+| Baseline lint | `syntaxLint` and `semanticLint` succeeded on JVM, KMP common/JVM code, Android library and both apps; typed Android tasks executed |
+| Formatting | `spotlessApply` and `spotlessCheck` passed after applying ktfmt to Kotlin and Gradle scripts |
+| CLI example | `sample: 1.5 KiB` from `:examples:cli:run --args='sample 1536'` |
+| Android example | `assembleDebug` produced 2,832,080-byte APK; SHA-256 `62a119cf5f61be9f1f8022d2f26a2ddc571217f5108648d08b2f39534bd18380`, `apksigner verify` passed v2 signature; application ID `io.github.dxkbroom.examples.android`, min SDK 28, target/compile 36 |
+| Independent Maven consumer | `./gradlew -p smoke-consumer run :android:assembleDebug` passed (36 tasks); JVM printed `Standalone Maven consumer resolved and executed both published packages`. Android app resolved the published AAR and transitive text/measure-JVM JARs, produced a 2,823,290-byte v2-signed APK (SHA-256 `a766e12e84f6aba10e8eee0bfaa7e761feb72167bb856bbc821ce0d153a5c266`). |
+| Full local publication | `publishSmoke` passed, including text JAR, Android AAR, measure common metadata and JVM/JS/Linux x64 target artifacts; POM/module metadata and source archives present |
+| Native direct compiler | Verified Kotlin/Native 2.5 distribution SHA-256 `1f45603592211f0bd5c23d31f9846625de4bc16a68c7c50011e2e1a82782c253` (matches official SHA-1 `d0fb9a734cfe6fa3f41278b9185db4121cd2272e`), actual common library source compiled and linked into Linux x64 executable with three assertions passed |
+| Kotlin Toolchain standalone probe | Verified 0.15.0 CLI installation and version; its default JUnit project test was blocked by dependency-network failure/timeout. No passing Toolchain test or TestBalloon integration is claimed. |
+
+## What type-aware means here
+
+In the independent Gradle fixture:
+
+```kotlin
+import kotlin.io.println as emit
+
+fun fixture(output: Output) {
+    emit("aliased Kotlin stdout") // report
+    kotlin.io.println("fully qualified Kotlin stdout") // report
+    output.println("receiver method; allowed")
+    fun println(value: String): String = value
+    println("local declaration; allowed")
+}
+```
+
+`NoImplicitStdout` resolves the real Kotlin callable ID using the official Analysis API; matching text alone cannot distinguish these cases. Additional semantic unit tests cover callable references, overloads, aliased imports and extension receivers. The rule intentionally does not forbid all print streams or chase arbitrary indirect function values. `detekt` is plain syntax analysis; `detektMain`, `detektMainJvm`, and `detektDebug` provide compilation-aware contexts and are invoked by `semanticLint`. Fixture verification reads actual generated Checkstyle XML and checks the precise finding lines. This is not a full strict production policy; the baseline is deliberately small and can be expanded.
+
+## Scope and constraints
+
+- No Android phone or emulator was available for UI/device runtime testing. Android host tests do not execute the platform `StatFs` API, whose real call is in the example Activity.
+- The local Maven destination is `build/maven-repo`; no packages or credentials were sent to any registry. All source code is MIT licensed; third-party dependencies retain their own licenses.
+- The cloud environment needed proxy configuration for Gradle dependencies and local provisioned compiler cache for Kotlin/Native. These machine-specific settings are not committed. Standard developer commands are in the README. Gradle/AGP reported deprecation warnings for plugin features before Gradle 10 and an unavailable platform-tools license; the actual Android build and host tests still succeeded.
+
+## Reproduction summary
+
+```sh
+./gradlew :modules:text:test :modules:measure:jvmTest :modules:measure:jsNodeTest :modules:measure:linuxX64Test
+./gradlew :modules:android:testDebugUnitTest :examples:android:assembleDebug
+./gradlew :tooling:lint-rules:test semanticLint syntaxLint spotlessCheck
+./gradlew :examples:cli:run --args='sample 1536'
+./gradlew publishSmoke
+./gradlew -p smoke-consumer run :android:assembleDebug
+```
+
+The verification was executed in independent lanes to isolate and fix real graph/setup failures (duplicate Android module identity; root Node download configuration; native cache layout), not by marking upstream failures as successful. No external Maven publication was attempted.

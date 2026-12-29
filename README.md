@@ -1,6 +1,6 @@
 # ktlib
 
-An experimental MIT-licensed Kotlin library monorepo. The Maven group and source-package prefix are `io.github.dxkbroom`.
+An experimental MIT-licensed Kotlin library monorepo. The Maven group and source-package prefix are `io.github.dxkbroom`. See [the integration verification](docs/verification.md) for actual compiler, test, lint, publication and application results.
 
 ## Modules
 
@@ -46,7 +46,7 @@ Install `examples/android/build/outputs/apk/debug/android-debug.apk` via `adb in
 ./gradlew -p smoke-consumer run :android:assembleDebug
 ```
 
-The first command publishes Maven publications only under `build/maven-repo/`. The second runs a separate Gradle build that resolves `io.github.dxkbroom:text`, `io.github.dxkbroom:measure` and the JVM variant artifacts using coordinates, not project dependencies; its Android app resolves the published `io.github.dxkbroom:android` AAR and its transitive libraries. This is a local publishing smoke test; package ownership and public publishing are not configured or exercised. Android publication is an AAR plus metadata and sources.
+The first command publishes Maven publications only under `build/maven-repo/`. The second runs a separate Gradle build that resolves `io.github.dxkbroom:text`, `io.github.dxkbroom:measure` and the JVM variant artifacts using coordinates, not project dependencies; its Android app resolves the published `io.github.dxkbroom:android` AAR and its transitive libraries. This is a local publishing smoke test; package ownership and public publishing are not configured or exercised. Android publication is an AAR plus metadata and sources; the multiplatform publication includes common metadata and separate `measure-jvm`, `measure-js` and `measure-linuxx64` artifacts.
 
 ## References
 
