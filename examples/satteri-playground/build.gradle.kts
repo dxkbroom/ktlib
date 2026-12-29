@@ -10,14 +10,14 @@ kotlin {
     jvmToolchain(17)
     jvm("desktop")
     android {
-        namespace = "io.github.dxkbroom.examples.multiplatform.shared"
+        namespace = "io.github.dxkbroom.examples.satteri.playground.shared"
         compileSdk = 36
         minSdk = 28
         withHostTestBuilder { sourceSetTreeName = "test" }
     }
     wasmJs {
         browser {
-            commonWebpackConfig { outputFileName = "multiplatform.js" }
+            commonWebpackConfig { outputFileName = "satteri-playground.js" }
         }
         binaries.executable()
     }
@@ -54,10 +54,13 @@ kotlin {
 
 compose.desktop {
     application {
-        mainClass = "io.github.dxkbroom.examples.multiplatform.DesktopMainKt"
+        mainClass = "io.github.dxkbroom.examples.satteri.playground.DesktopMainKt"
         nativeDistributions {
-            packageName = "ktlib-playground"
+            packageName = "satteri-playground"
             packageVersion = "0.2.1"
+            linux { iconFile.set(project.file("src/desktopMain/resources/satteri.png")) }
+            windows { iconFile.set(project.file("icons/satteri.ico")) }
+            macOS { iconFile.set(project.file("icons/satteri.icns")) }
         }
     }
 }

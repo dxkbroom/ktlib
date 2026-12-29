@@ -14,7 +14,7 @@ CLASS = "io.github.dxkbroom.satteri.internal.NativeSatteri"
 CLASS_DESCRIPTOR = f"L{CLASS.replace('.', '/')};"
 JNI_PREFIX = "Java_" + CLASS.replace(".", "_") + "_"
 NATIVE_LIBRARY = "lib/arm64-v8a/libktlib_satteri.so"
-PACKAGE = "io.github.dxkbroom.examples.multiplatform"
+PACKAGE = "io.github.dxkbroom.examples.satteri.playground"
 
 
 def run(command, *, report=True):
@@ -80,6 +80,8 @@ def verify(apk_path, tools, readelf, expected, directory, version, version_code)
         if line.startswith(("package:", "sdkVersion:", "targetSdkVersion:", "native-code:")):
             print(line)
     assert f"name='{PACKAGE}'" in badging
+    assert "application-label:'Satteri Playground'" in badging
+    assert re.search(r"^application-icon-\d+:'[^']+'", badging, re.MULTILINE), "Missing launcher icon"
     assert f"versionCode='{version_code}'" in badging and f"versionName='{version}'" in badging
     assert "sdkVersion:'28'" in badging and "targetSdkVersion:'36'" in badging
     abi_line = next(line for line in badging.splitlines() if line.startswith("native-code:"))

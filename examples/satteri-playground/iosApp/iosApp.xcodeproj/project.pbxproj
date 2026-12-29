@@ -6,12 +6,14 @@
     objects = {
 
 /* Begin PBXBuildFile section */
-        A10000000000000000000001 /* MultiplatformApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000002 /* MultiplatformApp.swift */; };
+        A10000000000000000000021 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000022 /* Assets.xcassets */; };
+        A10000000000000000000001 /* SatteriPlayground.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000002 /* SatteriPlayground.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
-        A10000000000000000000002 /* MultiplatformApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MultiplatformApp.swift; sourceTree = "<group>"; };
-        A10000000000000000000003 /* MultiplatformExample.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MultiplatformExample.app; sourceTree = BUILT_PRODUCTS_DIR; };
+        A10000000000000000000022 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+        A10000000000000000000002 /* SatteriPlayground.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SatteriPlayground.swift; sourceTree = "<group>"; };
+        A10000000000000000000003 /* SatteriPlayground.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SatteriPlayground.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -20,12 +22,12 @@
 
 /* Begin PBXGroup section */
         A10000000000000000000005 = {isa = PBXGroup; children = (A10000000000000000000006 /* iosApp */, A10000000000000000000007 /* Products */); sourceTree = "<group>"; };
-        A10000000000000000000006 /* iosApp */ = {isa = PBXGroup; children = (A10000000000000000000002 /* MultiplatformApp.swift */); path = iosApp; sourceTree = "<group>"; };
-        A10000000000000000000007 /* Products */ = {isa = PBXGroup; children = (A10000000000000000000003 /* MultiplatformExample.app */); name = Products; sourceTree = "<group>"; };
+        A10000000000000000000006 /* iosApp */ = {isa = PBXGroup; children = (A10000000000000000000022 /* Assets.xcassets */, A10000000000000000000002 /* SatteriPlayground.swift */); path = iosApp; sourceTree = "<group>"; };
+        A10000000000000000000007 /* Products */ = {isa = PBXGroup; children = (A10000000000000000000003 /* SatteriPlayground.app */); name = Products; sourceTree = "<group>"; };
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-        A10000000000000000000008 /* MultiplatformExample */ = {
+        A10000000000000000000008 /* SatteriPlayground */ = {
             isa = PBXNativeTarget;
             buildConfigurationList = A1000000000000000000000B /* Build configuration list for PBXNativeTarget */;
             buildPhases = (
@@ -36,9 +38,9 @@
             );
             buildRules = ();
             dependencies = ();
-            name = MultiplatformExample;
-            productName = MultiplatformExample;
-            productReference = A10000000000000000000003 /* MultiplatformExample.app */;
+            name = SatteriPlayground;
+            productName = SatteriPlayground;
+            productReference = A10000000000000000000003 /* SatteriPlayground.app */;
             productType = "com.apple.product-type.application";
         };
 /* End PBXNativeTarget section */
@@ -56,12 +58,12 @@
             productRefGroup = A10000000000000000000007 /* Products */;
             projectDirPath = "";
             projectRoot = "";
-            targets = (A10000000000000000000008 /* MultiplatformExample */);
+            targets = (A10000000000000000000008 /* SatteriPlayground */);
         };
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
-        A1000000000000000000000C /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+        A1000000000000000000000C /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (A10000000000000000000021 /* Assets.xcassets in Resources */); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
@@ -80,7 +82,7 @@
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
-        A1000000000000000000000A /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A10000000000000000000001 /* MultiplatformApp.swift in Sources */); runOnlyForDeploymentPostprocessing = 0; };
+        A1000000000000000000000A /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A10000000000000000000001 /* SatteriPlayground.swift in Sources */); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXSourcesBuildPhase section */
 
 /* Begin XCBuildConfiguration section */
@@ -112,7 +114,8 @@
                 CODE_SIGN_STYLE = Automatic;
                 CURRENT_PROJECT_VERSION = 1;
                 MARKETING_VERSION = 0.1.0;
-                PRODUCT_BUNDLE_IDENTIFIER = io.github.dxkbroom.examples.multiplatform;
+                ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+                PRODUCT_BUNDLE_IDENTIFIER = io.github.dxkbroom.examples.satteri.playground;
                 PRODUCT_NAME = "$(TARGET_NAME)";
                 GENERATE_INFOPLIST_FILE = YES;
                 INFOPLIST_KEY_CFBundleDisplayName = "Satteri Playground";
@@ -131,7 +134,8 @@
                 CODE_SIGN_STYLE = Automatic;
                 CURRENT_PROJECT_VERSION = 1;
                 MARKETING_VERSION = 0.1.0;
-                PRODUCT_BUNDLE_IDENTIFIER = io.github.dxkbroom.examples.multiplatform;
+                ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+                PRODUCT_BUNDLE_IDENTIFIER = io.github.dxkbroom.examples.satteri.playground;
                 PRODUCT_NAME = "$(TARGET_NAME)";
                 GENERATE_INFOPLIST_FILE = YES;
                 INFOPLIST_KEY_CFBundleDisplayName = "Satteri Playground";

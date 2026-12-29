@@ -6,10 +6,10 @@ plugins {
 group = "io.github.dxkbroom.examples"
 
 android {
-    namespace = "io.github.dxkbroom.examples.multiplatform"
+    namespace = "io.github.dxkbroom.examples.satteri.playground"
     compileSdk = 36
     defaultConfig {
-        applicationId = "io.github.dxkbroom.examples.multiplatform"
+        applicationId = "io.github.dxkbroom.examples.satteri.playground"
         minSdk = 28
         targetSdk = 36
         versionCode = 3

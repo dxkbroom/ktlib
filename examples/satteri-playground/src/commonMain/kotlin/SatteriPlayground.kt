@@ -1,4 +1,4 @@
-package io.github.dxkbroom.examples.multiplatform
+package io.github.dxkbroom.examples.satteri.playground
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,7 +19,7 @@ import androidx.compose.ui.unit.dp
 
 /** One shared UI: Android, desktop JVM and browser use the same composable. */
 @Composable
-fun MultiplatformApp() {
+fun SatteriPlayground() {
     val colors = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()
     MaterialTheme(colorScheme = colors) {
         Surface(modifier = Modifier.fillMaxSize()) {

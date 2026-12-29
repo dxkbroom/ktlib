@@ -1,6 +1,6 @@
-package io.github.dxkbroom.examples.multiplatform
+package io.github.dxkbroom.examples.satteri.playground
 
 import androidx.compose.ui.window.ComposeUIViewController
 import platform.UIKit.UIViewController
 
-public fun MainViewController(): UIViewController = ComposeUIViewController { MultiplatformApp() }
+public fun MainViewController(): UIViewController = ComposeUIViewController { SatteriPlayground() }

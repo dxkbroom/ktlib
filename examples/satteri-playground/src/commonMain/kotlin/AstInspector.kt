@@ -1,4 +1,4 @@
-package io.github.dxkbroom.examples.multiplatform
+package io.github.dxkbroom.examples.satteri.playground
 
 import io.github.dxkbroom.satteri.*
 

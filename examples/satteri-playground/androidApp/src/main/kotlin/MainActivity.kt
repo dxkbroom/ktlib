@@ -1,4 +1,4 @@
-package io.github.dxkbroom.examples.multiplatform
+package io.github.dxkbroom.examples.satteri.playground
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -9,6 +9,6 @@ public class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { MultiplatformApp() }
+        setContent { SatteriPlayground() }
     }
 }

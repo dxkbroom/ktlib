@@ -1,5 +1,9 @@
 # Satteri Playground
 
+<img src="src/wasmJsMain/resources/satteri.svg" alt="" width="72" />
+
+Explore [Satteri](../../modules/satteri/README.md) and [Satteri Compose](../../modules/satteri-compose/README.md) with a live Markdown document.
+
 The playground opens in Preview. Use the view menu for the Markdown editor,
 MDAST and HAST inspectors, or a split view on larger screens. Outline jumps
 to headings. Options lets you toggle plugins and custom renderers, check parse
@@ -9,6 +13,8 @@ The [APK size and optimized release instructions](docs/apk-size.md) explain the
 release/demo APK, local debug signing and reproducible compressed size accounting.
 The [0.2.1 demo release](../../docs/releases/satteri-playground-v0.2.1.md)
 documents the compact redesign and its measured layout/size changes.
+
+Android and iOS use `io.github.dxkbroom.examples.satteri.playground`. The Android app installs alongside the original multiplatform demo.
 To retain one experimental installation identity across builds, pass an existing
 local Android debug keystore with
 `-PplaygroundDebugKeystore=/path/to/debug.keystore`. This property changes only

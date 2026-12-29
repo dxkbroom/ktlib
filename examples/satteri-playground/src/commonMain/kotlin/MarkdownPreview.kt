@@ -1,4 +1,4 @@
-package io.github.dxkbroom.examples.multiplatform
+package io.github.dxkbroom.examples.satteri.playground
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box

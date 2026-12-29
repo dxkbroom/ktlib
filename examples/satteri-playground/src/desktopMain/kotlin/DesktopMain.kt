@@ -1,16 +1,26 @@
-package io.github.dxkbroom.examples.multiplatform
+package io.github.dxkbroom.examples.satteri.playground
 
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import javax.imageio.ImageIO
 
 fun main() = application {
+    val icon = remember {
+        val resource =
+            checkNotNull(Thread.currentThread().contextClassLoader.getResource("satteri.png"))
+        BitmapPainter(ImageIO.read(resource).toComposeImageBitmap())
+    }
     Window(
         onCloseRequest = ::exitApplication,
+        icon = icon,
         title = "Satteri Playground",
         state = rememberWindowState(width = 680.dp, height = 580.dp),
     ) {
-        MultiplatformApp()
+        SatteriPlayground()
     }
 }

@@ -1,4 +1,4 @@
-package io.github.dxkbroom.examples.multiplatform
+package io.github.dxkbroom.examples.satteri.playground
 
 import de.infix.testBalloon.framework.core.testSuite
 import io.github.dxkbroom.satteri.MdHeading

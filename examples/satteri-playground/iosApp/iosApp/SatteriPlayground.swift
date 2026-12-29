@@ -11,7 +11,7 @@ private struct ComposeView: UIViewControllerRepresentable {
 }
 
 @main
-struct MultiplatformExampleApp: App {
+struct SatteriPlaygroundApp: App {
     var body: some Scene {
         WindowGroup {
             ComposeView()
