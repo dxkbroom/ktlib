@@ -12,3 +12,5 @@ materialize	handle
 parse_render	input,flags,options
 compile	handle,options
 apply_compile	handle,input,options
+relation	handle,input
+text_content	handle,input

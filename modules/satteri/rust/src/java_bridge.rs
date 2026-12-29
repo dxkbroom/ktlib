@@ -178,3 +178,23 @@ pub extern "system" fn Java_io_github_dxkbroom_satteri_internal_NativeSatteri_ap
         apply_compile(handle as u32, &bytes(env, input)?, &bytes(env, options)?)
     })
 }
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_io_github_dxkbroom_satteri_internal_NativeSatteri_relation(
+    env: JNIEnv<'_>,
+    _class: JClass<'_>,
+    handle: jint,
+    input: JByteArray<'_>,
+) -> jbyteArray {
+    respond(env, |env| relation(handle as u32, &bytes(env, input)?))
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_io_github_dxkbroom_satteri_internal_NativeSatteri_textContent(
+    env: JNIEnv<'_>,
+    _class: JClass<'_>,
+    handle: jint,
+    input: JByteArray<'_>,
+) -> jbyteArray {
+    respond(env, |env| text_content(handle as u32, &bytes(env, input)?))
+}

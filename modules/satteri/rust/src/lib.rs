@@ -292,6 +292,40 @@ pub unsafe extern "C" fn ktlib_satteri_apply_compile(
     }
 }
 
+/// # Safety
+/// Input buffers must be readable and metadata pointers writable. Free the result exactly once.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn ktlib_satteri_relation(
+    handle: u32,
+    input: *const u8,
+    input_len: usize,
+    out_len: *mut usize,
+    status: *mut u32,
+) -> *mut u8 {
+    unsafe {
+        respond(out_len, status, || {
+            relation(handle, input_bytes(input, input_len)?)
+        })
+    }
+}
+
+/// # Safety
+/// Input buffers must be readable and metadata pointers writable. Free the result exactly once.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn ktlib_satteri_text_content(
+    handle: u32,
+    input: *const u8,
+    input_len: usize,
+    out_len: *mut usize,
+    status: *mut u32,
+) -> *mut u8 {
+    unsafe {
+        respond(out_len, status, || {
+            text_content(handle, input_bytes(input, input_len)?)
+        })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

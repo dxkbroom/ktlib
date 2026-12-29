@@ -10,6 +10,8 @@ public final class NativeSatteri {
     public static native byte[] convert(int handle, byte[] options);
     public static native byte[] render(int handle);
     public static native byte[] materialize(int handle);
+    public static native byte[] relation(int handle, byte[] input);
+    public static native byte[] textContent(int handle, byte[] input);
     public static native byte[] parseRender(byte[] input, int flags, byte[] options);
 
     static int handle(byte[] bytes) {
@@ -25,6 +27,12 @@ public final class NativeSatteri {
         int mdast = parse("Héllo 🌱");
         int hast = 0;
         try {
+            byte[] root = relation(mdast, new byte[4]);
+            if (root.length != 9) throw new AssertionError("relation length");
+            for (byte value : root) if (value != (byte) 0xff) throw new AssertionError("root sentinel");
+            byte[] input = ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN).putInt(0).putInt(3).array();
+            if (!new String(textContent(mdast, input), StandardCharsets.UTF_8).equals("Héllo 🌱"))
+                throw new AssertionError("textContent Unicode");
             hast = handle(convert(mdast, new byte[0]));
             String html = new String(render(hast), StandardCharsets.UTF_8);
             if (!html.contains("Héllo 🌱")) throw new AssertionError(html);
@@ -46,6 +54,6 @@ public final class NativeSatteri {
         }
         byte[] fused = parseRender("Héllo 🌱".getBytes(StandardCharsets.UTF_8), Integer.MIN_VALUE, new byte[0]);
         if (!new String(fused, StandardCharsets.UTF_8).contains("Héllo 🌱")) throw new AssertionError("fused transport");
-        System.out.println("JNI: byte-array Unicode transport and native errors translated to Java exceptions");
+        System.out.println("JNI: named relation/text-content Unicode transport and native errors translated to Java exceptions");
     }
 }

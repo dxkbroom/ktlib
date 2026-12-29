@@ -19,10 +19,12 @@ Each named C function in `include/ktlib_satteri.h` returns an owned byte buffer 
 | apply_render | HAST handle, commands | HTML UTF-8; commits edits only after rendering |
 | compile | MDAST handle, conversion options | HTML UTF-8; no HAST handle |
 | apply_compile | MDAST handle, commands, conversion options | HTML UTF-8; transactional edits, no HAST handle |
+| relation | Handle, node ID u32 | Parent ID u32, type u8, child index u32; root sentinel all-ones |
+| text_content | Handle, node ID u32, flags u32 | Upstream text content UTF-8; MDAST flags bit 0 image alt, bit 1 HTML; HAST uses 3 |
 | materialize | Handle | Upstream MDAR raw buffer |
 | parse_render | UTF-8 source, flags, conversion options | Fused safe HTML UTF-8; no handle allocation |
 
-Conversion options are empty for upstream defaults, otherwise four UTF-8 strings prefixed with u32 lengths: clobber prefix, footnote label, back-reference content template, back-reference label template. Safe clobber prefixes begin with `user-content-`, contain only ASCII identifier characters and are at most 128 bytes. Raw HTML remains literal escaped text. MDX is not supported. Parser bits match upstream, except bit 31 selects upstream `Positions::Skip` (zero lines/columns, byte offsets may remain). No plugin callbacks execute in Rust.
+Conversion options are empty for upstream defaults, otherwise four UTF-8 strings prefixed with u32 lengths: clobber prefix, footnote label, back-reference content template, back-reference label template. Safe clobber prefixes begin with `user-content-`, contain only ASCII identifier characters and are at most 128 bytes. Raw HTML retains native HAST Raw identity during visitation and is escaped as literal text by the safe renderer. References retain native definition/ref identities and resolve during upstream conversion. MDX is not supported. Parser bits match upstream, except bit 31 selects upstream `Positions::Skip` (zero lines/columns, byte offsets may remain). No plugin callbacks execute in Rust.
 
 Each live arena has a private mutex; the registry lock is held only for lookup, insertion and removal. An operation that has already acquired its arena before close may finish; no new lookup can succeed. Structural edits may reassign IDs; each plugin uses a fresh postorder walk. Original handles remain valid across fused operations and the caller closes them. Explicit AST materialization uses byte offsets; walks carry upstream UTF-16 positions when tracking is enabled.
 
