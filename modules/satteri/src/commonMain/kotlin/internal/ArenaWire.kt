@@ -6,6 +6,8 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
+private const val OP_CLOSE = 2
+
 /** Binary formats pinned to Satteri's generated little-endian wire constants. */
 internal class WireReader(private val bytes: ByteArray, start: Int = 0) {
     var position: Int = start
@@ -433,7 +435,7 @@ internal fun WireWriter.encodeNode(node: Any, refOf: ((Any) -> Int?)? = null) {
         is HastDoctype -> error("Upstream doctype is not encodable in patch content")
         else -> error("Unsupported node: ${node::class}")
     }
-    byte(2) // OP_CLOSE
+    byte(OP_CLOSE)
 }
 
 internal fun referenceType(code: Int): MdReferenceType =

@@ -71,8 +71,6 @@ private fun StorageScreen() {
     var refreshRequest by remember { mutableIntStateOf(0) }
     var state by remember { mutableStateOf<StorageState>(StorageState.Loading) }
 
-    // Composition owns this coroutine: leaving the screen cancels it. The
-    // filesystem query runs on IO, and the result is applied on the UI thread.
     LaunchedEffect(refreshRequest) {
         state = StorageState.Loading
         state =

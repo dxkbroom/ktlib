@@ -4,6 +4,9 @@ import io.github.dxkbroom.satteri.*
 import kotlin.reflect.KClass
 import kotlinx.serialization.json.*
 
+private const val PAYLOAD_RAW = 0x10
+private const val RAW_LITERAL_BRACES = 1
+
 internal val mdastTypes: Map<KClass<*>, Int> =
     mapOf(
         MdRoot::class to 0,
@@ -429,8 +432,6 @@ private class Pass(
             edits[id] = emptyList()
             return
         }
-        // Preserve the existing edited-child overlay for a copied replacement ancestor.
-        // Unchanged pass-owned references can instead be reused by native OP_REF.
         val payload =
             if (edit == Edit.Replace && content.none { idOf(it) != null }) content.map(::detached)
             else content
@@ -456,8 +457,8 @@ private class Pass(
             }
         commands.byte(cmd)
         commands.u32(id)
-        commands.byte(0x10) // PAYLOAD_RAW
-        commands.byte(1) // RAW_LITERAL_BRACES: never treats braces as MDX expressions.
+        commands.byte(PAYLOAD_RAW)
+        commands.byte(RAW_LITERAL_BRACES)
         commands.string(source)
     }
 
@@ -612,7 +613,6 @@ private class Pass(
                 .map { it.copy(type = it.type and 127) }
                 .filter { it.id !in records && it.id !in edits }
                 .distinctBy { it.id }
-        // Bound each crossing; unrelated branches are never fetched eagerly.
         for (batch in missing.chunked(256)) {
             val expected = batch.associateBy { it.id }
             val wire = fetch(batch.map { it.id })

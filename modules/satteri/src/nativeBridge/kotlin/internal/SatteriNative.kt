@@ -16,12 +16,12 @@ import kotlinx.cinterop.reinterpret
 import kotlinx.cinterop.usePinned
 import kotlinx.cinterop.value
 
-/** Native memory is freed only by the Rust allocator, with its original exact byte length. */
+/** Native memory is freed only by the Rust allocator; supported targets use 64-bit size_t. */
 @OptIn(ExperimentalForeignApi::class)
 internal fun callNative(
     operation: (CPointer<ULongVar>, CPointer<UIntVar>) -> CPointer<UByteVar>?,
 ): ByteArray = memScoped {
-    val length = alloc<ULongVar>() // Supported Native targets use 64-bit size_t.
+    val length = alloc<ULongVar>()
     val status = alloc<UIntVar>()
     length.value = 0uL
     status.value = UInt.MAX_VALUE

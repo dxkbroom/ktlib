@@ -4,6 +4,8 @@ ktlib:
     active: true
   NoJupiterTest:
     active: true
+  NoOrdinaryComments:
+    active: true
 
 
 # Focused standard baseline plus the project-specific semantic rule.

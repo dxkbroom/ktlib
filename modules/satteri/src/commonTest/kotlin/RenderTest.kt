@@ -8,7 +8,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-// These helpers operate solely on caller-supplied Kotlin ASTs, not on upstream parsing/rendering.
+/** These helpers operate on caller-supplied Kotlin ASTs, not upstream parsing or rendering. */
 val standaloneKotlinRenderTest by testSuite {
     test("standalone helpers convert caller-supplied ASTs and escape text") {
         val root =

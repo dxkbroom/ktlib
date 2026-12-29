@@ -31,7 +31,7 @@ Use **Gradle** as the canonical build graph for this mixed repository. Its Kotli
 - Kotlin **2.5.0**, stable, Gradle **9.8.1**, AGP **9.4.1**, JDK 17 target/toolchain.
 - **TestBalloon 1.2.1** is the test DSL/runner; it explicitly supports Kotlin 2.5.0.
 - **Spotless 8.12.0 + ktfmt 0.65.1** formats Kotlin source and Gradle scripts. Formatting is a separate concern from linting.
-- **Detekt 2.0.0-alpha.8** uses the Kotlin 2.5 Analysis API. Both custom rules need actual type resolution, not AST spelling. `NoJupiterTest` rejects the resolved `org.junit.jupiter.api.Test` annotation (including aliases/typealiases), allowing unrelated same-named annotations and TestBalloon test DSL. See the compilation-aware fixture and TestBalloon rule tests. It is prerelease software.
+- **Detekt 2.0.0-alpha.8** uses the Kotlin 2.5 Analysis API. The two semantic custom rules need actual type resolution, not AST spelling. The syntax-only `NoOrdinaryComments` rule allows KDoc and rejects ordinary Kotlin comment tokens without mistaking comment-like string contents for comments. `NoJupiterTest` rejects the resolved `org.junit.jupiter.api.Test` annotation (including aliases/typealiases), allowing unrelated same-named annotations and TestBalloon test DSL. See the compilation-aware fixture and TestBalloon rule tests. It is prerelease software.
 - **Kotlin Toolchain 0.15.0** (formerly Amper) already defaults to Kotlin 2.5.0 and has concise YAML modules. It is alpha; the old Gradle-based Amper integration was removed. Avoid two overlapping production build graphs. See `tooling/toolchain-probe` for the independent experiment, and the verification record for exactly what ran.
 
 ## Dependency DSL

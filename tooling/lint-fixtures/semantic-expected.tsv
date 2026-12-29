@@ -1,0 +1,5 @@
+line	rule
+12	NoImplicitStdout
+13	NoImplicitStdout
+19	NoJupiterTest
+22	NoJupiterTest

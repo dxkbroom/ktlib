@@ -2,8 +2,10 @@ package io.github.dxkbroom.tooling.detekt.testballoon
 
 import de.infix.testBalloon.framework.core.TestFixture
 import de.infix.testBalloon.framework.core.TestSuiteScope
+import dev.detekt.api.Finding
 import dev.detekt.api.RequiresAnalysisApi
 import dev.detekt.api.Rule
+import dev.detekt.test.lint
 import dev.detekt.test.lintWithContext
 import dev.detekt.test.utils.KotlinEnvironmentContainer
 import dev.detekt.test.utils.createEnvironment
@@ -48,17 +50,23 @@ class DetektFixture internal constructor(private val environment: KotlinEnvironm
                 *dependencyContents,
                 allowCompilationErrors = allowCompilationErrors,
             )
-            .map { finding ->
-                val location = finding.entity.location
-                DetektFinding(
-                    message = finding.message,
-                    signature = finding.entity.signature,
-                    line = location.source.line,
-                    column = location.source.column,
-                    endLine = location.endSource.line,
-                    endColumn = location.endSource.column,
-                )
-            }
+            .map(::snapshot)
+    }
+
+    /** Run a syntax-only rule using Detekt's parser and return durable source locations. */
+    suspend fun lintSyntax(rule: Rule, code: String): List<DetektFinding> =
+        analysisMutex.withLock { rule.lint(code).map(::snapshot) }
+
+    private fun snapshot(finding: Finding): DetektFinding {
+        val location = finding.entity.location
+        return DetektFinding(
+            message = finding.message,
+            signature = finding.entity.signature,
+            line = location.source.line,
+            column = location.source.column,
+            endLine = location.endSource.line,
+            endColumn = location.endSource.column,
+        )
     }
 }
 

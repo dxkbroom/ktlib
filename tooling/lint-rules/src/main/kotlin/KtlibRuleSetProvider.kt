@@ -8,5 +8,5 @@ class KtlibRuleSetProvider : RuleSetProvider {
     override val ruleSetId = RuleSetId("ktlib")
 
     override fun instance(): RuleSet =
-        RuleSet(ruleSetId, listOf(::NoImplicitStdout, ::NoJupiterTest))
+        RuleSet(ruleSetId, listOf(::NoImplicitStdout, ::NoJupiterTest, ::NoOrdinaryComments))
 }

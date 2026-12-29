@@ -9,17 +9,17 @@ class Output {
 }
 
 fun fixture(output: Output) {
-    emit("aliased Kotlin stdout") // lint: report NoImplicitStdout
-    kotlin.io.println("fully qualified Kotlin stdout") // lint: report NoImplicitStdout
+    emit("aliased Kotlin stdout")
+    kotlin.io.println("fully qualified Kotlin stdout")
     output.println("receiver method; allowed")
     fun println(value: String): String = value
     println("local declaration; allowed")
 }
 
-@JupiterTest // lint: report NoJupiterTest
+@JupiterTest
 fun aliasedJupiterAnnotation() = Unit
 
-@org.junit.jupiter.api.Test // lint: report NoJupiterTest
+@org.junit.jupiter.api.Test
 fun qualifiedJupiterAnnotation() = Unit
 
 annotation class Test

@@ -125,7 +125,6 @@ private class RustFixture : AutoCloseable {
                     tasks.toList() +
                         listOf("--offline", "--no-build-cache", "--max-workers=1", "--stacktrace"),
                 )
-        // Reuse the caller's warmed Gradle cache instead of duplicating KGP/AGP distributions.
         System.getenv("GRADLE_USER_HOME")?.let { runner.withTestKitDir(File(it)) }
         return if (failure) runner.buildAndFail() else runner.build()
     }
@@ -149,7 +148,6 @@ val RustKmpTestKitTest by testSuite {
     test("help configures the plugin without invoking Cargo or creating artifacts") {
         RustFixture().use { fixture ->
             fixture.buildScript("jvm { features.add(\"jni\") }", fingerprint = false)
-            // If configuration eagerly tries Cargo, even `help` cannot succeed.
             assertTrue(fixture.cargo.delete())
             val result = fixture.run("help")
             fixture.expectTask(result, ":help", TaskOutcome.SUCCESS)

@@ -60,7 +60,6 @@ val VisitorParityTest by testSuite {
         val result = processor.compile("# 😀")
         assertEquals(4, result.diagnostics.single().position?.end?.offset)
         assertNotNull(result.diagnostics.single().nodeId)
-        // Pre-plugin parse deliberately does not apply plugin options.
         assertEquals(null, processor.parse("# 😀").children.single().metadata.position)
     }
     test("native heading fields and multiple sibling commands") {

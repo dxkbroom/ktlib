@@ -112,8 +112,6 @@ internal constructor(
     ): MarkdownResult {
         val document = DocumentContext(source.removePrefix("\uFEFF"), fileURL, data.toMutableMap())
         return withMdast(source, trackedFlags(true, true)) { mdast ->
-            // Rich compilation queries metadata after all MDAST edits. The simple HTML path
-            // continues to defer/fuse its final pass and never pays this extra crossing.
             mdast.applyPlugins(mdastPlugins, document)
             val frontmatter = mdast.frontmatter()
             val html =

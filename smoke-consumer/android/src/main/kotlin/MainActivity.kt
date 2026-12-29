@@ -11,7 +11,6 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // This also exercises transitive text/measure code through the AAR.
         val fixture = storageReport("App Storage", StorageSnapshot(2048, 1536))
         check(fixture == "app-storage\nTotal: 2 KiB\nAvailable: 1.5 KiB\nUnavailable: 512 B")
         setContentView(

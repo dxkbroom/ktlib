@@ -29,6 +29,7 @@ detekt {
 }
 
 val fixtureSource = layout.projectDirectory.file("src/main/kotlin/SemanticFixture.kt")
+val fixtureExpected = layout.projectDirectory.file("semantic-expected.tsv")
 val fixtureReport = layout.buildDirectory.file("reports/detekt/semantic-fixture.xml")
 
 val analyzeFixture =
@@ -44,17 +45,19 @@ val analyzeFixture =
 val verifySemanticLint =
     tasks.register("verifySemanticLint") {
         group = "verification"
-        description = "Checks actual Detekt Gradle findings against semantic fixture markers."
+        description = "Checks actual Detekt Gradle findings against the explicit semantic fixture expectations."
         dependsOn(analyzeFixture)
         inputs.file(fixtureSource)
+        inputs.file(fixtureExpected)
         inputs.file(fixtureReport)
         doLast {
-            val marker = Regex("// lint: report ([A-Za-z][A-Za-z0-9]*)")
             val expected =
-                fixtureSource.asFile
+                fixtureExpected.asFile
                     .readLines()
-                    .flatMapIndexed { index, line ->
-                        marker.findAll(line).map { (index + 1) to it.groupValues[1] }.toList()
+                    .drop(1)
+                    .map { line ->
+                        val (number, rule) = line.split('\t')
+                        number.toInt() to rule
                     }
                     .sortedWith(compareBy({ it.first }, { it.second }))
             val parser = DocumentBuilderFactory.newInstance()
