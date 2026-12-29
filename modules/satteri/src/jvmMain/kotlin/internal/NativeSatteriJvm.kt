@@ -6,8 +6,7 @@ import java.util.Locale
 /**
  * JVM JNI bridge. The resource and library load are restricted to this artifact's native bundle.
  */
-internal object NativeSatteri {
-    init {
+internal fun loadNativeSatteri() {
         val fileName = System.mapLibraryName("ktlib_satteri")
         val resource = "/native/${hostPlatform()}/$fileName"
         val directory = Files.createTempDirectory("ktlib-satteri-")
@@ -27,9 +26,6 @@ internal object NativeSatteri {
             runCatching { Files.deleteIfExists(directory) }
             throw failure
         }
-    }
-
-    @JvmStatic external fun arenaOp(op: Int, handle: Int, input: ByteArray): ByteArray
 }
 
 private fun hostPlatform(): String {

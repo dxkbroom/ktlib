@@ -1,29 +1,37 @@
 package io.github.dxkbroom.satteri
 
-import io.github.dxkbroom.satteri.internal.ArenaOperation
-import io.github.dxkbroom.satteri.internal.NativeArena
-import io.github.dxkbroom.satteri.internal.arenaOp
+import io.github.dxkbroom.satteri.internal.ArenaBinding
+import io.github.dxkbroom.satteri.internal.NativeHastArena
+import io.github.dxkbroom.satteri.internal.NativeMdastArena
+import io.github.dxkbroom.satteri.internal.nativeBinding
 
 /** Reusable Markdown processor backed by upstream Rust Satteri arenas. */
 public class Satteri
 internal constructor(
     configure: Configuration.() -> Unit,
-    private val operation: ArenaOperation,
+    private val binding: ArenaBinding,
 ) {
-    public constructor(
-        configure: Configuration.() -> Unit = {},
-    ) : this(configure, ArenaOperation(::arenaOp))
+    public constructor(configure: Configuration.() -> Unit = {}) : this(configure, nativeBinding)
 
     private val configuration = Configuration().apply(configure)
-    private val gfm = configuration.gfm
+    private val flags = configuration.parserOptions.flags
+    private val conversion = configuration.conversionOptions.encode()
     private val mdastPlugins = configuration.mdastPlugins.toList()
     private val hastPlugins = configuration.hastPlugins.toList()
 
     public class Configuration {
-        /** Enables tables, task lists, strikethrough and GFM autolinks. */
-        public var gfm: Boolean = true
+        internal val parserOptions = ParserOptions()
+        internal val conversionOptions = ConversionOptions()
         internal val mdastPlugins = mutableListOf<MdastPlugin>()
         internal val hastPlugins = mutableListOf<HastPlugin>()
+
+        public fun parser(configure: ParserOptions.() -> Unit) {
+            parserOptions.apply(configure)
+        }
+
+        public fun conversion(configure: ConversionOptions.() -> Unit) {
+            conversionOptions.apply(configure)
+        }
 
         public fun mdast(plugin: MdastPlugin) {
             mdastPlugins.add(plugin)
@@ -34,41 +42,61 @@ internal constructor(
         }
     }
 
-    private fun <T> withMdast(source: String, transform: Boolean, action: (NativeArena) -> T): T {
+    private fun input(source: String): ByteArray {
         require(source.length <= MAX_SOURCE_LENGTH) { "Markdown exceeds 1 MiB input limit" }
-        val arena = NativeArena.parse(source, gfm, operation)
+        return source.encodeToByteArray().also {
+            require(it.size <= MAX_SOURCE_LENGTH) { "Markdown exceeds 1 MiB UTF-8 input limit" }
+        }
+    }
+
+    private inline fun <T> withMdast(source: String, action: (NativeMdastArena) -> T): T {
+        val arena = NativeMdastArena.parse(input(source), flags, binding)
         return try {
-            if (transform) arena.applyPlugins(mdastPlugins.map { it.visitors })
             action(arena)
         } finally {
             arena.close()
         }
     }
 
-    private fun <T> withHast(source: String, action: (NativeArena) -> T): T =
-        withMdast(source, true) { mdast ->
-            val hast = mdast.convert()
+    private inline fun <T> withHast(source: String, action: (NativeHastArena) -> T): T =
+        withMdast(source) { mdast ->
+            val edits = mdast.applyPlugins(mdastPlugins, deferLast = true)
+            val hast = mdast.convert(conversion, edits)
             try {
-                hast.applyPlugins(hastPlugins.map { it.visitors })
                 action(hast)
             } finally {
                 hast.close()
             }
         }
 
-    public fun parse(source: String): MdRoot = withMdast(source, false) { it.mdast() }
+    public fun parse(source: String): MdRoot = withMdast(source) { it.mdast() }
 
-    public fun markdownToMdast(source: String): MdRoot = withMdast(source, true) { it.mdast() }
+    public fun markdownToMdast(source: String): MdRoot =
+        withMdast(source) {
+            it.applyPlugins(mdastPlugins)
+            it.mdast()
+        }
 
-    public fun markdownToHast(source: String): HastRoot = withHast(source) { it.hast() }
+    public fun markdownToHast(source: String): HastRoot =
+        withHast(source) {
+            it.applyPlugins(hastPlugins)
+            it.hast()
+        }
 
     public fun markdownToHtml(source: String): String {
-        require(source.length <= MAX_SOURCE_LENGTH) { "Markdown exceeds 1 MiB input limit" }
         if (mdastPlugins.isEmpty() && hastPlugins.isEmpty()) {
-            val input = byteArrayOf(if (gfm) 1 else 0) + source.encodeToByteArray()
-            return operation.invoke(9, 0, input).decodeToString(throwOnInvalidSequence = true)
+            return binding.parseRender(input(source), flags, conversion).decodeToString(throwOnInvalidSequence = true)
         }
-        return withHast(source) { it.html() }
+        if (hastPlugins.isEmpty()) {
+            return withMdast(source) {
+                val edits = it.applyPlugins(mdastPlugins, deferLast = true)
+                it.compile(conversion, edits)
+            }
+        }
+        return withHast(source) {
+            val edits = it.applyPlugins(hastPlugins, deferLast = true)
+            it.html(edits)
+        }
     }
 
     public companion object {

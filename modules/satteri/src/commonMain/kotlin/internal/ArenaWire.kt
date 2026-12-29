@@ -1,6 +1,8 @@
 package io.github.dxkbroom.satteri.internal
 
 import io.github.dxkbroom.satteri.*
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 
 /** Binary formats pinned to Satteri's generated little-endian wire constants. */
 internal class WireReader(private val bytes: ByteArray, start: Int = 0) {
@@ -98,13 +100,26 @@ internal fun subscriptions(types: List<Int>): ByteArray =
 
 internal data class ChildRef(val id: Int, val type: Int)
 
-internal class WalkPayload(bytes: ByteArray, offset: Int) {
+internal class WalkPayload(bytes: ByteArray, offset: Int, positions: Boolean = false) {
     val data = WireReader(bytes, offset)
     val children: List<ChildRef>
+    val metadata: NodeMetadata
 
     init {
-        data.skip(data.u32())
-        data.skip(24)
+        val json = decodeNodeData(data.str32())
+        val startOffset = data.u32()
+        val endOffset = data.u32()
+        val startLine = data.u32()
+        val startColumn = data.u32()
+        val endLine = data.u32()
+        val endColumn = data.u32()
+        metadata = NodeMetadata(
+            if (positions && startLine > 0) SourcePosition(
+                SourcePoint(startOffset, startLine, startColumn),
+                SourcePoint(endOffset, endLine, endColumn),
+            ) else null,
+            json,
+        )
         val count = data.u32()
         require(count >= 0 && count <= (bytes.size - data.position) / 5)
         val ids = List(count) { data.u32() }
@@ -132,9 +147,24 @@ internal fun WireWriter.replace(id: Int, replacements: List<Any>) {
     }
 }
 
-private fun WireWriter.open(type: Int) {
+internal fun decodeNodeData(value: String): JsonObject? =
+    if (value.isEmpty()) null else Json.parseToJsonElement(value) as? JsonObject
+        ?: error("Expected node data object")
+
+private fun WireWriter.open(type: Int, metadata: NodeMetadata) {
     byte(1)
     byte(type)
+    metadata.position?.let {
+        byte(0x0c)
+        u32(it.start.line)
+        u32(it.start.column)
+        u32(it.end.line)
+        u32(it.end.column)
+    }
+    metadata.data?.let {
+        byte(0x09)
+        string(it.toString())
+    }
 }
 
 private fun WireWriter.str(field: Int, value: String?) {
@@ -163,12 +193,24 @@ private fun WireWriter.flag(field: Int, value: Boolean) {
     byte(if (value) 1 else 0)
 }
 
-private fun WireWriter.nodes(type: Int, children: List<Any>) {
-    open(type)
-    children.forEach { encodeNode(it) }
-}
-
 internal fun WireWriter.encodeNode(node: Any) {
+    val metadata = when (node) {
+        is MdNode -> node.metadata
+        is HastNode -> node.metadata
+        is HastRoot -> node.metadata
+        else -> error("Unsupported node")
+    }
+    fun open(type: Int) = open(type, metadata)
+    fun nodes(type: Int, children: List<Any>) {
+        open(type)
+        children.forEach { encodeNode(it) }
+    }
+    fun directive(type: Int, name: String, attributes: Map<String, String>, children: List<Any>) {
+        open(type)
+        str(8, name)
+        attributes.forEach { (key, value) -> byte(0x0a); string(key); byte(0); string(value) }
+        children.forEach { encodeNode(it) }
+    }
     when (node) {
         is MdRoot -> nodes(0, node.children)
         is MdParagraph -> nodes(1, node.children)
@@ -177,7 +219,7 @@ internal fun WireWriter.encodeNode(node: Any) {
             field8(10, node.depth)
             node.children.forEach { encodeNode(it) }
         }
-        MdThematicBreak -> open(3)
+        is MdThematicBreak -> open(3)
         is MdBlockQuote -> nodes(4, node.children)
         is MdList -> {
             open(5)
@@ -216,7 +258,7 @@ internal fun WireWriter.encodeNode(node: Any) {
             open(13)
             str(0, node.value)
         }
-        MdBreak -> open(14)
+        is MdBreak -> open(14)
         is MdLink -> {
             open(15)
             str(1, node.url)
@@ -229,6 +271,11 @@ internal fun WireWriter.encodeNode(node: Any) {
             str(2, node.title)
             str(3, node.alt)
         }
+        is MdFootnoteDefinition -> {
+            open(19); str(6, node.identifier); str(7, node.label)
+            node.children.forEach { encodeNode(it) }
+        }
+        is MdFootnoteReference -> { open(20); str(6, node.identifier); str(7, node.label) }
         is MdTable -> {
             open(21)
             byte(0x0b)
@@ -249,6 +296,18 @@ internal fun WireWriter.encodeNode(node: Any) {
         is MdTableRow -> nodes(22, node.cells)
         is MdTableCell -> nodes(23, node.children)
         is MdDelete -> nodes(24, node.children)
+        is MdYaml -> { open(25); str(0, node.value) }
+        is MdToml -> { open(26); str(0, node.value) }
+        is MdMath -> { open(27); str(0, node.value); str(5, node.meta) }
+        is MdInlineMath -> { open(28); str(0, node.value) }
+        is MdContainerDirective -> directive(30, node.name, node.attributes, node.children)
+        is MdLeafDirective -> directive(31, node.name, node.attributes, node.children)
+        is MdTextDirective -> directive(32, node.name, node.attributes, node.children)
+        is MdSuperscript -> nodes(33, node.children)
+        is MdSubscript -> nodes(34, node.children)
+        is MdDescriptionList -> nodes(35, node.children)
+        is MdDescriptionTerm -> nodes(36, node.children)
+        is MdDescriptionDetails -> { open(37); flag(14, node.spread); node.children.forEach { encodeNode(it) } }
         is HastRoot -> nodes(0, node.children)
         is HastElement -> {
             open(1)

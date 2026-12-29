@@ -6,7 +6,7 @@ import io.github.dxkbroom.satteri.*
  * Materializes the explicit upstream MDAR arena export, format version 1 with byte-unit remapped
  * string references. No visitor walk or lazy-node RPCs.
  */
-internal class RawArena(private val wire: ByteArray, private val hast: Boolean) {
+internal class RawArena(private val wire: ByteArray, private val hast: Boolean, private val positions: Boolean = false) {
     private fun word(at: Int): Int = WireReader(wire, at).u32()
 
     private fun byte(at: Int): Int = WireReader(wire, at).byte()
@@ -99,9 +99,53 @@ internal class RawArena(private val wire: ByteArray, private val hast: Boolean) 
         }
     }
 
+
+    private val rawData by lazy {
+        val count = word(56)
+        val offset = word(60)
+        require(count >= 0 && count <= wire.size / 8)
+        val reader = WireReader(wire, offset)
+        buildMap {
+            repeat(count) { put(reader.u32(), decodeNodeData(reader.str32())) }
+        }
+    }
+
+    private val utf16Offsets by lazy {
+        val sourceLength = word(52)
+        require(sourceLength in 0..poolLength)
+        val result = IntArray(sourceLength + 1)
+        var at = 0
+        var units = 0
+        while (at < sourceLength) {
+            val lead = byte(poolBase + at)
+            val width = when {
+                lead < 0x80 -> 1
+                lead < 0xe0 -> 2
+                lead < 0xf0 -> 3
+                else -> 4
+            }
+            require(at + width <= sourceLength)
+            repeat(width) { result[at + it] = units }
+            at += width
+            units += if (width == 4) 2 else 1
+            result[at] = units
+        }
+        result
+    }
+
+    private fun metadata(id: Int): NodeMetadata {
+        val at = nodeAt(id)
+        val startLine = word(at + 20)
+        val position = if (positions && startLine > 0) SourcePosition(
+            SourcePoint(utf16Offsets[word(at + 12)], startLine, word(at + 24)),
+            SourcePoint(utf16Offsets[word(at + 16)], word(at + 28), word(at + 32)),
+        ) else null
+        return NodeMetadata(position, rawData[id])
+    }
+
     fun materialize(): Any {
         require(type(0) == 0)
-        return if (hast) HastRoot(children(0).map { decodeHast(it, 1) }) else MdRoot(blocks(0, 1))
+        return if (hast) HastRoot(children(0).map { decodeHast(it, 1) }, metadata(0)) else MdRoot(blocks(0, 1), metadata(0))
     }
 
     private fun blocks(id: Int, depth: Int): List<MdBlock> =
@@ -114,11 +158,12 @@ internal class RawArena(private val wire: ByteArray, private val hast: Boolean) 
         require(depth <= 256) { "Markdown nesting exceeds 256 levels" }
         val f = Fields(id)
         val next = depth + 1
+        val m = metadata(id)
         return when (type(id)) {
-            1 -> MdParagraph(inlines(id, next))
-            2 -> MdHeading(f.byteAt(0, 1), inlines(id, next))
-            3 -> MdThematicBreak
-            4 -> MdBlockQuote(blocks(id, next))
+            1 -> MdParagraph(inlines(id, next), m)
+            2 -> MdHeading(f.byteAt(0, 1), inlines(id, next), m)
+            3 -> MdThematicBreak(m)
+            4 -> MdBlockQuote(blocks(id, next), m)
             5 -> {
                 val ordered = f.byteAt(4) != 0
                 MdList(
@@ -126,6 +171,7 @@ internal class RawArena(private val wire: ByteArray, private val hast: Boolean) 
                     if (ordered) f.intAt(0) else null,
                     children(id).map { decodeMdast(it, next) as MdListItem },
                     f.byteAt(5) != 0,
+                    m,
                 )
             }
             6 -> {
@@ -134,27 +180,31 @@ internal class RawArena(private val wire: ByteArray, private val hast: Boolean) 
                     blocks(id, next),
                     if (checked == 2) null else checked == 1,
                     f.byteAt(1) != 0,
+                    m,
                 )
             }
             7 -> {
                 val parent = word(nodeAt(id) + 8)
-                if (parent >= 0 && type(parent) in setOf(1, 2, 11, 12, 15, 17, 23, 24)) {
-                    MdInlineHtml(f.stringAt(0))
-                } else MdRawHtml(f.stringAt(0))
+                if (parent >= 0 && type(parent) in setOf(1, 2, 11, 12, 15, 17, 23, 24, 31, 32, 33, 34, 36)) {
+                    MdInlineHtml(f.stringAt(0), m)
+                } else MdRawHtml(f.stringAt(0), m)
             }
             8 ->
                 MdCode(
                     f.stringAt(16),
                     f.stringAt(0).ifEmpty { null },
                     f.stringAt(8).ifEmpty { null },
+                    m,
                 )
-            10 -> MdText(f.stringAt(0))
-            11 -> MdEmphasis(inlines(id, next))
-            12 -> MdStrong(inlines(id, next))
-            13 -> MdInlineCode(f.stringAt(0))
-            14 -> MdBreak
-            15 -> MdLink(f.stringAt(0), f.stringAt(8).ifEmpty { null }, inlines(id, next))
-            16 -> MdImage(f.stringAt(0), f.stringAt(8), f.stringAt(16).ifEmpty { null })
+            10 -> MdText(f.stringAt(0), m)
+            11 -> MdEmphasis(inlines(id, next), m)
+            12 -> MdStrong(inlines(id, next), m)
+            13 -> MdInlineCode(f.stringAt(0), m)
+            14 -> MdBreak(m)
+            15 -> MdLink(f.stringAt(0), f.stringAt(8).ifEmpty { null }, inlines(id, next), m)
+            16 -> MdImage(f.stringAt(0), f.stringAt(8), f.stringAt(16).ifEmpty { null }, m)
+            19 -> MdFootnoteDefinition(f.stringAt(0), f.stringAt(8), blocks(id, next), m)
+            20 -> MdFootnoteReference(f.stringAt(0), f.stringAt(8), m)
             21 -> {
                 val count = f.intAt(0)
                 require(count >= 0 && count <= (f.length - 4).coerceAtLeast(0))
@@ -169,11 +219,30 @@ internal class RawArena(private val wire: ByteArray, private val hast: Boolean) 
                         }
                     }
                 val rows = children(id).map { decodeMdast(it, next) as MdTableRow }
-                MdTable(rows.firstOrNull()?.cells.orEmpty(), rows.drop(1), align)
+                MdTable(rows.firstOrNull()?.cells.orEmpty(), rows.drop(1), align, m)
             }
-            22 -> MdTableRow(children(id).map { decodeMdast(it, next) as MdTableCell })
-            23 -> MdTableCell(inlines(id, next))
-            24 -> MdDelete(inlines(id, next))
+            22 -> MdTableRow(children(id).map { decodeMdast(it, next) as MdTableCell }, m)
+            23 -> MdTableCell(inlines(id, next), m)
+            24 -> MdDelete(inlines(id, next), m)
+            25 -> MdYaml(f.stringAt(0), m)
+            26 -> MdToml(f.stringAt(0), m)
+            27 -> MdMath(f.stringAt(8), f.stringAt(0).ifEmpty { null }, m)
+            28 -> MdInlineMath(f.stringAt(8), m)
+            30, 31, 32 -> {
+                val count = f.intAt(8)
+                require(count >= 0 && count <= (f.length - 16).coerceAtLeast(0) / 16)
+                val attrs = buildMap { repeat(count) { val at = 16 + 16 * it; put(f.stringAt(at), f.stringAt(at + 8)) } }
+                when (type(id)) {
+                    30 -> MdContainerDirective(f.stringAt(0), attrs, blocks(id, next), m)
+                    31 -> MdLeafDirective(f.stringAt(0), attrs, inlines(id, next), m)
+                    else -> MdTextDirective(f.stringAt(0), attrs, inlines(id, next), m)
+                }
+            }
+            33 -> MdSuperscript(inlines(id, next), m)
+            34 -> MdSubscript(inlines(id, next), m)
+            35 -> MdDescriptionList(children(id).map { decodeMdast(it, next) as MdDescriptionItem }, m)
+            36 -> MdDescriptionTerm(inlines(id, next), m)
+            37 -> MdDescriptionDetails(blocks(id, next), f.byteAt(0) != 0, m)
             else -> error("Unsupported materialized MDAST node type ${type(id)}")
         }
     }
@@ -181,6 +250,7 @@ internal class RawArena(private val wire: ByteArray, private val hast: Boolean) 
     private fun decodeHast(id: Int, depth: Int): HastNode {
         require(depth <= 256) { "HTML nesting exceeds 256 levels" }
         val f = Fields(id)
+        val m = metadata(id)
         return when (type(id)) {
             1 -> {
                 val count = f.intAt(8)
@@ -194,11 +264,11 @@ internal class RawArena(private val wire: ByteArray, private val hast: Boolean) 
                         }
                     }
                 }
-                HastElement(f.stringAt(0), props, children(id).map { decodeHast(it, depth + 1) })
+                HastElement(f.stringAt(0), props, children(id).map { decodeHast(it, depth + 1) }, m)
             }
             2,
-            5 -> HastText(f.stringAt(0))
-            3 -> HastComment(f.stringAt(0))
+            5 -> HastText(f.stringAt(0), m)
+            3 -> HastComment(f.stringAt(0), m)
             else -> error("Unsupported materialized HAST node type ${type(id)}")
         }
     }
