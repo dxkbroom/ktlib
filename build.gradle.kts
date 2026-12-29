@@ -83,6 +83,7 @@ tasks.register("syntaxLint") {
         ":modules:satteri-compose:detekt",
         ":modules:android:detekt",
         ":examples:cli:detekt",
+        ":examples:rust-native:detekt",
         ":examples:android:detekt",
         ":examples:multiplatform:detekt",
         ":examples:multiplatform:androidApp:detekt",
@@ -113,6 +114,10 @@ val semanticLint =
             ":modules:android:detektDebugUnitTest",
             ":examples:cli:detektMain",
             ":examples:cli:detektTest",
+            ":examples:rust-native:detektMainJvm",
+            ":examples:rust-native:detektTestJvm",
+            ":examples:rust-native:detektMainAndroid",
+            ":examples:rust-native:detektHostTestAndroid",
             ":examples:android:detektDebug",
             ":examples:android:detektDebugUnitTest",
             ":examples:multiplatform:detektMainDesktop",
@@ -129,5 +134,5 @@ val semanticLint =
     }
 
 tasks.named("check") {
-    dependsOn("syntaxLint", semanticLint)
+    dependsOn("syntaxLint", semanticLint, gradle.includedBuild("rust-kmp").task(":check"))
 }
