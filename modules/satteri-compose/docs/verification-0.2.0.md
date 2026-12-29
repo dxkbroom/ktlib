@@ -68,3 +68,11 @@ Maven artifacts for Satteri and Satteri Compose `0.2.0` root KMP metadata, JVM,
 Android and Wasm/JS. No packages were published remotely. The test-only host JNI
 artifact is not present in published Gradle metadata. Apple runtime/link and
 physical device UI are not verified on this Linux host.
+
+Both independent Maven-only consumers passed against the final local release
+coordinates: Satteri core **2/2** (37s), and Satteri Compose **1/1** (1m50s; actual
+public composable registry/delegation API compiled, native parser loaded).
+Neither uses a repository project dependency. The Compose consumer uses the
+published root coordinate, not a manually extracted host library. The prior
+upstream parser/arena conformance suites were not repeated solely for a
+presentation release; the new tests exercise rendering and owned integration.

@@ -50,3 +50,21 @@ historical debug baseline. The example APK is an experimental signed ARM64 demo,
 not a production Android release identity. Only the component Maven coordinates
 move to `0.2.0`; other ktlib modules remain on their own version. Packages are
 published to the local smoke repository for validation, not a remote Maven server.
+
+## Verification
+
+All 38 focused TestBalloon host tests passed (renderer 12 each JVM/Android,
+example 7 each desktop/Android). Actual compiled native browser playground
+passed desktop and 390x844 mobile interaction, including live editing,
+MDAST/HAST inspection, custom renderers, folded heading navigation, safe
+links and independently scrolling wide tables. Final +/- disclosure visual
+polish was confirmed in the rebuilt browser distribution. All 10 targeted
+Detekt tasks and Spotless passed. Local root/JVM/Android/Wasm artifacts for
+both components were published, and independent Maven-only consumers passed
+2/2 core and 1/1 Compose.
+
+Final APK SHA-256: `55659f90780ea6d28ed2e1fa88280d46ad58e7051d3c97a2201ce4593531d103`.
+The actual optimized demo passed v2 signature, same experimental local signer,
+16KiB alignment, arm64-only ABI, exact 16 JNI DEX descriptors and ELF exports.
+No physical Android device or Apple runtime execution is claimed. Full
+[verification notes](../../modules/satteri-compose/docs/verification-0.2.0.md).

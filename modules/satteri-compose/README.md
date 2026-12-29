@@ -135,3 +135,5 @@ See [Obsidian callout syntax](https://help.obsidian.md/callouts) and the [shared
 for a live editor, MDAST/HAST inspector, renderer and plugin toggles. The library
 remains native Compose; no HTML/WebView renderer or Markdown grammar conformance
 suite was introduced.
+
+See [0.2.0 verification](docs/verification-0.2.0.md) for actual host, browser, APK, lint and local published-consumer results.
