@@ -26,14 +26,14 @@ Use **Gradle** as the canonical build graph for this mixed repository. Its Kotli
 
 ## Getting started
 
-Install JDK 17+ and Android SDK Platform 36 (plus the build tools required by AGP). Set `ANDROID_HOME` or `sdk.dir` in an untracked `local.properties`. On Arch/Omarchy you can manage Java with mise, use Android command-line tools, and accept the Android SDK licenses. The checked-in Gradle wrapper downloads the pinned distribution; no system Gradle is necessary. KMP's JS and Native target builds may download their own toolchains.
+Install JDK 17+ and Android SDK Platform 36 (plus the build tools required by AGP). Set `ANDROID_HOME` or `sdk.dir` in an untracked `local.properties`. On Arch/Omarchy you can manage Java with mise, use Android command-line tools, and accept the Android SDK licenses. The checked-in Gradle wrapper downloads the pinned distribution; no system Gradle is necessary. Use Node.js 24 (e.g. `mise install`) and npm for the JS test target. Kotlin/Native downloads its pinned compiler/toolchain for Linux x64.
 
 ```sh
 ./gradlew spotlessApply
 ./gradlew spotlessCheck
 ./gradlew :modules:text:test :modules:measure:jvmTest :modules:measure:jsNodeTest :modules:measure:linuxX64Test
 ./gradlew :modules:android:testDebugUnitTest :examples:android:assembleDebug
-./gradlew :tooling:lint-rules:test :tooling:lint-fixtures:verifySemanticLint
+./gradlew :tooling:lint-rules:test semanticLint syntaxLint
 ./gradlew :examples:cli:run --args='sample 1536'
 ```
 
@@ -43,10 +43,10 @@ Install `examples/android/build/outputs/apk/debug/android-debug.apk` via `adb in
 
 ```sh
 ./gradlew publishSmoke
-./gradlew -p smoke-consumer run
+./gradlew -p smoke-consumer run :android:assembleDebug
 ```
 
-The first command publishes Maven publications only under `build/maven-repo/`. The second runs a separate Gradle build that resolves `io.github.dxkbroom:text`, `io.github.dxkbroom:measure` and the JVM variant artifacts using coordinates, not project dependencies. This is a local publishing smoke test; package ownership and public publishing are not configured or exercised. Android publication is an AAR plus metadata and sources.
+The first command publishes Maven publications only under `build/maven-repo/`. The second runs a separate Gradle build that resolves `io.github.dxkbroom:text`, `io.github.dxkbroom:measure` and the JVM variant artifacts using coordinates, not project dependencies; its Android app resolves the published `io.github.dxkbroom:android` AAR and its transitive libraries. This is a local publishing smoke test; package ownership and public publishing are not configured or exercised. Android publication is an AAR plus metadata and sources.
 
 ## References
 
