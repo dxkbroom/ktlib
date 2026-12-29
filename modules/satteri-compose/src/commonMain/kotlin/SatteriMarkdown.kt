@@ -102,6 +102,9 @@ public fun SatteriMarkdown(
     nodeModifier: @Composable (MdNode) -> Modifier = { Modifier },
     navigation: HeadingNavigationState? = null,
 ) {
+    require(navigation == null || navigation.outline.matches(root)) {
+        "Heading navigation must be created from this exact MdRoot"
+    }
     val definitions = remember(root) { collectDefinitions(root) }
     val linkHandler = if (navigation != null) navigation.linkHandler(onLinkClick) else onLinkClick
     val renderer = MarkdownRenderer(definitions, renderers, style, nodeModifier, navigation)
@@ -112,7 +115,7 @@ public fun SatteriMarkdown(
     }
 }
 
-/** Parse and apply the configured processor once per source/processor change. */
+/** Parse once per source/processor change. Use the root overload for shared heading navigation. */
 @Composable
 public fun SatteriMarkdown(
     source: String,
@@ -122,10 +125,9 @@ public fun SatteriMarkdown(
     renderers: SatteriRenderers = SatteriRenderers.Default,
     style: SatteriMarkdownStyle = SatteriMarkdownDefaults.style(),
     nodeModifier: @Composable (MdNode) -> Modifier = { Modifier },
-    navigation: HeadingNavigationState? = null,
 ) {
     val root = remember(source, processor) { processor.markdownToMdast(source) }
-    SatteriMarkdown(root, modifier, onLinkClick, renderers, style, nodeModifier, navigation)
+    SatteriMarkdown(root, modifier, onLinkClick, renderers, style, nodeModifier)
 }
 
 private class MarkdownRenderer(

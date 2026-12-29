@@ -36,7 +36,12 @@ public data class HeadingEntry(
 )
 
 /** Source-order inventory, including headings inside quotes, lists, and directives. */
-public class HeadingOutline private constructor(public val entries: List<HeadingEntry>) {
+public class HeadingOutline private constructor(
+    private val root: MdRoot,
+    public val entries: List<HeadingEntry>,
+) {
+    internal fun matches(document: MdRoot): Boolean = root === document
+
     public fun entryFor(heading: MdHeading): HeadingEntry? =
         entries.firstOrNull { it.heading === heading }
 
@@ -66,7 +71,7 @@ public class HeadingOutline private constructor(public val entries: List<Heading
                 nodeChildren(node).forEachIndexed { index, child -> visit(child, path + index) }
             }
             visit(root, emptyList())
-            return HeadingOutline(entries.toList())
+            return HeadingOutline(root, entries.toList())
         }
     }
 }
