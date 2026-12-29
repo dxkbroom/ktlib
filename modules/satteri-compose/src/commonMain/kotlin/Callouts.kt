@@ -88,8 +88,6 @@ public fun obsidianCallouts(): MdastPlugin =
     defineMdastPlugin("ktlib-obsidian-callouts") {
         blockQuote { node, context ->
             val transformed = transformCallout(node) ?: return@blockQuote
-            // Edit only the marker paragraph plus the quote's metadata. Replacing the
-            // entire ancestor would compete with a nested callout's postorder edits.
             context.setData(node, transformed.metadata.data)
             val markerParagraph = node.children.first()
             if (transformed.children.size == node.children.size) {

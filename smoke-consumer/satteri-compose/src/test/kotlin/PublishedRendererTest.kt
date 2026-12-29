@@ -20,7 +20,7 @@ private val publishedRenderers = SatteriRenderers {
     inline<MdInlineCode> { node, scope -> scope.append(node.value.uppercase()) }
 }
 
-// Compiles the public native composable API against Maven artifacts.
+/** Compiles the public native composable API against Maven artifacts. */
 @Composable
 fun PublishedDocument(root: MdRoot) {
     SatteriMarkdown(
