@@ -153,7 +153,7 @@ dependencies = [
  "satteri-arena",
  "satteri-ast",
  "satteri-parser",
- "serde_json",
+ "satteri-plugin-api",
 ]
 
 [[package]]
@@ -262,6 +262,18 @@ dependencies = [
  "satteri-arena",
  "satteri-ast",
  "unicode-id-start",
+]
+
+[[package]]
+name = "satteri-plugin-api"
+version = "0.6.4"
+source = "git+https://github.com/bruits/satteri.git?rev=3bc9a0f4505f6267da3dc67933f18c2d1f4f2656#3bc9a0f4505f6267da3dc67933f18c2d1f4f2656"
+dependencies = [
+ "rustc-hash",
+ "satteri-arena",
+ "satteri-ast",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

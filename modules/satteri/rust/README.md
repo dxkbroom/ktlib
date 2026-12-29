@@ -1,10 +1,26 @@
 # Rust Satteri bridge
 
-This crate wraps the official MIT-licensed [Satteri parser](https://github.com/bruits/satteri/tree/3bc9a0f4505f6267da3dc67933f18c2d1f4f2656) at commit `3bc9a0f4505f6267da3dc67933f18c2d1f4f2656`: parser 0.1.1, arena 0.4.4, AST 0.6.4. Parsing is performed solely by the upstream parser. The bridge visits the resulting arena and decodes its typed data into an MDAST JSON subset; no Markdown grammar is implemented here.
+This crate wraps the official MIT-licensed [Satteri workspace](https://github.com/bruits/satteri/tree/3bc9a0f4505f6267da3dc67933f18c2d1f4f2656) at commit `3bc9a0f4505f6267da3dc67933f18c2d1f4f2656`. The pinned parser builds native arenas; the upstream walker supplies filtered binary records, and the upstream plug-in command engine applies edits in Rust. Conversion and HTML rendering use native Satteri. No Markdown grammar, full-tree JSON serializer or JavaScript plugin runtime is implemented here.
 
-CommonMark is default, and GFM adds tables, task items, strikethrough, and autolinks. MDX, math, frontmatter and footnotes are deliberately disabled. Untrusted HTML is retained as data. Definitions and references retain canonical MDAST fields for the Kotlin layer to resolve. The bridge omits source positions.
+## Native operation protocol
 
-Inputs are bounded to 1 MiB of UTF-8; output tree depth to 128, node count to 100,000, and serialized output to 16 MiB. These are boundary checks, not a complete execution-time or memory sandbox. Native panics that unwind are caught; allocation failure or a platform panic that aborts cannot be recovered.
+`ktlib_satteri_arena_op(op, handle, input, len, out_len, status)` returns an owned byte buffer. Handle IDs are opaque unsigned 32-bit integers; numeric fields use little-endian encoding. Status zero means success, other statuses contain UTF-8 diagnostics. Operations:
+
+| Op | Request | Result |
+|---:|---|---|
+| 1 | GFM flag byte (0/1), UTF-8 source; handle 0 | New MDAST handle (u32) |
+| 2 | Live handle, empty payload | Close, empty |
+| 3 | Subscription count u8, then type u8, tag-filter count u16, each filter UTF-8 length u16 + bytes | Upstream filtered walk records, ordered post-order |
+| 4 | Native node ID u32 | Single walk record, retaining original child IDs |
+| 5 | Upstream binary command stream | Transactional edits, empty |
+| 6 | MDAST handle, empty | New HAST handle (u32) |
+| 7 | HAST handle, empty | Native sanitized HTML (UTF-8) |
+| 8 | Handle, empty | Upstream MDAR raw buffer (byte offsets), explicit whole-tree materialization |
+| 9 | Same request as op 1 | Fused parse, conversion, safe native HTML, no handle |
+
+The walker uses upstream layouts; the normally reserved match pad byte carries parent-kind/header metadata required by Kotlin's existing typed model. Positions retain upstream UTF-16 metadata in matched records, but the public Kotlin node types do not expose it. Structural edits may reassign IDs; each plugin uses a fresh subscription walk and an overlay/batch of edits. No plugin callbacks run inside the Rust lock.
+
+Input is bounded to 1 MiB UTF-8 Markdown, buffer size 16 MiB, node count 100,000, and tree depth 128. The native registry bounds live arenas and retained bytes. These are boundary checks, not a complete execution-time or memory sandbox. Unwinding panics are caught; native abort or allocation failure cannot be recovered. Kotlin closes handles in finally blocks. Raw HTML is converted to literal escaped text and dangerous tags/attributes/URLs are removed in Rust before upstream rendering.
 
 ## Build and check
 
@@ -33,4 +49,4 @@ export AR_aarch64_linux_android="$NDK_BIN/llvm-ar"
 cargo build --locked --release --target aarch64-linux-android --features jni
 ```
 
-The C ABI is `include/ktlib_satteri.h`. JNI obtains Java strings through the JNI crate's modified UTF-8 conversion. The browser uses the same C ABI against Wasm linear memory, with 32-bit size and pointer fields. The caller owns all returned allocations; release only with the matching pointer and byte length.
+The C ABI is `include/ktlib_satteri.h`. JNI obtains operation payloads through Java byte arrays (UTF-8 is explicit). The browser uses the same C ABI against Wasm linear memory, with 32-bit size and pointer fields. The caller owns all returned allocations; release only with the matching pointer and byte length.
