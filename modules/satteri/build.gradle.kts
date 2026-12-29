@@ -17,6 +17,8 @@ plugins {
     `maven-publish`
 }
 
+version = "0.2.0"
+
 kotlin {
     jvmToolchain(17)
     jvm()
