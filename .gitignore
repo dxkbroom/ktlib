@@ -6,3 +6,10 @@ local.properties
 *.iml
 .konan/
 node_modules/
+
+**/*.jks
+**/*.keystore
+**/*.p12
+**/*.pfx
+__pycache__/
+*.py[cod]

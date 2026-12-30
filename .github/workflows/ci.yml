@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+          dependency-graph: disabled
+      - name: Install toolchains
+        run: |
+          scripts/ci/setup-android.sh
+          scripts/ci/setup-rust.sh
+      - name: Release contract tests
+        run: python3 -m unittest discover -s scripts/ci -p 'test_*.py'
+      - name: Check, test and build
+        run: |
+          ./gradlew --console=plain --warning-mode=fail \
+            spotlessCheck syntaxLint semanticLint \
+            :modules:satteri:jvmTest \
+            :modules:satteri:jsNodeTest \
+            :modules:satteri:wasmJsNodeTest \
+            :modules:satteri:linuxX64Test \
+            :modules:satteri:testAndroidHostTest \
+            :modules:satteri-compose:jvmTest \
+            :modules:satteri-compose:testAndroidHostTest \
+            :modules:satteri-compose:wasmJsBrowserTest \
+            :examples:satteri-playground:desktopTest \
+            :examples:satteri-playground:testAndroidHostTest \
+            :examples:satteri-playground:wasmJsBrowserTest \
+            :examples:satteri-playground:wasmJsBrowserDevelopmentWebpack \
+            :examples:satteri-playground:androidApp:testDebugUnitTest \
+            :tooling:detekt-testballoon:test \
+            :tooling:lint-rules:test \
+            :tooling:lint-fixtures:test \
+            :rust-kmp:test \
+            :examples:satteri-playground:androidApp:assembleRelease
+      - name: Exercise actual signing with disposable certificate
+        shell: bash
+        run: scripts/ci/test-signing.sh

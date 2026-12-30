@@ -1,0 +1,111 @@
+name: Satteri Android release
+
+on:
+  workflow_run:
+    workflows: [Satteri Android package]
+    types: [completed]
+
+permissions: {}
+
+concurrency:
+  group: satteri-android-release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: satteri-release
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Validate trusted build provenance
+        id: contract
+        env:
+          BUILD_SHA: ${{ github.event.workflow_run.head_sha }}
+          BUILD_TAG: ${{ github.event.workflow_run.head_branch }}
+          BUILD_PATH: ${{ github.event.workflow_run.path }}
+          BUILD_RUN: ${{ github.event.workflow_run.id }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$BUILD_PATH" = .github/workflows/satteri-android-build.yml
+          [[ "$BUILD_RUN" =~ ^[0-9]+$ ]]
+          python3 scripts/ci/release_contract.py \
+            --sha "$BUILD_SHA" --tag "$BUILD_TAG" \
+            --output "$GITHUB_OUTPUT" \
+            --notes "$RUNNER_TEMP/release-notes.md" \
+            --operations "$RUNNER_TEMP/operations.tsv"
+          artifact_count=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN/artifacts" \
+            --jq '[.artifacts[] | select(.name == "satteri-playground-unsigned" and .expired == false)] | length')
+          test "$artifact_count" = 1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: satteri-playground-unsigned
+          path: ${{ runner.temp }}/satteri-package
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: ${{ github.event.workflow_run.id }}
+      - name: Check artifact layout
+        run: |
+          path="$RUNNER_TEMP/satteri-package"
+          test -f "$path/unsigned.apk" && test ! -L "$path/unsigned.apk"
+          test "$(find "$path" -mindepth 1 -maxdepth 1 | wc -l)" = 1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Android verification tools
+        run: scripts/ci/setup-android.sh
+      - name: Sign with pinned permanent identity
+        env:
+          SATTERI_RELEASE_KEYSTORE_BASE64: ${{ secrets.SATTERI_RELEASE_KEYSTORE_BASE64 }}
+          SATTERI_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.SATTERI_RELEASE_KEYSTORE_PASSWORD }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/satteri-signed"
+          scripts/ci/sign-android.sh \
+            "$RUNNER_TEMP/satteri-package/unsigned.apk" \
+            "$RUNNER_TEMP/satteri-signed/playground.apk" \
+            config/android/satteri-playground-release.sha256
+      - name: Verify release package
+        env:
+          VERSION: ${{ steps.contract.outputs.version }}
+          VERSION_CODE: ${{ steps.contract.outputs.version_code }}
+        run: |
+          python3 examples/satteri-playground/docs/verify-apk.py \
+            "$RUNNER_TEMP/satteri-signed/playground.apk" \
+            --version "$VERSION" --version-code "$VERSION_CODE" \
+            --certificate-file config/android/satteri-playground-release.sha256 \
+            --operations "$RUNNER_TEMP/operations.tsv"
+      - name: Publish verified APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.contract.outputs.tag }}
+          BUILD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          python3 scripts/ci/release_contract.py \
+            --sha "$BUILD_SHA" --tag "$TAG" \
+            --output "$RUNNER_TEMP/final-contract.env" \
+            --notes "$RUNNER_TEMP/release-notes.md" \
+            --operations "$RUNNER_TEMP/operations.tsv"
+          remote_sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq .sha)
+          test "$remote_sha" = "$BUILD_SHA"
+          cd "$RUNNER_TEMP/satteri-signed"
+          apk="$TAG-arm64.apk"
+          mv playground.apk "$apk"
+          sha256sum "$apk" > SHA256SUMS
+          gh release create "$TAG" "$apk" SHA256SUMS --verify-tag \
+            --title "Satteri Playground ${TAG#satteri-playground-v}" \
+            --notes-file "$RUNNER_TEMP/release-notes.md" --repo "$GITHUB_REPOSITORY"
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" \
+            --json url,tagName,assets --jq '{url,tagName,assets:[.assets[] | {name,size}]}'

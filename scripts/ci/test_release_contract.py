@@ -1,0 +1,89 @@
+"""Exercise our tag trust boundary with real Git objects, not upstream tooling."""
+
+import os
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+from release_contract import GRADLE, PREFIX, git, resolve
+
+
+class ReleaseContractTest(unittest.TestCase):
+    def setUp(self):
+        self.cwd = Path.cwd()
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        os.chdir(self.temp.name)
+        self.addCleanup(os.chdir, self.cwd)
+        git("init", "-q", "-b", "main")
+        git("config", "user.name", "Fixture")
+        git("config", "user.email", "fixture@example.invalid")
+        self.commit_version("0.3.0", 4)
+        git("tag", PREFIX + "0.3.0")
+        self.sha = self.commit_version("0.4.0", 5)
+        git("update-ref", "refs/remotes/origin/main", self.sha)
+
+    def commit_version(self, version, code, notes=True):
+        gradle = Path(GRADLE)
+        gradle.parent.mkdir(parents=True, exist_ok=True)
+        gradle.write_text(f'android {{\n    versionName = "{version}"\n    versionCode = {code}\n}}\n')
+        if notes:
+            path = Path(f"docs/releases/{PREFIX}{version}.md")
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(f"# Version {version}\n")
+        git("add", ".")
+        git("commit", "-qm", f"version {version}")
+        return git("rev-parse", "HEAD")
+
+    def test_trusted_annotated_tag_and_notes(self):
+        git("tag", "-a", PREFIX + "0.4.0", "-m", "Release")
+        self.assertEqual(
+            resolve(self.sha, PREFIX + "0.4.0"),
+            (PREFIX + "0.4.0", "0.4.0", 5, "# Version 0.4.0"),
+        )
+
+    def test_untrusted_branch_is_not_signed(self):
+        git("switch", "-qc", "untrusted")
+        sha = self.commit_version("0.5.0", 6)
+        git("tag", PREFIX + "0.5.0")
+        with self.assertRaisesRegex(ValueError, "trusted main"):
+            resolve(sha)
+
+    def test_regressive_version_code_is_rejected(self):
+        sha = self.commit_version("0.5.0", 4)
+        git("update-ref", "refs/remotes/origin/main", sha)
+        git("tag", PREFIX + "0.5.0")
+        with self.assertRaisesRegex(ValueError, "versionCode"):
+            resolve(sha)
+
+    def test_event_tag_must_match_actual_tag(self):
+        git("tag", PREFIX + "0.4.0")
+        with self.assertRaisesRegex(ValueError, "event ref"):
+            resolve(self.sha, PREFIX + "0.9.9")
+
+    def test_version_tag_must_match_gradle(self):
+        git("tag", PREFIX + "0.9.9")
+        with self.assertRaisesRegex(ValueError, "versionName"):
+            resolve(self.sha)
+
+    def test_ambiguous_tags_are_rejected(self):
+        git("tag", PREFIX + "0.4.0")
+        git("tag", PREFIX + "0.5.0")
+        with self.assertRaisesRegex(ValueError, "exactly one"):
+            resolve(self.sha)
+
+    def test_missing_tag_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "exactly one"):
+            resolve(self.sha)
+
+    def test_missing_notes_are_rejected(self):
+        sha = self.commit_version("0.5.0", 6, notes=False)
+        git("update-ref", "refs/remotes/origin/main", sha)
+        git("tag", PREFIX + "0.5.0")
+        with self.assertRaises(subprocess.CalledProcessError):
+            resolve(sha)
+
+
+if __name__ == "__main__":
+    unittest.main()
