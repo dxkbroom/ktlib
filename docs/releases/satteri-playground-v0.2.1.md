@@ -47,22 +47,17 @@ These are browser screenshots of the same shared Compose UI, **not physical
 Android device measurements**. System bars, font scale and density can affect
 the Android viewport.
 
-Real pointer and keyboard input in the final browser bundle exercised the
-options popup (custom renderer visibly enabled and count incremented), outline
-popup (duplicate entries and folded heading revealed), source editing and
-debounced rendering, example navigation with edited state retained, explicit
-desktop split, resizing to the short landscape fallback then back to split,
-split HAST, single MDAST, and restoring the sample. All four app assets loaded
-with HTTP 200 and there were no JavaScript exceptions. The final 14-step
-editor/navigation/inspector/reset sequence completed; screenshots were
-visually inspected. A further eight-step pointer/keyboard sequence verified
-preview scroll survives example switching (the before/after screenshot files
-were byte-identical), storage input 2048 MiB remained 2 GiB / 2,147,483,648
-bytes after returning, and portrait Editor/Preview and Reset remained reachable. Chrome's Compose Wasm accessibility mirror intermittently
-retained closed-popup nodes even after the popup was visibly dismissed; the
-affected interaction checks used actual pointer clicks and visual evidence,
-rather than claiming stale accessibility-tree assertions passed. Physical
-device and screen-reader testing were not performed.
+Real pointer and keyboard input in the final browser bundle exercised the options popup (custom renderer visibly enabled
+and count incremented), outline popup (duplicate entries and folded heading revealed), source editing and debounced
+rendering, example navigation with edited state retained, explicit desktop split, resizing to the short landscape
+fallback then back to split, split HAST, single MDAST, and restoring the sample. All four app assets loaded with HTTP
+200 and there were no JavaScript exceptions. The final 14-step editor/navigation/inspector/reset sequence completed;
+screenshots were visually inspected. A further eight-step pointer/keyboard sequence verified preview scroll survives
+example switching (the before/after screenshot files were byte-identical), storage input 2048 MiB remained 2 GiB /
+2,147,483,648 bytes after returning, and portrait Editor/Preview and Reset remained reachable. Chrome's Compose Wasm
+accessibility mirror intermittently retained closed-popup nodes even after the popup was visibly dismissed; the affected
+interaction checks used actual pointer clicks and visual evidence, rather than claiming stale accessibility-tree
+assertions passed. Physical device and screen-reader testing were not performed.
 
 ## APK size and verification
 
@@ -112,4 +107,6 @@ This is an experimental signing identity, not a production distribution key.
 
 ## Reproduce the checks
 
-Use the [development checks](../../CONTRIBUTING.md) and [APK verification commands](../../examples/satteri-playground/docs/apk-size.md) for the current tree. For the historical layout and measurements, use the `satteri-playground-v0.2.1` tag.
+Use the [development checks](../../CONTRIBUTING.md) and
+[APK verification commands](../../examples/satteri-playground/docs/apk-size.md) for the current tree. For the historical
+layout and measurements, use the `satteri-playground-v0.2.1` tag.

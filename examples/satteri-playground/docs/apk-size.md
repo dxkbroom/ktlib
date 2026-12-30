@@ -1,9 +1,8 @@
 # Android example APK: optimized experimental release
 
-The Android launcher shares the example's
-Compose Multiplatform UI and native Satteri bridge. Its optimized
-`release` variant enables R8 code shrinking, optimization and obfuscation,
-and Android resource shrinking. Debug remains the unoptimized comparison. Both variants package only ARM64, matching the embedded native Satteri library.
+The Android launcher shares the example's Compose Multiplatform UI and native Satteri bridge. Its optimized `release`
+variant enables R8 code shrinking, optimization and obfuscation, and Android resource shrinking. Debug remains the
+unoptimized comparison. Both variants package only ARM64, matching the embedded native Satteri library.
 
 The optimized Gradle release is unsigned by design. Distribution is signed only
 by the protected GitHub Actions signing job, using a durable dedicated key

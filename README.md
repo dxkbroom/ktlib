@@ -9,11 +9,13 @@ Kotlin Multiplatform libraries under the Maven group `io.github.dxkbroom`. Licen
 | [Satteri](modules/satteri/README.md) | Parse Markdown with Sätteri, transform typed Markdown and HTML trees with Kotlin plugins, and produce safe HTML. |
 | [Satteri Compose](modules/satteri-compose/README.md) | Render Markdown or a transformed tree with native Compose components. |
 
-See the [node reference](modules/satteri/docs/node-reference.md) and [visitor guide](modules/satteri/docs/visitor-reference.md) for plugin development.
+See the [node reference](modules/satteri/docs/node-reference.md) and
+[visitor guide](modules/satteri/docs/visitor-reference.md) for plugin development.
 
 ## Try the playground
 
-The [Satteri Playground](examples/satteri-playground/README.md) runs on desktop, Android, WebAssembly and iOS. Edit Markdown, inspect both syntax trees, and toggle plugins or custom renderers.
+The [Satteri Playground](examples/satteri-playground/README.md) runs on desktop, Android, WebAssembly and iOS. Edit
+Markdown, inspect both syntax trees, and toggle plugins or custom renderers.
 
 With the [development tools](CONTRIBUTING.md) installed, run the desktop app from the repository root.
 
@@ -23,4 +25,8 @@ With the [development tools](CONTRIBUTING.md) installed, run the desktop app fro
 
 ## Development and releases
 
-See [Contributing](CONTRIBUTING.md) for setup, tests, lint and local Maven publication. [Release guide](RELEASE.md) explains the CI tiers and automated/manual Android release procedures. Release notes cover [Satteri and Satteri Compose 0.2.0](docs/releases/satteri-v0.2.0.md) and [Playground 0.2.1](docs/releases/satteri-playground-v0.2.1.md), [0.3.0](docs/releases/satteri-playground-v0.3.0.md), and [Playground 0.4.0 / Compose 0.3.0](docs/releases/satteri-playground-v0.4.0.md).
+See [Contributing](CONTRIBUTING.md) for setup, tests, lint and local Maven publication. [Release guide](RELEASE.md)
+explains the CI tiers and automated/manual Android release procedures. Release notes cover
+[Satteri and Satteri Compose 0.2.0](docs/releases/satteri-v0.2.0.md) and
+[Playground 0.2.1](docs/releases/satteri-playground-v0.2.1.md), [0.3.0](docs/releases/satteri-playground-v0.3.0.md), and
+[Playground 0.4.0 / Compose 0.3.0](docs/releases/satteri-playground-v0.4.0.md).

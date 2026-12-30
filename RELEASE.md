@@ -7,30 +7,31 @@ APK releases update in place.
 
 ## CI tiers
 
-| Event | What runs | Target / job timeout |
-|---|---|---|
-| Push to main | `mise run fmt:check ::: lint:fast` (standalone ktfmt, whitespace, workflow/shell/Python syntax and release-contract tests). No Gradle, Android SDK or Cargo build. | ≤30 seconds / 1 minute |
-| Pull request | Fast checks and parallel locked Rust unit tests plus an actual JVM-to-native JNI smoke test. | ≤90 seconds / 3 minutes (fast job still 1 minute) |
-| Manual full validation | Full test matrix and optimized unsigned APK, including disposable-key signing verification. No permanent secrets or release. | 45 minutes |
-| Automated release tag | Full validation on the exact tagged commit before unsigned artifact upload; protected main-only signing and publishing afterwards. | Release-specific, not subject to ordinary-push limits |
+| Event | What runs |
+| --- | --- |
+| Push to main | Canonical Kotlin/Gradle (Spotless/ktfmt), owned Rust (rustfmt) and Markdown (rumdl) format checks. |
+| Pull request | Same format checks plus real affected Kotlin Detekt, Rust Clippy, Markdown lint and relevant host TestBalloon, Cargo and JNI tests. |
+| Manual full validation | All formatting, lint, maintained platform tests, release contracts, optimized unsigned APK and disposable signing verification. No permanent secrets or release. |
+| Automated release tag | The same full validation on the exact tagged commit before unsigned artifact upload; protected main-only signing and publication afterwards. |
 
-Documentation-only push/PR changes skip the quick workflows. Superseded
-regular runs cancel automatically. Queue time is controlled by GitHub and is
-not a job execution timeout. Quick checks intentionally do **not** claim to
-type-check or test the whole Kotlin/Android/KMP application; the exact release
-gate still does. The full gate covers the former CI task matrix, direct
-Rust/JNI tests, format/lint, Python trust contracts and warning/error gates.
-No nightly job is scheduled.
+Markdown changes trigger CI. Superseded regular runs cancel automatically. The main and PR tiers intentionally use
+canonical tools rather than substituting lightweight lookalikes. Job safety limits allow cold Gradle and Rust cache
+misses; queue time is controlled by GitHub and is not part of the execution timeout. Inspect actual run wall time,
+cache state and job duration rather than assuming a fixed runtime. No nightly job is scheduled.
 
-The quick checks use the same Mise tasks you can invoke locally:
+The same Mise tasks run locally, in HK and in CI:
 
 ```sh
-mise run fmt:check ::: lint:fast
-mise run fmt          # actually format files
-mise run lint         # full Spotless + syntax and semantic Detekt
+mise run fmt        # actually format files
+mise run fmt:check  # read-only Kotlin/Gradle, Rust and Markdown format checks
+mise run lint       # real Detekt, Clippy and rumdl
+mise run test       # full maintained tests on demand
 ```
 
-`lint:fast` deliberately names the static-only subset; it is not Kotlin type-aware lint. The fast workflow installs Mise itself, not the unrelated managed Node/Rust/JDK toolchains. On a local Linux x86_64 system with JDK17 already installed, use `MISE_DISABLE_TOOLS=java,node,rust mise run fmt:check ::: lint:fast` to reproduce that exact lightweight environment.
+The affected PR lane follows production dependency edges and includes relevant host tests. Shared build and lint
+configuration changes conservatively use the full host scope. The full release gate still covers browser/Wasm,
+Linux native and Android packaging, Python release trust contracts, warning/error checks and disposable signing.
+Apple device builds require Apple tooling; Linux CI does not claim iOS verification.
 
 Run full validation from Actions → CI → Run workflow → `full`, or with gh:
 
@@ -42,7 +43,7 @@ gh run watch RUN_ID --exit-status --repo dxkbroom/ktlib
 
 Select the intended branch/ref, and verify the run's actual head SHA; a
 successful run of a different commit is not release evidence. `mode=fast` is
-also available for an explicit quick check. Neither publishes a release.
+also available for an explicit format-only check. Neither publishes a release.
 
 ## 1. Prepare a version
 
