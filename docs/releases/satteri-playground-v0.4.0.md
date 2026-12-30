@@ -62,7 +62,10 @@ failure; both raw public Markdown and GitHub's README API then passed. MockEngin
 fixtures independently test the reusable client's sequential requests, cancellation
 isolation, response caps, error mapping, and owner disposal. The Detekt integration
 fixture emitted exactly five expected findings, including redundant `public`.
-Spotless passed, and the Wasm development webpack build succeeded.
+Spotless, `syntaxLint` and `semanticLint` completed successfully, as did the
+Wasm development webpack build. Detekt reported three compiler-analysis
+diagnostics in the playground Android main semantic task; this limits analysis
+completeness even though the rule fixture is clean and real compilation passed.
 
 ### Browser and layout evidence
 
@@ -95,4 +98,51 @@ share chooser behavior, or rotation; iOS execution requires macOS.
 
 ### Android packaging and APK sizes
 
-Final package results are recorded after completing the build.
+Both debug and optimized release APKs were built with Google's SDK Platform 37.0
+(revision 2, SDK installer success). Android release lint vital, the actual APK
+signature (v2), 16 KiB native page and ZIP alignment, manifest, ARM64 ABI,
+and all sixteen exact static native DEX descriptors and ELF exports passed.
+The package is test-only because its signer differs from the previous release:
+
+- Optimized APK: 5,269,959 bytes (5.03 MiB)
+- SHA-256: `04c9f9ca2a0bfa372c23737443035f95668d3a76df623c1b6e99a7523ed97391`
+- Test certificate SHA-256: `898ced4f16c934ebf780eca090dfa5f0641deadbbd68d094a78a187fd5167a13`
+- 0.3.0 certificate SHA-256: `c5df6e11e98ec2fd10fc3dc773e71c42fde5b0bd07ffa2951571002bcfb77515`
+
+| ZIP payload (compressed bytes) | 0.3.0 optimized | 0.4.0 debug | 0.4.0 optimized |
+| --- | ---: | ---: | ---: |
+| Assets | 7,338 | 48,969 | 51,325 |
+| DEX | 2,285,052 | 36,408,044 | 2,911,152 |
+| META-INF | 18,555 | 18,738 | 18,720 |
+| Native | 2,117,992 | 2,117,992 | 2,117,992 |
+| Other | 15,003 | 15,062 | 15,047 |
+| Resources | 100,726 | 501,024 | 109,722 |
+| ZIP/signature/alignment overhead | 30,032 | 45,942 | 46,001 |
+| **Actual APK bytes** | **4,574,698** | **39,155,771** | **5,269,959** |
+
+R8 and resource shrinking remove 33,885,812 bytes (86.5%) from this revision's
+debug build. The resulting optimized APK is 695,261 bytes (15.2%) larger than
+0.3.0, and 27,079 bytes above 5 MiB. DEX grew by 626,100 bytes and assets by
+43,987 bytes; both packaged native libraries are byte-identical to 0.3.0.
+This includes the new Ktor/OkHttp dependency and all renderer/reader changes;
+R8 merges shared code, so assigning the full DEX difference to a single library
+would not be a defensible per-library size measurement.
+
+Reproduce from the repository with SDK Platforms 36 and 37, the configured NDK,
+and your own local signing path:
+
+```sh
+./gradlew :examples:satteri-playground:androidApp:assembleDebug \
+  :examples:satteri-playground:androidApp:assembleRelease \
+  -PplaygroundDebugKeystore=/path/to/test.keystore
+APK=examples/satteri-playground/androidApp/build/outputs/apk
+python3 examples/satteri-playground/docs/verify-apk.py \
+  "$APK/debug/androidApp-debug.apk" "$APK/release/androidApp-release.apk"
+python3 examples/satteri-playground/docs/apk-size.py \
+  "$APK/debug/androidApp-debug.apk" "$APK/release/androidApp-release.apk"
+```
+
+The Android device launch, physical share chooser and rotation remain untested.
+The package is not an update-compatible release. No remote Maven publication was
+performed; the independent Maven smoke consumer was updated but not rerun in this
+pass, so published-artifact resolution is not newly verified.
