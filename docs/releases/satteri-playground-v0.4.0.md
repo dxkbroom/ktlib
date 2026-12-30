@@ -43,4 +43,56 @@ available in this resumed build workspace. Any test-signed APK built here
 uses a different certificate and must not be represented as an in-place
 update of 0.3.0. No signing key is committed or uploaded.
 
-Verification and size results are recorded after completing the build.
+The Android playground and its shared example compile against API 37, required
+by the resolved OkHttp Android 5.5.1 AAR. Target SDK remains 36, minSdk 28.
+
+### Verified host behavior
+
+| Suite | Passing tests |
+|---|---:|
+| Satteri Compose JVM | 22 |
+| Satteri Compose Android host | 22 |
+| Playground desktop (including opt-in real GitHub access) | 30 |
+| Playground Android host | 27 |
+| Semantic Detekt rule fixtures | 21 |
+| **Total** | **122** |
+
+The actual live network test was retried after a transient proxy CONNECT
+failure; both raw public Markdown and GitHub's README API then passed. MockEngine
+fixtures independently test the reusable client's sequential requests, cancellation
+isolation, response caps, error mapping, and owner disposal. The Detekt integration
+fixture emitted exactly five expected findings, including redundant `public`.
+Spotless passed, and the Wasm development webpack build succeeded.
+
+### Browser and layout evidence
+
+Chromium exercised the actual compiled Wasm app. At 844×390 the top bar occupies
+48 px and leaves approximately 88% of viewport height for content. At 853×480,
+scrolling updated reading progress from 0 to 89%, selected the active heading,
+and selecting Native preview aligned its heading below the toolbar at y≈69 px.
+Escape dismissed the outline and restored focus; ArrowDown reopened it. Captured
+intermediate animation frames changed only the ring/trigger region (49 pixels);
+source motion uses the same 160ms ease-out curve as Wildfind. Native Compose
+uses an accessible dropdown and 48dp touch target, a ring containing the percent,
+and excludes headings not placed because a callout is folded. An unscrollable
+page shows a dash instead of a misleading percentage.
+
+The tagged public ktlib README was fetched in the real browser, then physical
+inline-link clicks navigated to CONTRIBUTING and the nested Playground README.
+Physical Back clicks restored CONTRIBUTING, then the initial README; recorded
+active URLs and exactly three cached documents matched the request sequence.
+Both restored previous scroll position and active headings, without further HTTP
+requests. Fragment navigation and repository-root JSON provenance are covered by
+host tests, not an independent browser sequence.
+
+The Markdown and HTML trees expand/collapse, expose stable labels and properties,
+and can reveal an actual UTF-16 source selection in the Editor. The browser caret
+was visible and moved with edits; twelve stationary screenshots showed seven
+changes confined to the 1×21px insertion caret. Native desktop compiled and passed
+host tests, but the managed environment prevented an actual desktop display
+connection. The Android host tests do not establish physical-device rendering,
+share chooser behavior, or rotation; iOS execution requires macOS.
+
+### Android packaging and APK sizes
+
+Final package results are recorded after completing the build.

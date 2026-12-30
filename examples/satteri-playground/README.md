@@ -105,7 +105,10 @@ Common tests are reused on desktop, Android host, browser, and Apple simulator
 where the required runner exists. `./gradlew :examples:satteri-playground:desktopTest
 :examples:satteri-playground:testAndroidHostTest` runs the local JVM tests.
 
-See [setup instructions](../../CONTRIBUTING.md) for the shared toolchain.
+See [setup instructions](../../CONTRIBUTING.md) for the shared toolchain. The
+Android reader compiles against SDK 37 because Ktor 3.6.3 resolves OkHttp
+Android 5.5.1, whose AAR requires that SDK. Its runtime minSdk 28 and targetSdk
+36 remain unchanged.
 
 ### Reading and navigation
 

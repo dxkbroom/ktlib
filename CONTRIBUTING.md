@@ -2,7 +2,7 @@
 
 ## Setup
 
-Run `mise install` for the tools in [mise.toml](mise.toml). Use the checked-in Gradle wrapper. Install Android SDK Platform 36 and set `ANDROID_HOME` or an untracked `sdk.dir` in `local.properties`. Set `ANDROID_NDK_HOME` to your installed NDK directory for Android packaging. See the [parser prerequisites](modules/satteri/README.md) and [Rust build plugin](tooling/rust-kmp/README.md) for native targets.
+Run `mise install` for the tools in [mise.toml](mise.toml). Use the checked-in Gradle wrapper. Install Android SDK Platform 36 and 37 (the Satteri Playground reader requires 37 for the OkHttp Android engine) and set `ANDROID_HOME` or an untracked `sdk.dir` in `local.properties`. Set `ANDROID_NDK_HOME` to your installed NDK directory for Android packaging. See the [parser prerequisites](modules/satteri/README.md) and [Rust build plugin](tooling/rust-kmp/README.md) for native targets.
 
 Production Wasm builds resolve Binaryen from its GitHub releases through Gradle. Native publications include Linux x64 on Linux x64 and iOS ARM64 targets on macOS.
 
