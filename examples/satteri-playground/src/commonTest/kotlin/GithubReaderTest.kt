@@ -1,6 +1,7 @@
 package io.github.dxkbroom.examples.satteri.playground
 
 import de.infix.testBalloon.framework.core.testSuite
+import kotlin.io.encoding.Base64
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
 import kotlin.test.assertFalse
@@ -14,7 +15,17 @@ import kotlinx.coroutines.coroutineScope
 private val sampleUrl = "https://github.com/example/project/blob/main/docs/Guide.md"
 private val nextUrl = "https://github.com/example/project/blob/main/README.md"
 
+private fun readmeEnvelope(markdown: String, htmlUrl: String, path: String): String =
+    """{"type":"file","encoding":"base64","content":"${Base64.encode(markdown.encodeToByteArray())}","html_url":"$htmlUrl","path":"$path"}"""
+
 private class MemoryReaderPlatform : ReaderPlatform {
+    var closeCount = 0
+        private set
+
+    override fun close() {
+        closeCount++
+    }
+
     var stored: String? = null
     var fetchCount = 0
     val responses = mutableMapOf<String, CompletableDeferred<ReaderHttpResponse>>()
@@ -38,6 +49,17 @@ private class MemoryReaderPlatform : ReaderPlatform {
 }
 
 val GithubReaderTest by testSuite {
+    test("reader owner closes its platform once and cannot restart") {
+        val platform = MemoryReaderPlatform()
+        kotlinx.coroutines.coroutineScope {
+            val state = PlaygroundReaderState(platform, this)
+            state.close()
+            state.close()
+            assertEquals(1, platform.closeCount)
+            assertFails { state.start(null) }
+        }
+    }
+
     test("blob raw and shared text canonicalize the same public source") {
         val shared =
             assertNotNull(githubSource("Interesting article!\n<$sampleUrl?raw=true#intro>"))
@@ -212,5 +234,137 @@ val GithubReaderTest by testSuite {
         assertFalse(bad.storageAvailable)
         bad.persist(ReaderLibrary())
         assertEquals("broken content", platform.stored)
+    }
+    test("reader follows relative document links and Back restores the previous draft") {
+        val platform = MemoryReaderPlatform()
+        val reader = GithubReaderController(platform)
+        reader.restore()
+        val root = "https://github.com/example/project"
+        val readme = assertNotNull(reader.open(root))
+        platform.respond(
+            readme.source.fetchUrl,
+            readmeEnvelope("# README", "$root/blob/main/README.md", "README.md"),
+        )
+        reader.fetch(readme)
+        reader.edit("# local README")
+        val link = assertNotNull(readme.source.resolveLink("CONTRIBUTING.md#build"))
+        val contributing = assertNotNull(reader.open(link))
+        assertEquals(root, reader.library.activeUrl)
+        assertFalse(reader.showLibrary)
+        platform.respond(contributing.source.fetchUrl, "# Contributing")
+        reader.fetch(contributing)
+        assertEquals("build", reader.anchorRequest?.fragment)
+        assertFalse(reader.anchorRequest?.restoreReadingPosition == true)
+        assertEquals(contributing.source.url, reader.library.activeUrl)
+        assertTrue(reader.back())
+        assertTrue(reader.anchorRequest?.restoreReadingPosition == true)
+        assertEquals(root, reader.library.activeUrl)
+        assertEquals("# local README", reader.library.active?.edited)
+        assertTrue(reader.back())
+        assertTrue(reader.showLibrary)
+        assertFalse(reader.canGoBack)
+        assertFalse(reader.back())
+        assertEquals(2, platform.fetchCount)
+    }
+
+    test("same-document anchors and Back never refetch or discard a draft") {
+        val platform = MemoryReaderPlatform()
+        val reader = GithubReaderController(platform)
+        reader.restore()
+        val request = assertNotNull(reader.open("$sampleUrl#introduction"))
+        platform.respond(request.source.fetchUrl, "# Introduction")
+        reader.fetch(request)
+        val firstAnchor = assertNotNull(reader.anchorRequest)
+        assertEquals("introduction", firstAnchor.fragment)
+        reader.consumeAnchor(firstAnchor)
+        assertNull(reader.anchorRequest)
+        reader.edit("# draft")
+        assertNull(reader.open(assertNotNull(request.source.resolveLink("#details%20%E2%98%83"))))
+        val next = assertNotNull(reader.anchorRequest)
+        assertEquals("details ☃", next.fragment)
+        reader.consumeAnchor(firstAnchor)
+        assertEquals(next, reader.anchorRequest)
+        reader.selectFragment("toc-heading")
+        assertTrue(reader.back())
+        assertEquals("details ☃", reader.anchorRequest?.fragment)
+        assertTrue(reader.back())
+        assertEquals("introduction", reader.anchorRequest?.fragment)
+        assertEquals("# draft", reader.library.active?.edited)
+        assertEquals(1, platform.fetchCount)
+    }
+
+    test(
+        "Back cancels pending load without committing it and identical warm share reuses request",
+    ) {
+        val platform = MemoryReaderPlatform()
+        val reader = GithubReaderController(platform)
+        reader.restore()
+        val first = assertNotNull(reader.open(sampleUrl))
+        assertEquals(first, reader.open(sampleUrl))
+        platform.respond(first.source.fetchUrl, "# original")
+        reader.fetch(first)
+        val next = assertNotNull(reader.open(nextUrl))
+        assertTrue(reader.back())
+        assertNull(reader.pending)
+        assertEquals(sampleUrl, reader.library.activeUrl)
+        platform.respond(next.source.fetchUrl, "# stale")
+        reader.fetch(next)
+        assertNull(reader.library.find(next.source))
+        assertEquals(sampleUrl, reader.library.activeUrl)
+    }
+    test("README API provenance resolves actual nested path and root-relative revision") {
+        val source = assertNotNull(githubSource("https://github.com/example/project"))
+        val response =
+            ReaderHttpResponse(
+                200,
+                readmeEnvelope(
+                        "# README",
+                        "https://github.com/example/project/blob/main/docs/README.md",
+                        "docs/README.md",
+                    )
+                    .encodeToByteArray(),
+            )
+        val (resolved, markdown) = decodeGithubResponse(source, response)
+        assertEquals("# README", markdown)
+        assertEquals(source.url, resolved.url)
+        assertEquals(
+            "https://github.com/example/project/blob/main/docs/Guide.md",
+            resolved.resolveLink("Guide.md"),
+        )
+        assertEquals(
+            "https://github.com/example/project/blob/main/CONTRIBUTING.md",
+            resolved.resolveLink("../CONTRIBUTING.md"),
+        )
+        assertEquals(
+            "https://github.com/example/project/blob/main/CONTRIBUTING.md",
+            resolved.resolveLink("/CONTRIBUTING.md"),
+        )
+        assertNull(resolved.resolveLink("//evil.example/README.md"))
+        val restored =
+            decodeLibrary(
+                encodeLibrary(
+                    ReaderLibrary().put(ReaderDocument(resolved, original = markdown), true),
+                ),
+            )
+        assertEquals(resolved, restored.active?.source)
+        assertFails {
+            decodeGithubResponse(
+                source,
+                ReaderHttpResponse(
+                    200,
+                    readmeEnvelope(
+                            "# wrong",
+                            "https://github.com/other/project/blob/main/docs/README.md",
+                            "docs/README.md",
+                        )
+                        .encodeToByteArray(),
+                ),
+            )
+        }
+        val file = assertNotNull(githubSource(sampleUrl))
+        assertEquals(
+            "https://github.com/example/project/blob/main/CONTRIBUTING.md",
+            file.resolveLink("/CONTRIBUTING.md"),
+        )
     }
 }

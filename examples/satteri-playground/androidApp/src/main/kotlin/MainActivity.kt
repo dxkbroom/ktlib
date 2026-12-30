@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -15,7 +16,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 
-public class MainActivity : ComponentActivity() {
+class MainActivity : ComponentActivity() {
     private val readerViewModel by
         viewModels<ReaderViewModel> {
             viewModelFactory { initializer { ReaderViewModel(application) } }
@@ -33,6 +34,7 @@ public class MainActivity : ComponentActivity() {
             SatteriPlayground(
                 sharedUrl = sharedText,
                 readerState = readerViewModel.state,
+                backHandler = { enabled, onBack -> BackHandler(enabled, onBack) },
                 onSharedUrlConsumed = {
                     if (pendingShare == sharedText) pendingShare = null
                 },
@@ -66,4 +68,9 @@ private fun Intent?.sharedText(): String? =
 
 private class ReaderViewModel(application: Application) : ViewModel() {
     val state = createAndroidPlaygroundReaderState(application, viewModelScope)
+
+    override fun onCleared() {
+        state.close()
+        super.onCleared()
+    }
 }

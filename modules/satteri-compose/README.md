@@ -137,3 +137,72 @@ remains native Compose; no HTML/WebView renderer or Markdown grammar conformance
 suite was introduced.
 
 See [0.2.0 release notes](../../docs/releases/satteri-v0.2.0.md#verification) for actual host, browser, APK, lint and local published-consumer results.
+
+### Sticky reading header
+
+Place the reusable `OnThisPage` control outside the scrollable Markdown
+content. It follows the visible heading and actual scroll progress; selecting
+an outline entry relocates to that heading. Use the same scroll state for
+both the header and the viewport:
+
+```kotlin
+val outline = remember(root) { HeadingOutline.from(root) }
+val navigation = rememberHeadingNavigationState(outline)
+val scroll = rememberScrollState()
+
+Column {
+    OnThisPage(navigation, scroll)
+    Column(
+        Modifier.weight(1f)
+            .then(navigation.viewport(scroll))
+            .verticalScroll(scroll)
+    ) {
+        SatteriMarkdown(root, navigation = navigation)
+    }
+}
+```
+
+The native component follows Wildfind's PageOutline behavior: a density-aware
+17dp reading line below the header; 14dp landing clearance; 160ms ease-out ring
+and disclosure rotation; nested indentation, selected heading highlight and
+last placed heading at scroll end. Enter/Space and Down open the native menu;
+selection or Escape dismisses it and restores trigger focus. The host places
+the row flush outside scrollable content, or sets `inlineToolbar = true` to
+share an existing compact toolbar without an extra divider. The ring displays
+a numeric percentage in native Compose and maintains a 48dp touch target.
+
+The optional `onNavigate` callback on the header and renderer receives a
+`HeadingEntry` after an explicit successful user navigation (outline or
+in-document fragment). Programmatic `navigation.navigateTo(id)` does not emit
+that callback, so a navigation controller can restore history without pushing
+a duplicate history entry. Heading depth and progress are exposed through
+accessibility semantics. Callouts use a compact Material icon for each type
+and retain their accessible title and folding state. The icon paths are
+adapted from Google Material Icons under the included Apache-2.0 license.
+
+
+## Interactive AST inspection
+
+Both materialized tree types can be inspected with the same native Compose component:
+
+```kotlin
+val tree = remember(root) { inspectAst(root) }
+SatteriAstInspector(
+    tree = tree,
+    modifier = Modifier.fillMaxSize(),
+    onRevealSource = { position -> /* reveal position.start.offset until position.end.offset */ },
+    sourceRevealEnabled = sourceIsCurrent,
+)
+```
+
+`inspectAst` accepts either `MdRoot` or `HastRoot`. The inspector has independently expandable tree
+rows, stable source-order path keys, typed node details and selectable field text. Use arrow keys
+to navigate a focused tree (right expands, left collapses, up/down move selection); Enter or Space
+toggles the current branch. On narrow panes, details sit below the scrollable tree; on wider panes
+they sit beside it. Expansion and selection retain surviving paths across reparses without saving
+the document itself. Projection is limited to 750 genuine nodes, and long display values are
+bounded. `onSelection` receives the selected `AstRow`, whose `node` is a typed
+`InspectedNode.Markdown` or `InspectedNode.Html` and whose optional `position` preserves the
+original UTF-16 source range. Enable parser position tracking to offer source reveal.
+The caller owns editor navigation and stale-range checks; the inspector never executes or fetches
+node content and should be hosted in a bounded, non-scrolling outer pane.

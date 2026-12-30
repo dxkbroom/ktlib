@@ -1,5 +1,6 @@
 package io.github.dxkbroom.examples.satteri.playground
 
+import kotlin.io.encoding.Base64
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -10,6 +11,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 internal const val MAX_MARKDOWN_BYTES = 192 * 1024
+internal const val MAX_README_RESPONSE_BYTES = 320 * 1024
 internal const val MAX_MARKDOWN_CHARS = 96_000
 internal const val MAX_LIBRARY_BYTES = 1_500_000
 internal const val MAX_DOCUMENTS = 24
@@ -19,15 +21,37 @@ internal data class GithubMarkdownSource(
     val url: String,
     val fetchUrl: String,
     val title: String,
+    val resolvedBlobUrl: String? = null,
+    val resolvedPath: String? = null,
 ) {
+    val responseLimit: Int
+        get() =
+            if (fetchUrl.startsWith("https://api.github.com/repos/")) MAX_README_RESPONSE_BYTES
+            else MAX_MARKDOWN_BYTES
+
     /** Resolve a relative Markdown link within the repository; external targets remain explicit. */
     fun resolveLink(link: String): String? {
         if (link.startsWith("https://", ignoreCase = true)) return link
-        if (link.startsWith("#") || link.startsWith("/") || ':' in link || '\\' in link) return null
+        if (link.startsWith("#")) return "$url$link"
+        if (link.startsWith("//") || ':' in link || '\\' in link) return null
         val relative = link.substringBefore('#').substringBefore('?')
         if (relative.isBlank()) return null
-        val base = if ("/blob/" in url) url.substringBeforeLast('/') else "$url/blob/HEAD"
+        val blob = resolvedBlobUrl ?: url.takeIf { "/blob/" in it }
+        val revisionBase =
+            if (resolvedBlobUrl != null && resolvedPath != null) {
+                resolvedBlobUrl.removeSuffix(
+                    "/" + resolvedPath.split('/').joinToString("/") { encodeSegment(it) },
+                )
+            } else if (blob != null) {
+                blob.substringBefore("/blob/") +
+                    "/blob/" +
+                    blob.substringAfter("/blob/").substringBefore('/')
+            } else "$url/blob/HEAD"
+        val base =
+            if (relative.startsWith("/") || blob == null) revisionBase
+            else blob.substringBeforeLast('/')
         val parts = base.removePrefix("https://github.com/").split('/').toMutableList()
+        val floor = revisionBase.removePrefix("https://github.com/").split('/').size
         val additions = relative.split('/')
         for (part in additions) {
             val decoded = decodeSegment(part) ?: return null
@@ -35,7 +59,7 @@ internal data class GithubMarkdownSource(
                 "",
                 "." -> Unit
                 ".." -> {
-                    if (parts.size <= 4) return null
+                    if (parts.size <= floor) return null
                     parts.removeAt(parts.lastIndex)
                 }
                 else -> {
@@ -59,14 +83,28 @@ private val repoPattern = Regex("[A-Za-z0-9_.-]{1,100}")
 private val markdownSuffixes = setOf("md", "markdown", "mdown", "mkd", "mkdn")
 
 /** Extract a supported public URL from pasted or Android-shared text; never fetch its query. */
-internal fun githubSource(text: String): GithubMarkdownSource? {
+internal fun githubSource(text: String): GithubMarkdownSource? = githubReaderTarget(text)?.source
+
+internal data class GithubReaderTarget(val source: GithubMarkdownSource, val fragment: String?)
+
+internal fun githubReaderTarget(text: String): GithubReaderTarget? {
     if (text.length > 16_384) return null
     return sharedLink
         .findAll(text)
         .mapNotNull { match ->
-            val candidate = match.value
-            parseGithubUrl(candidate)
-                ?: parseGithubUrl(candidate.trimEnd('.', ',', ';', ')', ']', '}'))
+            val original = match.value
+            val candidate =
+                original.takeIf { parseGithubUrl(it) != null }
+                    ?: original.trimEnd('.', ',', ';', ')', ']', '}')
+            val source = parseGithubUrl(candidate) ?: return@mapNotNull null
+            val fragment =
+                candidate
+                    .substringAfter('#', "")
+                    .trimEnd(')', ']', '}')
+                    .takeIf { it.isNotEmpty() }
+                    ?.let(::decodeSegment)
+                    ?.takeIf { it.length <= 512 && it.none { c -> c.code < 32 || c.code == 127 } }
+            GithubReaderTarget(source, fragment)
         }
         .firstOrNull()
 }
@@ -162,7 +200,7 @@ internal fun validMarkdown(value: String): Boolean =
         '\u0000' !in value &&
         value.encodeToByteArray().size <= MAX_MARKDOWN_BYTES
 
-internal fun decodeMarkdown(response: ReaderHttpResponse): String {
+private fun requireReaderStatus(response: ReaderHttpResponse) {
     when (response.status) {
         200 -> Unit
         404 -> error("Markdown not found, or the repository is private.")
@@ -172,10 +210,71 @@ internal fun decodeMarkdown(response: ReaderHttpResponse): String {
             error("GitHub redirected the request. Open the current public file URL instead.")
         else -> error("GitHub returned HTTP ${response.status}. Try again later.")
     }
+}
+
+internal fun decodeMarkdown(response: ReaderHttpResponse): String {
+    requireReaderStatus(response)
     require(response.body.size <= MAX_MARKDOWN_BYTES) { "Markdown exceeds the 192 KiB limit." }
     val text = response.body.decodeToString(throwOnInvalidSequence = true).removePrefix("\uFEFF")
     require(validMarkdown(text)) { "Markdown exceeds the text limit or is not UTF-8 text." }
     return text
+}
+
+private fun readmeProvenance(
+    source: GithubMarkdownSource,
+    htmlUrl: String,
+    path: String,
+): GithubMarkdownSource {
+    require(source.fetchUrl.startsWith("https://api.github.com/repos/"))
+    require(path.length <= 4096 && path.split('/').all(::validSegment))
+    require(
+        '?' !in htmlUrl &&
+            '#' !in htmlUrl &&
+            htmlUrl.startsWith("https://github.com/", ignoreCase = true),
+    )
+    val blob = parseGithubUrl(htmlUrl)?.url ?: error("Invalid README blob address.")
+    val prefix = "${source.url}/blob/"
+    val suffix = "/" + path.split('/').joinToString("/") { encodeSegment(it) }
+    require(
+        blob.startsWith(prefix) &&
+            blob.endsWith(suffix) &&
+            blob.removeSuffix(suffix).length > prefix.length,
+    ) {
+        "README provenance does not match its repository or path."
+    }
+    return source.copy(resolvedBlobUrl = blob, resolvedPath = path)
+}
+
+internal fun decodeGithubResponse(
+    source: GithubMarkdownSource,
+    response: ReaderHttpResponse,
+): Pair<GithubMarkdownSource, String> {
+    if (!source.fetchUrl.startsWith("https://api.github.com/repos/"))
+        return source to decodeMarkdown(response)
+    requireReaderStatus(response)
+    require(response.body.size <= MAX_README_RESPONSE_BYTES) {
+        "README metadata exceeds the response limit."
+    }
+    val root =
+        Json.parseToJsonElement(response.body.decodeToString(throwOnInvalidSequence = true))
+            .jsonObject
+    require(root["encoding"]?.jsonPrimitive?.content == "base64") {
+        "Unsupported README content encoding."
+    }
+    require(root["type"]?.jsonPrimitive?.content == "file") { "Invalid README file metadata." }
+    val content =
+        root.getValue("content").jsonPrimitive.content.filterNot { it == '\n' || it == '\r' }
+    require(content.length <= ((MAX_MARKDOWN_BYTES + 2) / 3) * 4) {
+        "Markdown exceeds the 192 KiB limit."
+    }
+    val bytes = Base64.decode(content)
+    val provenanced =
+        readmeProvenance(
+            source,
+            root.getValue("html_url").jsonPrimitive.content,
+            root.getValue("path").jsonPrimitive.content,
+        )
+    return provenanced to decodeMarkdown(ReaderHttpResponse(200, bytes))
 }
 
 /** Original is never mutated by editing; a null draft follows the latest fetched original. */
@@ -226,7 +325,8 @@ internal data class ReaderLibrary(
 
     fun snapshot(source: GithubMarkdownSource, content: String): ReaderLibrary =
         put(
-            find(source)?.refresh(content) ?: ReaderDocument(source, original = content),
+            find(source)?.refresh(content)?.copy(source = source)
+                ?: ReaderDocument(source, original = content),
             activate = true,
         )
 }
@@ -248,6 +348,10 @@ internal fun encodeLibrary(library: ReaderLibrary): String {
             JsonObject(
                 buildMap {
                     put("url", JsonPrimitive(document.source.url))
+                    document.source.resolvedBlobUrl?.let {
+                        put("resolvedBlobUrl", JsonPrimitive(it))
+                    }
+                    document.source.resolvedPath?.let { put("resolvedPath", JsonPrimitive(it)) }
                     put("title", JsonPrimitive(document.title))
                     put("original", JsonPrimitive(document.original))
                     put("bookmarked", JsonPrimitive(document.bookmarked))
@@ -281,8 +385,13 @@ internal fun decodeLibrary(value: String): ReaderLibrary {
     val documents = entries.map { entry ->
         val obj = entry.jsonObject
         val url = obj.getValue("url").jsonPrimitive.content
-        val source =
+        val canonical =
             githubSource(url)?.takeIf { it.url == url } ?: error("Invalid saved GitHub address.")
+        val blob = obj["resolvedBlobUrl"]?.jsonPrimitive?.contentOrNull
+        val path = obj["resolvedPath"]?.jsonPrimitive?.contentOrNull
+        require((blob == null) == (path == null)) { "Incomplete README provenance." }
+        val source =
+            if (blob != null && path != null) readmeProvenance(canonical, blob, path) else canonical
         ReaderDocument(
             source = source,
             title = obj.getValue("title").jsonPrimitive.content,

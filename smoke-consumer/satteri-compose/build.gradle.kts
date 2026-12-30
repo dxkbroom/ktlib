@@ -10,7 +10,7 @@ kotlin {
         dependencies {
             implementation(kotlin("test"))
             implementation("de.infix.testBalloon:testBalloon-framework-core:1.2.1")
-            implementation("io.github.dxkbroom:satteri-compose:0.2.0")
+            implementation("io.github.dxkbroom:satteri-compose:0.3.0")
             implementation("org.jetbrains.compose.material3:material3:1.11.0-alpha07")
         }
     }

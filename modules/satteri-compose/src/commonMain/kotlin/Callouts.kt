@@ -5,7 +5,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -28,15 +31,15 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 /** Folding marker semantics taken from Obsidian's callout syntax. */
-public enum class CalloutFold {
+enum class CalloutFold {
     AlwaysOpen,
     InitiallyOpen,
     InitiallyClosed,
 }
 
 /** Type identifier (including custom names), display title, and folding mode. */
-public data class CalloutInfo(val type: String, val title: String, val fold: CalloutFold) {
-    public val styleType: String
+data class CalloutInfo(val type: String, val title: String, val fold: CalloutFold) {
+    val styleType: String
         get() =
             when (type.lowercase()) {
                 "abstract",
@@ -73,7 +76,7 @@ private const val dataKey = "ktlib.callout"
 private val marker = Regex("^\\[!([A-Za-z][A-Za-z0-9_-]*)\\]([+-])?[ \\t]*")
 
 /** Read only typed metadata produced by the plugin or explicitly constructed by the caller. */
-public fun calloutInfo(node: MdBlockQuote): CalloutInfo? {
+fun calloutInfo(node: MdBlockQuote): CalloutInfo? {
     val data = node.metadata.data?.get(dataKey) as? JsonObject ?: return null
     fun string(name: String): String? =
         (data[name] as? JsonPrimitive)?.takeIf { it.isString }?.content
@@ -84,7 +87,7 @@ public fun calloutInfo(node: MdBlockQuote): CalloutInfo? {
 }
 
 /** Typed MDAST plugin: recognizes a literal marker on the first line of an actual blockquote. */
-public fun obsidianCallouts(): MdastPlugin =
+fun obsidianCallouts(): MdastPlugin =
     defineMdastPlugin("ktlib-obsidian-callouts") {
         blockQuote { node, context ->
             val transformed = transformCallout(node) ?: return@blockQuote
@@ -180,7 +183,7 @@ internal fun transformCallout(node: MdBlockQuote): MdBlockQuote? {
 
 /** Native themed card with an accessible fold control. The body stays native Compose UI. */
 @Composable
-public fun CalloutCard(
+fun CalloutCard(
     info: CalloutInfo,
     modifier: Modifier = Modifier,
     navigation: HeadingNavigationState? = null,
@@ -226,17 +229,32 @@ public fun CalloutCard(
                         .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" }
                 else Modifier
             Row(
-                header.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                header
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                Icon(
+                    SatteriIcons.callout(info.styleType),
+                    contentDescription = "${info.type} callout",
+                    tint = foreground,
+                    modifier = Modifier.size(20.dp),
+                )
                 Text(
                     info.title,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f),
                 )
-                if (foldable) Text(if (expanded) "-" else "+")
+                if (foldable)
+                    Icon(
+                        if (expanded) SatteriIcons.collapse else SatteriIcons.expand,
+                        contentDescription = null,
+                        tint = foreground,
+                        modifier = Modifier.size(20.dp),
+                    )
             }
             if (expanded)
                 Column(

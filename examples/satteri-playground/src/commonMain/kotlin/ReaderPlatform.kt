@@ -4,7 +4,9 @@ import androidx.compose.runtime.Composable
 
 internal data class ReaderHttpResponse(val status: Int, val body: ByteArray)
 
-internal interface ReaderPlatform {
+internal interface ReaderPlatform : AutoCloseable {
+    override fun close()
+
     suspend fun fetch(url: String, maxBytes: Int): ReaderHttpResponse
 
     suspend fun readLibrary(): String?
@@ -15,9 +17,9 @@ internal interface ReaderPlatform {
 @Composable internal expect fun rememberReaderPlatform(): ReaderPlatform
 
 internal const val readerLibraryMaxBytes = MAX_LIBRARY_BYTES
-internal const val readerMaximumResponseBytes = MAX_MARKDOWN_BYTES
+internal const val readerMaximumResponseBytes = MAX_README_RESPONSE_BYTES
 internal const val readerLibraryKey = "ktlib.satteri-playground.github-reader.v1"
-internal const val readerUserAgent = "Satteri-Playground/0.3"
+internal const val readerUserAgent = "Satteri-Playground/0.4"
 
 private val ownerPattern = Regex("[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})")
 private val repositoryPattern = Regex("[A-Za-z0-9_.-]{1,100}")
@@ -64,11 +66,14 @@ internal fun requireReaderUrl(url: String) {
 }
 
 internal fun readerAccept(url: String): String =
-    if (url.startsWith("https://api.github.com/repos/")) "application/vnd.github.raw+json"
+    if (url.startsWith("https://api.github.com/repos/")) "application/vnd.github+json"
     else "text/plain, */*;q=0.1"
 
-internal fun requireReaderMaxBytes(maxBytes: Int) {
-    require(maxBytes in 1..readerMaximumResponseBytes) { "Invalid GitHub response byte limit" }
+internal fun requireReaderMaxBytes(maxBytes: Int, url: String) {
+    val limit =
+        if (url.startsWith("https://api.github.com/repos/")) MAX_README_RESPONSE_BYTES
+        else MAX_MARKDOWN_BYTES
+    require(maxBytes in 1..limit) { "Invalid GitHub response byte limit" }
 }
 
 internal fun boundedReaderLibrary(value: String): ByteArray =

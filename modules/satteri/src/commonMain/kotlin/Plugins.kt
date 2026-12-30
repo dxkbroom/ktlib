@@ -351,7 +351,7 @@ internal constructor(
     internal val visitors: List<Visitor>,
     internal val before: Visitor?,
     internal val after: Visitor?,
-    public val position: Boolean,
+    val position: Boolean,
 )
 
 /** Named HAST plugin with before, visitor and after phases. */
@@ -361,7 +361,7 @@ internal constructor(
     internal val visitors: List<Visitor>,
     internal val before: Visitor?,
     internal val after: Visitor?,
-    public val position: Boolean,
+    val position: Boolean,
 )
 
 class MdastPluginBuilder internal constructor() {

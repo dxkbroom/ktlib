@@ -8,6 +8,7 @@ kotlin {
     sourceSets.named("main") {
         dependencies {
             compileOnly(libs.detekt.api)
+            compileOnly(libs.kotlin.compiler.embeddable)
         }
     }
     sourceSets.named("test") {

@@ -14,7 +14,7 @@ with the same name are permitted. JUnit Platform remains a runtime used by
 TestBalloon, which is not a violation. The Jupiter API appears only as a
 fixture classpath dependency to resolve actual banned symbols.
 
-Both rules implement `RequiresAnalysisApi`, so run `semanticLint` for actual
+These semantic rules implement `RequiresAnalysisApi`, so run `semanticLint` for actual
 compilation-aware main and test analysis. `syntaxLint` is a separate plain
 source check and cannot enforce semantic-only rules. Rule tests use ordinary
 TestBalloon test bodies with a native `detektFixture().asParameterForEach`
@@ -39,3 +39,6 @@ TestBalloon Detekt fixture's syntax-only parser entry point.
 ## Gradle integration test
 
 Run `./gradlew :tooling:lint-fixtures:verifySemanticLint` to load the plugin JAR through ServiceLoader and compare Checkstyle findings against the expected rule IDs and lines. Both missing and unexpected findings fail the check.
+
+
+`NoRedundantPublic` detects explicit default public modifiers, including objects, type aliases, constructors and constructor properties. For overrides it checks K2-resolved inherited visibility: an explicit public modifier widening a protected or internal declaration is significant. Explicit API mode is exempt.

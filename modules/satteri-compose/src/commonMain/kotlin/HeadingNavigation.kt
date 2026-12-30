@@ -1,5 +1,6 @@
 package io.github.dxkbroom.satteri.compose
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -9,7 +10,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -18,16 +21,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.dxkbroom.satteri.*
+import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
 /** One actual heading and its document-scoped anchor; path holds native AST child indexes. */
-public data class HeadingEntry(
+data class HeadingEntry(
     val id: String,
     val title: String,
     val depth: Int,
@@ -36,26 +43,26 @@ public data class HeadingEntry(
 )
 
 /** Source-order inventory, including headings inside quotes, lists, and directives. */
-public class HeadingOutline
+class HeadingOutline
 private constructor(
     private val root: MdRoot,
-    public val entries: List<HeadingEntry>,
+    val entries: List<HeadingEntry>,
 ) {
     internal fun matches(document: MdRoot): Boolean = root === document
 
-    public fun entryFor(heading: MdHeading): HeadingEntry? = entries.firstOrNull {
+    fun entryFor(heading: MdHeading): HeadingEntry? = entries.firstOrNull {
         it.heading === heading
     }
 
     /** Resolve only same-document fragment links, never full URLs containing a fragment. */
-    public fun resolveFragment(url: String): HeadingEntry? {
+    fun resolveFragment(url: String): HeadingEntry? {
         if (!url.startsWith("#")) return null
         val fragment = decodeFragment(url.drop(1)) ?: return null
         return entries.firstOrNull { it.id == fragment }
     }
 
-    public companion object {
-        public fun from(root: MdRoot): HeadingOutline {
+    companion object {
+        fun from(root: MdRoot): HeadingOutline {
             val used = mutableSetOf<String>()
             val entries = mutableListOf<HeadingEntry>()
             fun visit(node: MdNode, path: List<Int>) {
@@ -115,7 +122,7 @@ private fun decodeFragment(value: String): String? = runCatching {
     .getOrNull()
 
 /** Locale-independent, Unicode-friendly anchor slug. A non-letter/digit run is one separator. */
-public fun headingSlug(title: String): String = buildString {
+fun headingSlug(title: String): String = buildString {
     var separator = false
     for (char in title.lowercase()) {
         when {
@@ -184,19 +191,76 @@ internal fun inlinePlainText(nodes: List<MdInline>): String = buildString {
 /**
  * Document-scoped relocation controller. A scrollable Compose parent supplies actual positioning.
  */
-public class HeadingNavigationState internal constructor(public val outline: HeadingOutline) {
+class HeadingNavigationState internal constructor(val outline: HeadingOutline) {
     private val requesters = mutableMapOf<String, BringIntoViewRequester>()
     private val revealers = mutableMapOf<String, MutableList<() -> Unit>>()
-    public var selectedId: String? by mutableStateOf(null)
+    var selectedId: String? by mutableStateOf(null)
         private set
 
+    private val headingPositions = mutableStateMapOf<String, Float>()
+    private var viewportTop by mutableStateOf<Float?>(null)
+    private var viewportScroll by mutableStateOf<ScrollState?>(null)
+    private var readingOffsetPx by mutableStateOf(0f)
+    private var clearancePx by mutableStateOf(0f)
+
+    /** Heading at the viewport reading line, independent of explicit navigation selection. */
+    val activeHeadingId: String? by derivedStateOf {
+        val scroll = viewportScroll
+        val atEnd =
+            scroll != null &&
+                scroll.maxValue in 1 until Int.MAX_VALUE &&
+                scroll.value >= scroll.maxValue
+        activeHeading(
+            outline.entries.map { it.id },
+            headingPositions,
+            viewportTop,
+            atEnd,
+            readingOffsetPx,
+        )
+    }
+
+    /**
+     * Attach to the scroll viewport before verticalScroll, not the document content. Supplying its
+     * same ScrollState allows exact top alignment rather than merely revealing a heading.
+     */
+    @Composable
+    fun viewport(
+        scrollState: ScrollState? = null,
+        readingLineOffset: Dp = 17.dp,
+        headingClearance: Dp = 14.dp,
+    ): Modifier {
+        val density = LocalDensity.current
+        val reading = with(density) { readingLineOffset.toPx() }
+        val clearance = with(density) { headingClearance.toPx() }
+        return Modifier.onGloballyPositioned {
+            viewportTop = it.positionInRoot().y
+            viewportScroll = scrollState
+            readingOffsetPx = reading.coerceAtLeast(0f)
+            clearancePx = clearance.coerceAtLeast(0f)
+        }
+    }
+
     /** Scroll to a placed heading. Return false for unknown or not-yet-composed anchors. */
-    public suspend fun navigateTo(id: String): Boolean {
+    suspend fun navigateTo(id: String): Boolean {
         val key = if (id.startsWith("#")) outline.resolveFragment(id)?.id ?: return false else id
         if (outline.entries.none { it.id == key }) return false
         repeat(8) {
             requesters[key]?.let {
-                it.bringIntoView()
+                val scroll = viewportScroll
+                val target = headingPositions[key]
+                val top = viewportTop
+                if (
+                    scroll != null &&
+                        target != null &&
+                        top != null &&
+                        scroll.maxValue != Int.MAX_VALUE
+                ) {
+                    val offset =
+                        scrollTarget(scroll.value, scroll.maxValue, target, top, clearancePx)
+                    scroll.animateScrollTo(offset)
+                } else {
+                    it.bringIntoView()
+                }
                 selectedId = key
                 return true
             }
@@ -210,7 +274,7 @@ public class HeadingNavigationState internal constructor(public val outline: Hea
 
     /** Attach via SatteriMarkdown's nodeModifier; non-heading nodes are unchanged. */
     @Composable
-    public fun anchor(node: MdNode): Modifier {
+    fun anchor(node: MdNode): Modifier {
         val heading = node as? MdHeading ?: return Modifier
         val entry = outline.entryFor(heading) ?: return Modifier
         return anchor(entry)
@@ -220,28 +284,38 @@ public class HeadingNavigationState internal constructor(public val outline: Hea
      * Exact entry overload for renderers that render the same heading instance at multiple paths.
      */
     @Composable
-    public fun anchor(entry: HeadingEntry): Modifier {
+    fun anchor(entry: HeadingEntry): Modifier {
         val requester = remember(this, entry.id) { BringIntoViewRequester() }
         DisposableEffect(this, entry.id, requester) {
             onDispose {
-                if (requesters[entry.id] === requester) requesters.remove(entry.id)
+                if (requesters[entry.id] === requester) {
+                    requesters.remove(entry.id)
+                    headingPositions.remove(entry.id)
+                }
             }
         }
         return Modifier.bringIntoViewRequester(requester).onGloballyPositioned {
             requesters[entry.id] = requester
+            headingPositions[entry.id] = it.positionInRoot().y
         }
     }
 
     /** Known local fragments are relocated. Other safe links go to the host callback. */
     @Composable
-    public fun linkHandler(onExternalLink: ((String) -> Unit)? = null): (String) -> Unit {
+    fun linkHandler(
+        onExternalLink: ((String) -> Unit)? = null,
+        onNavigate: ((HeadingEntry) -> Unit)? = null,
+    ): (String) -> Unit {
         val scope = rememberCoroutineScope()
         val external by rememberUpdatedState(onExternalLink)
+        val navigated by rememberUpdatedState(onNavigate)
         return remember(this, scope) {
             { url ->
                 val entry = outline.resolveFragment(url)
                 if (entry != null) {
-                    scope.launch { navigateTo(entry.id) }
+                    scope.launch {
+                        if (navigateTo(entry.id)) navigated?.invoke(entry)
+                    }
                 } else if (isSafeLink(url)) {
                     external?.invoke(url)
                 }
@@ -276,13 +350,41 @@ public class HeadingNavigationState internal constructor(public val outline: Hea
     }
 }
 
+/** Source-order selection over placed heading positions; folded/unplaced entries do not win. */
+internal fun activeHeading(
+    ids: List<String>,
+    positions: Map<String, Float>,
+    viewportTop: Float?,
+    atEnd: Boolean = false,
+    readingOffset: Float = 1f,
+): String? {
+    val placed = ids.filter { positions[it]?.isFinite() == true }
+    if (placed.isEmpty()) return null
+    if (atEnd) return placed.last()
+    if (viewportTop == null || !viewportTop.isFinite()) return placed.first()
+    return placed.lastOrNull {
+        positions.getValue(it) <= viewportTop + readingOffset.coerceAtLeast(0f)
+    } ?: placed.first()
+}
+
+internal fun scrollTarget(
+    value: Int,
+    maxValue: Int,
+    headingY: Float,
+    viewportY: Float,
+    clearance: Float = 0f,
+): Int =
+    (value.toDouble() + headingY - viewportY - clearance.coerceAtLeast(0f))
+        .coerceIn(0.0, maxValue.coerceAtLeast(0).toDouble())
+        .roundToInt()
+
 @Composable
-public fun rememberHeadingNavigationState(outline: HeadingOutline): HeadingNavigationState =
+fun rememberHeadingNavigationState(outline: HeadingOutline): HeadingNavigationState =
     remember(outline) { HeadingNavigationState(outline) }
 
 /** Accessible native navigation list; depth controls indentation rather than hit area. */
 @Composable
-public fun HeadingToc(
+fun HeadingToc(
     outline: HeadingOutline,
     navigation: HeadingNavigationState,
     modifier: Modifier = Modifier,

@@ -7,13 +7,13 @@ group = "io.github.dxkbroom.examples"
 
 android {
     namespace = "io.github.dxkbroom.examples.satteri.playground"
-    compileSdk = 36
+    compileSdk = 37
     defaultConfig {
         applicationId = "io.github.dxkbroom.examples.satteri.playground"
         minSdk = 28
         targetSdk = 36
-        versionCode = 4
-        versionName = "0.3.0"
+        versionCode = 5
+        versionName = "0.4.0"
         ndk { abiFilters += "arm64-v8a" }
     }
     providers.gradleProperty("playgroundDebugKeystore").orNull?.let { keystore ->

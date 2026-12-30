@@ -7,7 +7,7 @@ plugins {
     `maven-publish`
 }
 
-version = "0.2.0"
+version = "0.3.0"
 
 kotlin {
     jvmToolchain(17)
@@ -36,7 +36,7 @@ kotlin {
             api(project(":modules:satteri"))
             api(libs.compose.mp.runtime)
             api(libs.compose.mp.ui)
-            implementation(libs.compose.mp.foundation)
+            api(libs.compose.mp.foundation)
             implementation(libs.compose.mp.material3)
         }
     }

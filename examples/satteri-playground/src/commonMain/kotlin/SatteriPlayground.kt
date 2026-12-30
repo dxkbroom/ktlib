@@ -1,6 +1,8 @@
 package io.github.dxkbroom.examples.satteri.playground
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -14,6 +16,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -23,6 +26,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.first
@@ -33,6 +37,7 @@ fun SatteriPlayground(
     sharedUrl: String? = null,
     onSharedUrlConsumed: () -> Unit = {},
     readerState: PlaygroundReaderState? = null,
+    backHandler: @Composable (Boolean, () -> Unit) -> Unit = { _, _ -> },
 ) {
     val colors = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()
     MaterialTheme(colorScheme = colors) {
@@ -41,6 +46,7 @@ fun SatteriPlayground(
             val controller = state.controller
             var preferredReaderMode by rememberSaveable { mutableStateOf<Boolean?>(null) }
             val readerMode = preferredReaderMode ?: false
+            backHandler(readerMode && controller.canGoBack) { controller.back() }
             var preferredLibraryPage by rememberSaveable { mutableStateOf<Boolean?>(null) }
             val pages = rememberSaveableStateHolder()
             LaunchedEffect(state) { state.start(preferredLibraryPage) }
@@ -55,9 +61,7 @@ fun SatteriPlayground(
                 if (sharedUrl != null && controller.ready) {
                     preferredReaderMode = true
                     val source = githubSource(sharedUrl)
-                    val request =
-                        controller.pending?.takeIf { it.source == source }
-                            ?: controller.open(sharedUrl)
+                    val request = controller.open(sharedUrl)
                     if (request != null) snapshotFlow { controller.pending }.first { it != request }
                     if (
                         source != null &&
@@ -101,9 +105,16 @@ internal fun MenuButton(
     expanded: Boolean,
     onClick: () -> Unit,
     enabled: Boolean = true,
+    icon: PlaygroundIcon? = null,
 ) {
     TextButton(onClick = onClick, enabled = enabled) {
-        Text(label, style = MaterialTheme.typography.labelLarge)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            icon?.let { ActionIcon(it, Modifier.size(18.dp)) }
+            Text(label, style = MaterialTheme.typography.labelLarge)
+        }
         ExposedDropdownMenuDefaults.TrailingIcon(
             expanded = expanded,
             modifier = Modifier.size(18.dp),
@@ -115,5 +126,9 @@ internal fun MenuButton(
 private fun rememberDefaultReaderState(): PlaygroundReaderState {
     val platform = rememberReaderPlatform()
     val scope = rememberCoroutineScope()
-    return remember(platform, scope) { PlaygroundReaderState(platform, scope) }
+    val state = remember(platform, scope) { PlaygroundReaderState(platform, scope) }
+    DisposableEffect(state) {
+        onDispose { state.close() }
+    }
+    return state
 }

@@ -77,7 +77,8 @@ val verifySemanticLint =
                     }
                     .sortedWith(compareBy({ it.first }, { it.second }))
             check(
-                expected.map { it.second }.toSet() == setOf("NoImplicitStdout", "NoJupiterTest") &&
+                expected.map { it.second }.toSet() ==
+                    setOf("NoImplicitStdout", "NoJupiterTest", "NoRedundantPublic") &&
                     actual == expected,
             ) {
                 "Semantic lint fixture expected findings on $expected, received $actual"

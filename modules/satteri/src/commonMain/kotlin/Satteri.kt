@@ -7,12 +7,12 @@ import io.github.dxkbroom.satteri.internal.ParseFlags
 import io.github.dxkbroom.satteri.internal.nativeBinding
 
 /** Reusable Markdown processor backed by upstream Rust Satteri arenas. */
-public class Satteri
+class Satteri
 internal constructor(
     configure: Configuration.() -> Unit,
     private val binding: ArenaBinding,
 ) {
-    public constructor(configure: Configuration.() -> Unit = {}) : this(configure, nativeBinding)
+    constructor(configure: Configuration.() -> Unit = {}) : this(configure, nativeBinding)
 
     private val configuration = Configuration().apply(configure)
     private val flags = configuration.parserOptions.flags
@@ -20,25 +20,25 @@ internal constructor(
     private val mdastPlugins = configuration.mdastPlugins.toList()
     private val hastPlugins = configuration.hastPlugins.toList()
 
-    public class Configuration {
+    class Configuration {
         internal val parserOptions = ParserOptions()
         internal val conversionOptions = ConversionOptions()
         internal val mdastPlugins = mutableListOf<MdastPlugin>()
         internal val hastPlugins = mutableListOf<HastPlugin>()
 
-        public fun parser(configure: ParserOptions.() -> Unit) {
+        fun parser(configure: ParserOptions.() -> Unit) {
             parserOptions.apply(configure)
         }
 
-        public fun conversion(configure: ConversionOptions.() -> Unit) {
+        fun conversion(configure: ConversionOptions.() -> Unit) {
             conversionOptions.apply(configure)
         }
 
-        public fun mdast(plugin: MdastPlugin) {
+        fun mdast(plugin: MdastPlugin) {
             mdastPlugins.add(plugin)
         }
 
-        public fun hast(plugin: HastPlugin) {
+        fun hast(plugin: HastPlugin) {
             hastPlugins.add(plugin)
         }
     }
@@ -85,15 +85,15 @@ internal constructor(
             }
         }
 
-    public fun parse(source: String): MdRoot = withMdast(source) { it.mdast() }
+    fun parse(source: String): MdRoot = withMdast(source) { it.mdast() }
 
-    public fun markdownToMdast(source: String): MdRoot =
+    fun markdownToMdast(source: String): MdRoot =
         withMdast(source, trackedFlags(true, false)) {
             it.applyPlugins(mdastPlugins, DocumentContext(source.removePrefix("\uFEFF")))
             it.mdast()
         }
 
-    public fun markdownToHast(source: String): HastRoot {
+    fun markdownToHast(source: String): HastRoot {
         val document = DocumentContext(source.removePrefix("\uFEFF"))
         return withHast(source, document) {
             it.applyPlugins(hastPlugins, document)
@@ -101,11 +101,11 @@ internal constructor(
         }
     }
 
-    public fun markdownToHtml(source: String): String =
+    fun markdownToHtml(source: String): String =
         render(source, DocumentContext(source.removePrefix("\uFEFF")))
 
     /** Compile once, returning HTML, extracted frontmatter, shared data and visitor reports. */
-    public fun compile(
+    fun compile(
         source: String,
         fileURL: String? = null,
         data: Map<String, Any?> = emptyMap(),
@@ -147,16 +147,16 @@ internal constructor(
         }
     }
 
-    public companion object {
+    companion object {
         private const val MAX_SOURCE_LENGTH = 1024 * 1024
-        public val Default: Satteri = Satteri()
+        val Default: Satteri = Satteri()
     }
 }
 
-public fun markdownToMdast(source: String): MdRoot = Satteri.Default.markdownToMdast(source)
+fun markdownToMdast(source: String): MdRoot = Satteri.Default.markdownToMdast(source)
 
-public fun markdownToHast(source: String): HastRoot = Satteri.Default.markdownToHast(source)
+fun markdownToHast(source: String): HastRoot = Satteri.Default.markdownToHast(source)
 
-public fun markdownToHtml(source: String): String = Satteri.Default.markdownToHtml(source)
+fun markdownToHtml(source: String): String = Satteri.Default.markdownToHtml(source)
 
-public fun hastToHtml(root: HastRoot): String = renderHtml(root)
+fun hastToHtml(root: HastRoot): String = renderHtml(root)

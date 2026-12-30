@@ -21,66 +21,66 @@ import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
 import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
 
-public class RustKmpPlugin : Plugin<Project> {
+class RustKmpPlugin : Plugin<Project> {
     override fun apply(project: Project) {
         project.extensions.create("rust", RustKmpExtension::class.java, project)
     }
 }
 
-public abstract class CargoLane {
-    public abstract val features: SetProperty<String>
-    public abstract val noDefaultFeatures: Property<Boolean>
-    public abstract val environment: MapProperty<String, String>
+abstract class CargoLane {
+    abstract val features: SetProperty<String>
+    abstract val noDefaultFeatures: Property<Boolean>
+    abstract val environment: MapProperty<String, String>
 }
 
-public abstract class JvmRustLane : CargoLane() {
-    public abstract val target: Property<RustTarget>
-    public abstract val resourcePrefix: Property<String>
+abstract class JvmRustLane : CargoLane() {
+    abstract val target: Property<RustTarget>
+    abstract val resourcePrefix: Property<String>
 }
 
-public abstract class AndroidRustLane : CargoLane() {
-    public abstract val abis: SetProperty<AndroidAbi>
-    public abstract val minSdk: Property<Int>
-    public abstract val ndkDirectory: DirectoryProperty
-    public abstract val hostTestJni: Property<Boolean>
+abstract class AndroidRustLane : CargoLane() {
+    abstract val abis: SetProperty<AndroidAbi>
+    abstract val minSdk: Property<Int>
+    abstract val ndkDirectory: DirectoryProperty
+    abstract val hostTestJni: Property<Boolean>
 }
 
-public abstract class NativeRustLane : CargoLane() {
-    public abstract val cinteropName: Property<String>
-    public abstract val definitionFile: RegularFileProperty
-    public abstract val includeDirectories: ConfigurableFileCollection
-    public abstract val bindingsSource: ConfigurableFileCollection
+abstract class NativeRustLane : CargoLane() {
+    abstract val cinteropName: Property<String>
+    abstract val definitionFile: RegularFileProperty
+    abstract val includeDirectories: ConfigurableFileCollection
+    abstract val bindingsSource: ConfigurableFileCollection
     /** Override a Kotlin target name's default native Rust triple. */
-    public abstract val targetOverrides: MapProperty<String, RustTarget>
+    abstract val targetOverrides: MapProperty<String, RustTarget>
 }
 
-public abstract class WebRustLane : CargoLane() {
-    public abstract val target: Property<RustTarget>
+abstract class WebRustLane : CargoLane() {
+    abstract val target: Property<RustTarget>
 }
 
-public class RustArtifacts internal constructor(objects: ObjectFactory) {
+class RustArtifacts internal constructor(objects: ObjectFactory) {
     internal val jvm = objects.fileProperty()
     internal val web = objects.fileProperty()
-    public val jvmLibrary: Provider<RegularFile>
+    val jvmLibrary: Provider<RegularFile>
         get() = jvm
 
-    public val webWasm: Provider<RegularFile>
+    val webWasm: Provider<RegularFile>
         get() = web
 }
 
-public abstract class RustKmpExtension @Inject constructor(private val project: Project) {
-    public abstract val crateDirectory: DirectoryProperty
-    public abstract val libraryName: Property<String>
-    public abstract val cargoExecutable: Property<String>
-    public abstract val profile: Property<CargoProfile>
-    public abstract val locked: Property<Boolean>
-    public abstract val features: SetProperty<String>
-    public abstract val noDefaultFeatures: Property<Boolean>
-    public abstract val environment: MapProperty<String, String>
-    public abstract val additionalInputs: ConfigurableFileCollection
-    public abstract val toolchainFingerprint: Property<String>
+abstract class RustKmpExtension @Inject constructor(private val project: Project) {
+    abstract val crateDirectory: DirectoryProperty
+    abstract val libraryName: Property<String>
+    abstract val cargoExecutable: Property<String>
+    abstract val profile: Property<CargoProfile>
+    abstract val locked: Property<Boolean>
+    abstract val features: SetProperty<String>
+    abstract val noDefaultFeatures: Property<Boolean>
+    abstract val environment: MapProperty<String, String>
+    abstract val additionalInputs: ConfigurableFileCollection
+    abstract val toolchainFingerprint: Property<String>
 
-    public val artifacts: RustArtifacts = RustArtifacts(project.objects)
+    val artifacts: RustArtifacts = RustArtifacts(project.objects)
     private var jvmTask: TaskProvider<CargoBuild>? = null
     private var androidConfigured = false
     private var nativeConfigured = false
@@ -114,7 +114,7 @@ public abstract class RustKmpExtension @Inject constructor(private val project: 
             action.execute(it)
         }
 
-    public fun jvm(action: Action<JvmRustLane>) {
+    fun jvm(action: Action<JvmRustLane>) {
         check(jvmTask == null) { "Configure rust.jvm only once" }
         requireKmp().also { kmp ->
             require(kmp.targets.any { it.platformType == KotlinPlatformType.jvm }) {
@@ -182,7 +182,7 @@ public abstract class RustKmpExtension @Inject constructor(private val project: 
         }
     }
 
-    public fun android(action: Action<AndroidRustLane>) {
+    fun android(action: Action<AndroidRustLane>) {
         check(!androidConfigured) { "Configure rust.android only once" }
         androidConfigured = true
         requireKmp()
@@ -252,7 +252,7 @@ public abstract class RustKmpExtension @Inject constructor(private val project: 
         }
     }
 
-    public fun native(action: Action<NativeRustLane>) {
+    fun native(action: Action<NativeRustLane>) {
         check(!nativeConfigured) { "Configure rust.native only once" }
         nativeConfigured = true
         require(requireKmp().targets.withType(KotlinNativeTarget::class.java).isNotEmpty()) {
@@ -320,7 +320,7 @@ public abstract class RustKmpExtension @Inject constructor(private val project: 
         }
     }
 
-    public fun web(action: Action<WebRustLane>) {
+    fun web(action: Action<WebRustLane>) {
         check(!webConfigured) { "Configure rust.web only once" }
         webConfigured = true
         requireKmp()

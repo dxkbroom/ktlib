@@ -13,19 +13,19 @@ import org.gradle.process.CommandLineArgumentProvider
 import org.gradle.work.DisableCachingByDefault
 
 @DisableCachingByDefault(because = "The generated definition contains a target-local archive path")
-public abstract class GenerateRustDef : DefaultTask() {
+abstract class GenerateRustDef : DefaultTask() {
     @get:InputFile
     @get:PathSensitive(PathSensitivity.RELATIVE)
-    public abstract val template: RegularFileProperty
+    abstract val template: RegularFileProperty
 
     @get:InputFile
     @get:PathSensitive(PathSensitivity.ABSOLUTE)
-    public abstract val archive: RegularFileProperty
+    abstract val archive: RegularFileProperty
 
-    @get:OutputFile public abstract val outputFile: RegularFileProperty
+    @get:OutputFile abstract val outputFile: RegularFileProperty
 
     @TaskAction
-    public fun generate() {
+    fun generate() {
         val source = template.get().asFile.readText()
         val library = archive.get().asFile
         val libraries = library.parentFile.absolutePath.replace("\\", "/")
@@ -40,7 +40,6 @@ public abstract class GenerateRustDef : DefaultTask() {
     }
 }
 
-public class NativeLibraryPath(@get:Input public val path: Provider<String>) :
-    CommandLineArgumentProvider {
+class NativeLibraryPath(@get:Input val path: Provider<String>) : CommandLineArgumentProvider {
     override fun asArguments(): Iterable<String> = listOf("-Djava.library.path=${path.get()}")
 }

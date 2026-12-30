@@ -23,4 +23,4 @@ With the [development tools](CONTRIBUTING.md) installed, run the desktop app fro
 
 ## Development and releases
 
-See [Contributing](CONTRIBUTING.md) for setup, tests, lint and local Maven publication. Release notes cover [Satteri and Satteri Compose 0.2.0](docs/releases/satteri-v0.2.0.md) and [Playground 0.2.1](docs/releases/satteri-playground-v0.2.1.md).
+See [Contributing](CONTRIBUTING.md) for setup, tests, lint and local Maven publication. Release notes cover [Satteri and Satteri Compose 0.2.0](docs/releases/satteri-v0.2.0.md) and [Playground 0.2.1](docs/releases/satteri-playground-v0.2.1.md), [0.3.0](docs/releases/satteri-playground-v0.3.0.md), and [Playground 0.4.0 / Compose 0.3.0](docs/releases/satteri-playground-v0.4.0.md).
