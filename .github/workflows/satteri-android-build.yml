@@ -27,7 +27,7 @@ jobs:
           fetch-depth: 0
       - name: Verify release tag
         run: |
-          python3 scripts/ci/release_contract.py \
+          python3 scripts/ci/release_contract.py --mode auto \
             --sha "$GITHUB_SHA" --tag "$GITHUB_REF_NAME" \
             --output "$RUNNER_TEMP/release.env" \
             --notes "$RUNNER_TEMP/release-notes.md" \
@@ -43,17 +43,22 @@ jobs:
         with:
           cache-read-only: true
           dependency-graph: disabled
+      - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
+        with:
+          version: '2026.12.21'
+          install: false
+          cache: true
+        env:
+          MISE_DISABLE_TOOLS: java,node,rust
       - name: Install toolchains
         run: |
           scripts/ci/setup-android.sh
           scripts/ci/setup-rust.sh
-      - name: Build unsigned optimized ARM64 APK
+      - name: Validate exact release source and build unsigned optimized ARM64 APK
         shell: bash
         run: |
           set -euo pipefail
-          ./gradlew --console=plain --warning-mode=fail \
-            :examples:satteri-playground:androidApp:assembleRelease 2>&1 | tee "$RUNNER_TEMP/gradle-build.log"
-          python3 scripts/ci/check_build_log.py "$RUNNER_TEMP/gradle-build.log"
+          scripts/ci/full-check.sh
           mkdir -p "$RUNNER_TEMP/satteri-package"
           input=examples/satteri-playground/androidApp/build/outputs/apk/release/androidApp-release-unsigned.apk
           test -f "$input"

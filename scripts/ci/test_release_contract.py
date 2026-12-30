@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from release_contract import GRADLE, HISTORICAL_GRADLE, PREFIX, git, resolve
+from release_contract import GRADLE, HISTORICAL_GRADLE, MANUAL_PREFIX, PREFIX, git, resolve
 
 
 class ReleaseContractTest(unittest.TestCase):
@@ -97,6 +97,44 @@ class ReleaseContractTest(unittest.TestCase):
     def test_missing_tag_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "exactly one"):
             resolve(self.sha)
+
+    def test_manual_tag_requires_explicit_mode_and_matching_notes(self):
+        tag = MANUAL_PREFIX + "0.4.0"
+        path = Path(f"docs/releases/{tag}.md")
+        path.write_text("# Manual release 0.4.0\n")
+        git("add", str(path))
+        git("commit", "-qm", "manual notes")
+        sha = git("rev-parse", "HEAD")
+        git("update-ref", "refs/remotes/origin/main", sha)
+        git("tag", tag)
+        self.assertEqual(resolve(sha, tag, mode="manual")[0], tag)
+        with self.assertRaisesRegex(ValueError, "reserved"):
+            resolve(sha, tag)
+
+    def test_automatic_tag_is_rejected_by_manual_mode(self):
+        git("tag", PREFIX + "0.4.0")
+        with self.assertRaisesRegex(ValueError, "reserved"):
+            resolve(self.sha, mode="manual")
+
+    def test_manual_and_auto_tags_share_version_sequence(self):
+        git("tag", MANUAL_PREFIX + "0.4.0")
+        sha = self.commit_version("0.5.0", 5)
+        git("update-ref", "refs/remotes/origin/main", sha)
+        git("tag", PREFIX + "0.5.0")
+        with self.assertRaisesRegex(ValueError, "versionCode"):
+            resolve(sha)
+
+    def test_same_release_version_cannot_be_reused_across_modes(self):
+        git("tag", PREFIX + "0.4.0")
+        path = Path(f"docs/releases/{MANUAL_PREFIX}0.4.0.md")
+        path.write_text("# Duplicate manual release\n")
+        git("add", str(path))
+        git("commit", "-qm", "duplicate manual notes")
+        sha = git("rev-parse", "HEAD")
+        git("update-ref", "refs/remotes/origin/main", sha)
+        git("tag", MANUAL_PREFIX + "0.4.0")
+        with self.assertRaisesRegex(ValueError, "not newer"):
+            resolve(sha, mode="manual")
 
     def test_missing_notes_are_rejected(self):
         sha = self.commit_version("0.5.0", 6, notes=False)
