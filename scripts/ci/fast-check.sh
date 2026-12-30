@@ -16,7 +16,7 @@ test "$catalog_version" = "$ktfmt_version" || {
   exit 1
 }
 
-curl_options=(--proto '=https' --tlsv1.2 --fail --silent --show-error --location --connect-timeout 8 --max-time 25)
+curl_options=(--proto '=https' --tlsv1.2 --fail --silent --show-error --location --connect-timeout 10 --max-time 25 --retry 1 --retry-connrefused --retry-max-time 28)
 curl "${curl_options[@]}" \
   "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/ktfmt/$ktfmt_version/ktfmt-$ktfmt_version-with-dependencies.jar" \
   -o "$work/ktfmt.jar" &
