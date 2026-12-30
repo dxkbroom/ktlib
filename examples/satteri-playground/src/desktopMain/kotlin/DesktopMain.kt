@@ -11,6 +11,8 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import io.github.dxkbroom.examples.satteri.playground.SatteriPlayground
+import io.github.dxkbroom.examples.satteri.playground.rememberDesktopReaderPlatform
+import io.github.dxkbroom.examples.satteri.playground.rememberReaderState
 import javax.imageio.ImageIO
 
 fun main() = application {
@@ -25,6 +27,6 @@ fun main() = application {
         title = "Satteri Playground",
         state = rememberWindowState(width = 680.dp, height = 580.dp),
     ) {
-        SatteriPlayground()
+        SatteriPlayground(rememberReaderState(rememberDesktopReaderPlatform()))
     }
 }

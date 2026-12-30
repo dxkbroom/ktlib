@@ -10,7 +10,7 @@ import platform.Foundation.NSURLRequestReloadIgnoringLocalCacheData
 import platform.Foundation.NSUserDefaults
 
 @Composable
-internal actual fun rememberReaderPlatform(): ReaderPlatform = remember { IosReaderPlatform() }
+internal fun rememberIosReaderPlatform(): ReaderPlatform = remember { IosReaderPlatform() }
 
 private class IosReaderPlatform : ReaderPlatform {
     private val transport =

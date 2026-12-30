@@ -5,7 +5,7 @@ import androidx.compose.runtime.remember
 import java.nio.file.Path
 
 @Composable
-internal actual fun rememberReaderPlatform(): ReaderPlatform = remember {
+internal fun rememberDesktopReaderPlatform(): ReaderPlatform = remember {
     val configured = System.getenv("XDG_DATA_HOME")?.takeIf { it.isNotBlank() }?.let { Path.of(it) }
     val base =
         configured?.takeIf { it.isAbsolute }
