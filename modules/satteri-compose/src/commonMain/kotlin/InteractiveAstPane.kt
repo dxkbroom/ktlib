@@ -30,11 +30,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,8 +57,8 @@ import kotlinx.coroutines.launch
 /**
  * Interactive native AST tree and selected-node detail view. Rows are collapsed by default except
  * the root, and retain stable path keys. Arrow keys navigate a focused tree. A caller can opt in to
- * source reveal using the original UTF-16 range, independently of any editor implementation.
- * Place in a bounded pane (not inside another vertical scroll container).
+ * source reveal using the original UTF-16 range, independently of any editor implementation. Place
+ * in a bounded pane (not inside another vertical scroll container).
  */
 @Composable
 fun SatteriAstInspector(
@@ -73,9 +73,13 @@ fun SatteriAstInspector(
     var selectedId by rememberSaveable { mutableStateOf(tree.rows.first().id) }
     val validIds = remember(tree) { tree.rows.map { it.id }.toSet() }
     val branchIds = remember(tree) { tree.rows.filter { it.hasChildren }.map { it.id }.toSet() }
-    val expanded = remember(expandedPaths, branchIds) { expandedPaths.filter { it in branchIds }.toSet() }
+    val expanded =
+        remember(expandedPaths, branchIds) { expandedPaths.filter { it in branchIds }.toSet() }
     val visible = remember(tree, expanded) { tree.visibleRows(expanded) }
-    val currentId = remember(selectedId, validIds) { nearestAstPath(selectedId, validIds) ?: tree.rows.first().id }
+    val currentId =
+        remember(selectedId, validIds) {
+            nearestAstPath(selectedId, validIds) ?: tree.rows.first().id
+        }
     val selectedNode = tree.rows.first { it.id == currentId }
     LaunchedEffect(tree) {
         expandedPaths = expandedPaths.filter { it in branchIds }
@@ -98,29 +102,40 @@ fun SatteriAstInspector(
             if (currentId.startsWith(row.id + "/")) select(row)
         } else expandedPaths = (expanded + row.id).toList()
     }
-    val keyboard = Modifier.onPreviewKeyEvent { event ->
-        if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-        val current = visible.indexOfFirst { it.id == currentId }.coerceAtLeast(0)
-        val row = visible.getOrNull(current) ?: return@onPreviewKeyEvent false
-        when (event.key) {
-            Key.DirectionUp -> visible.getOrNull(current - 1)?.let { select(it, true) }
-            Key.DirectionDown -> visible.getOrNull(current + 1)?.let { select(it, true) }
-            Key.DirectionRight -> if (row.hasChildren) {
-                if (row.id !in expanded) toggle(row)
-                else visible.getOrNull(current + 1)?.takeIf { it.parentId == row.id }?.let { select(it, true) }
+    val keyboard =
+        Modifier.onPreviewKeyEvent { event ->
+                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                val current = visible.indexOfFirst { it.id == currentId }.coerceAtLeast(0)
+                val row = visible.getOrNull(current) ?: return@onPreviewKeyEvent false
+                when (event.key) {
+                    Key.DirectionUp -> visible.getOrNull(current - 1)?.let { select(it, true) }
+                    Key.DirectionDown -> visible.getOrNull(current + 1)?.let { select(it, true) }
+                    Key.DirectionRight ->
+                        if (row.hasChildren) {
+                            if (row.id !in expanded) toggle(row)
+                            else
+                                visible
+                                    .getOrNull(current + 1)
+                                    ?.takeIf { it.parentId == row.id }
+                                    ?.let { select(it, true) }
+                        }
+                    Key.DirectionLeft ->
+                        if (row.id in expanded) toggle(row)
+                        else {
+                            visible.firstOrNull { it.id == row.parentId }?.let { select(it, true) }
+                        }
+                    Key.Enter,
+                    Key.Spacebar -> toggle(row)
+                    else -> return@onPreviewKeyEvent false
+                }
+                true
             }
-            Key.DirectionLeft -> if (row.id in expanded) toggle(row) else {
-                visible.firstOrNull { it.id == row.parentId }?.let { select(it, true) }
-            }
-            Key.Enter, Key.Spacebar -> toggle(row)
-            else -> return@onPreviewKeyEvent false
-        }
-        true
-    }.focusable()
+            .focusable()
 
     BoxWithConstraints(modifier) {
         val wide = maxWidth >= 600.dp
-        val detailHeight = if (maxHeight.value.isFinite()) (maxHeight * 0.40f).coerceAtLeast(100.dp) else 200.dp
+        val detailHeight =
+            if (maxHeight.value.isFinite()) (maxHeight * 0.40f).coerceAtLeast(100.dp) else 200.dp
         val treePane: @Composable (Modifier) -> Unit = { paneModifier ->
             Column(paneModifier.then(keyboard)) {
                 Row(
@@ -128,15 +143,45 @@ fun SatteriAstInspector(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text("${visible.size} of ${tree.rows.size} nodes", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { expandedPaths = listOf(tree.rows.first().id); select(tree.rows.first()) }) { Text("Collapse all") }
-                    TextButton(onClick = { expandedPaths = tree.rows.filter { it.hasChildren }.map { it.id } }) { Text("Expand all") }
+                    Text(
+                        "${visible.size} of ${tree.rows.size} nodes",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(
+                        onClick = {
+                            expandedPaths = listOf(tree.rows.first().id)
+                            select(tree.rows.first())
+                        },
+                    ) {
+                        Text("Collapse all")
+                    }
+                    TextButton(
+                        onClick = {
+                            expandedPaths = tree.rows.filter { it.hasChildren }.map { it.id }
+                        },
+                    ) {
+                        Text("Expand all")
+                    }
                 }
-                if (tree.truncated) Text("Inspector limited to 750 nodes.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 12.dp))
+                if (tree.truncated)
+                    Text(
+                        "Inspector limited to 750 nodes.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 12.dp),
+                    )
                 HorizontalDivider()
                 LazyColumn(state = listState, modifier = Modifier.fillMaxWidth().weight(1f)) {
                     items(visible, key = { it.id }) { row ->
-                        AstTreeRow(row, row.id == currentId, row.id in expanded, onSelect = { select(row) }, onToggle = { toggle(row) })
+                        AstTreeRow(
+                            row,
+                            row.id == currentId,
+                            row.id in expanded,
+                            onSelect = { select(row) },
+                            onToggle = { toggle(row) },
+                        )
                     }
                 }
             }
@@ -160,10 +205,17 @@ fun SatteriAstInspector(
 }
 
 @Composable
-private fun AstTreeRow(row: AstRow, isSelected: Boolean, expanded: Boolean, onSelect: () -> Unit, onToggle: () -> Unit) {
+private fun AstTreeRow(
+    row: AstRow,
+    isSelected: Boolean,
+    expanded: Boolean,
+    onSelect: () -> Unit,
+    onToggle: () -> Unit,
+) {
     val colors = MaterialTheme.colorScheme
     Row(
-        Modifier.fillMaxWidth().background(if (isSelected) colors.secondaryContainer else colors.surface)
+        Modifier.fillMaxWidth()
+            .background(if (isSelected) colors.secondaryContainer else colors.surface)
             .clickable(role = Role.Button, onClick = onSelect)
             .semantics { selected = isSelected }
             .padding(start = (row.depth.coerceAtMost(12) * 10).dp, end = 8.dp),
@@ -172,36 +224,91 @@ private fun AstTreeRow(row: AstRow, isSelected: Boolean, expanded: Boolean, onSe
         if (row.hasChildren) {
             IconButton(
                 onClick = onToggle,
-                modifier = Modifier.size(48.dp).semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" },
+                modifier =
+                    Modifier.size(48.dp).semantics {
+                        stateDescription = if (expanded) "Expanded" else "Collapsed"
+                    },
             ) {
-                Icon(if (expanded) SatteriIcons.collapse else SatteriIcons.expand, contentDescription = if (expanded) "Collapse ${row.label}" else "Expand ${row.label}", modifier = Modifier.size(18.dp))
+                Icon(
+                    if (expanded) SatteriIcons.collapse else SatteriIcons.expand,
+                    contentDescription =
+                        if (expanded) "Collapse ${row.label}" else "Expand ${row.label}",
+                    modifier = Modifier.size(18.dp),
+                )
             }
         } else Spacer(Modifier.width(48.dp))
         Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
-            Text(row.label, style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace), fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (row.summary.isNotEmpty()) Text(row.summary, style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                row.label,
+                style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (row.summary.isNotEmpty())
+                Text(
+                    row.summary,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
         }
     }
 }
 
 @Composable
-private fun AstDetails(row: AstRow, modifier: Modifier, onRevealSource: ((SourcePosition) -> Unit)?, sourceRevealEnabled: Boolean) {
+private fun AstDetails(
+    row: AstRow,
+    modifier: Modifier,
+    onRevealSource: ((SourcePosition) -> Unit)?,
+    sourceRevealEnabled: Boolean,
+) {
     Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = modifier) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(
+            Modifier.verticalScroll(rememberScrollState()).padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(row.label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                Text(
+                    row.label,
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.weight(1f),
+                )
                 val position = row.position
                 if (position != null && onRevealSource != null) {
-                    TextButton(onClick = { onRevealSource(position) }, enabled = sourceRevealEnabled) { Text("Reveal source") }
+                    TextButton(
+                        onClick = { onRevealSource(position) },
+                        enabled = sourceRevealEnabled,
+                    ) {
+                        Text("Reveal source")
+                    }
                 }
             }
             SelectionContainer {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(row.id, style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        row.id,
+                        style =
+                            MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = FontFamily.Monospace,
+                            ),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                     row.position?.let {
-                        DetailLine(AstDetail("Source", "${it.start.line}:${it.start.column}–${it.end.line}:${it.end.column} (UTF-16 ${it.start.offset}..${it.end.offset})"))
+                        DetailLine(
+                            AstDetail(
+                                "Source",
+                                "${it.start.line}:${it.start.column}–${it.end.line}:${it.end.column} (UTF-16 ${it.start.offset}..${it.end.offset})",
+                            ),
+                        )
                     }
-                    if (row.details.isEmpty()) Text("No additional fields", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (row.details.isEmpty())
+                        Text(
+                            "No additional fields",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     for (detail in row.details) DetailLine(detail)
                 }
             }
@@ -212,7 +319,14 @@ private fun AstDetails(row: AstRow, modifier: Modifier, onRevealSource: ((Source
 @Composable
 private fun DetailLine(detail: AstDetail) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(detail.name, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(detail.value, style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace))
+        Text(
+            detail.name,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            detail.value,
+            style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+        )
     }
 }

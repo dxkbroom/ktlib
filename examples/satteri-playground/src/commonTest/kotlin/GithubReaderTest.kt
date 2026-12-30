@@ -241,7 +241,10 @@ val GithubReaderTest by testSuite {
         reader.restore()
         val root = "https://github.com/example/project"
         val readme = assertNotNull(reader.open(root))
-        platform.respond(readme.source.fetchUrl, readmeEnvelope("# README", "$root/blob/main/README.md", "README.md"))
+        platform.respond(
+            readme.source.fetchUrl,
+            readmeEnvelope("# README", "$root/blob/main/README.md", "README.md"),
+        )
         reader.fetch(readme)
         reader.edit("# local README")
         val link = assertNotNull(readme.source.resolveLink("CONTRIBUTING.md#build"))
@@ -311,21 +314,57 @@ val GithubReaderTest by testSuite {
     }
     test("README API provenance resolves actual nested path and root-relative revision") {
         val source = assertNotNull(githubSource("https://github.com/example/project"))
-        val response = ReaderHttpResponse(200, readmeEnvelope("# README", "https://github.com/example/project/blob/main/docs/README.md", "docs/README.md").encodeToByteArray())
+        val response =
+            ReaderHttpResponse(
+                200,
+                readmeEnvelope(
+                        "# README",
+                        "https://github.com/example/project/blob/main/docs/README.md",
+                        "docs/README.md",
+                    )
+                    .encodeToByteArray(),
+            )
         val (resolved, markdown) = decodeGithubResponse(source, response)
         assertEquals("# README", markdown)
         assertEquals(source.url, resolved.url)
-        assertEquals("https://github.com/example/project/blob/main/docs/Guide.md", resolved.resolveLink("Guide.md"))
-        assertEquals("https://github.com/example/project/blob/main/CONTRIBUTING.md", resolved.resolveLink("../CONTRIBUTING.md"))
-        assertEquals("https://github.com/example/project/blob/main/CONTRIBUTING.md", resolved.resolveLink("/CONTRIBUTING.md"))
+        assertEquals(
+            "https://github.com/example/project/blob/main/docs/Guide.md",
+            resolved.resolveLink("Guide.md"),
+        )
+        assertEquals(
+            "https://github.com/example/project/blob/main/CONTRIBUTING.md",
+            resolved.resolveLink("../CONTRIBUTING.md"),
+        )
+        assertEquals(
+            "https://github.com/example/project/blob/main/CONTRIBUTING.md",
+            resolved.resolveLink("/CONTRIBUTING.md"),
+        )
         assertNull(resolved.resolveLink("//evil.example/README.md"))
-        val restored = decodeLibrary(encodeLibrary(ReaderLibrary().put(ReaderDocument(resolved, original = markdown), true)))
+        val restored =
+            decodeLibrary(
+                encodeLibrary(
+                    ReaderLibrary().put(ReaderDocument(resolved, original = markdown), true),
+                ),
+            )
         assertEquals(resolved, restored.active?.source)
         assertFails {
-            decodeGithubResponse(source, ReaderHttpResponse(200, readmeEnvelope("# wrong", "https://github.com/other/project/blob/main/docs/README.md", "docs/README.md").encodeToByteArray()))
+            decodeGithubResponse(
+                source,
+                ReaderHttpResponse(
+                    200,
+                    readmeEnvelope(
+                            "# wrong",
+                            "https://github.com/other/project/blob/main/docs/README.md",
+                            "docs/README.md",
+                        )
+                        .encodeToByteArray(),
+                ),
+            )
         }
         val file = assertNotNull(githubSource(sampleUrl))
-        assertEquals("https://github.com/example/project/blob/main/CONTRIBUTING.md", file.resolveLink("/CONTRIBUTING.md"))
+        assertEquals(
+            "https://github.com/example/project/blob/main/CONTRIBUTING.md",
+            file.resolveLink("/CONTRIBUTING.md"),
+        )
     }
-
 }

@@ -45,7 +45,10 @@ val KtorReaderTransportTest by testSuite {
                 assertNull(request.headers[HttpHeaders.Cookie])
                 when (request.url.toString()) {
                     apiUrl -> {
-                        assertEquals("application/vnd.github+json", request.headers[HttpHeaders.Accept])
+                        assertEquals(
+                            "application/vnd.github+json",
+                            request.headers[HttpHeaders.Accept],
+                        )
                         respond(payload, HttpStatusCode.OK)
                     }
                     rawUrl -> {
@@ -139,12 +142,13 @@ val KtorReaderTransportTest by testSuite {
             coroutineScope {
                 val channel = ByteChannel()
                 val started = CompletableDeferred<Unit>()
-                val observed = object : ByteReadChannel by channel {
-                    override suspend fun awaitContent(min: Int): Boolean {
-                        started.complete(Unit)
-                        return channel.awaitContent(min)
+                val observed =
+                    object : ByteReadChannel by channel {
+                        override suspend fun awaitContent(min: Int): Boolean {
+                            started.complete(Unit)
+                            return channel.awaitContent(min)
+                        }
                     }
-                }
                 val client = mockClient { request ->
                     if (request.url.toString() == rawUrl) respond(observed) else respond("other")
                 }

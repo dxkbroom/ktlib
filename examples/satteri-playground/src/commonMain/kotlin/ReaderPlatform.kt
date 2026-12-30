@@ -70,7 +70,9 @@ internal fun readerAccept(url: String): String =
     else "text/plain, */*;q=0.1"
 
 internal fun requireReaderMaxBytes(maxBytes: Int, url: String) {
-    val limit = if (url.startsWith("https://api.github.com/repos/")) MAX_README_RESPONSE_BYTES else MAX_MARKDOWN_BYTES
+    val limit =
+        if (url.startsWith("https://api.github.com/repos/")) MAX_README_RESPONSE_BYTES
+        else MAX_MARKDOWN_BYTES
     require(maxBytes in 1..limit) { "Invalid GitHub response byte limit" }
 }
 

@@ -12,20 +12,21 @@ import kotlin.js.toJsString
 internal actual fun rememberReaderPlatform(): ReaderPlatform = remember { BrowserReaderPlatform() }
 
 private class BrowserReaderPlatform : ReaderPlatform {
-    private val transport = ReaderHttpTransport(
-        HttpClient(Js) {
-            configureReaderHttp()
-            engine {
-                configureRequest {
-                    credentials = "omit".toJsString()
-                    redirect = "error".toJsString()
-                    cache = "no-store".toJsString()
-                    referrerPolicy = "no-referrer".toJsString()
+    private val transport =
+        ReaderHttpTransport(
+            HttpClient(Js) {
+                configureReaderHttp()
+                engine {
+                    configureRequest {
+                        credentials = "omit".toJsString()
+                        redirect = "error".toJsString()
+                        cache = "no-store".toJsString()
+                        referrerPolicy = "no-referrer".toJsString()
+                    }
                 }
-            }
-        },
-        nativeHeaders = false,
-    )
+            },
+            nativeHeaders = false,
+        )
 
     override suspend fun fetch(url: String, maxBytes: Int): ReaderHttpResponse =
         transport.fetch(url, maxBytes)

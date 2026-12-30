@@ -1,9 +1,8 @@
 package io.github.dxkbroom.examples.satteri.playground
 
-import io.github.dxkbroom.satteri.compose.inspectAst
-
 import de.infix.testBalloon.framework.core.testSuite
 import io.github.dxkbroom.satteri.MdHeading
+import io.github.dxkbroom.satteri.compose.inspectAst
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue

@@ -20,9 +20,9 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
@@ -210,7 +210,13 @@ class HeadingNavigationState internal constructor(val outline: HeadingOutline) {
             scroll != null &&
                 scroll.maxValue in 1 until Int.MAX_VALUE &&
                 scroll.value >= scroll.maxValue
-        activeHeading(outline.entries.map { it.id }, headingPositions, viewportTop, atEnd, readingOffsetPx)
+        activeHeading(
+            outline.entries.map { it.id },
+            headingPositions,
+            viewportTop,
+            atEnd,
+            readingOffsetPx,
+        )
     }
 
     /**
@@ -249,7 +255,8 @@ class HeadingNavigationState internal constructor(val outline: HeadingOutline) {
                         top != null &&
                         scroll.maxValue != Int.MAX_VALUE
                 ) {
-                    val offset = scrollTarget(scroll.value, scroll.maxValue, target, top, clearancePx)
+                    val offset =
+                        scrollTarget(scroll.value, scroll.maxValue, target, top, clearancePx)
                     scroll.animateScrollTo(offset)
                 } else {
                     it.bringIntoView()
@@ -355,7 +362,9 @@ internal fun activeHeading(
     if (placed.isEmpty()) return null
     if (atEnd) return placed.last()
     if (viewportTop == null || !viewportTop.isFinite()) return placed.first()
-    return placed.lastOrNull { positions.getValue(it) <= viewportTop + readingOffset.coerceAtLeast(0f) } ?: placed.first()
+    return placed.lastOrNull {
+        positions.getValue(it) <= viewportTop + readingOffset.coerceAtLeast(0f)
+    } ?: placed.first()
 }
 
 internal fun scrollTarget(

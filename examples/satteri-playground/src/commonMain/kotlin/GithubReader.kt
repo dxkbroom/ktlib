@@ -504,7 +504,8 @@ private fun RemoveDocumentDialog(
 @Composable
 private fun TooltipAction(icon: PlaygroundIcon, label: String, action: () -> Unit) {
     TooltipBox(
-        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
+        positionProvider =
+            TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
         tooltip = { PlainTooltip { Text(label) } },
         state = rememberTooltipState(),
     ) {

@@ -4,8 +4,8 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,15 +35,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -97,53 +97,62 @@ fun OnThisPage(
             contentColor = colors.onSurface,
         ) {
             Column {
-            Row(
-                Modifier.fillMaxWidth()
-                    .heightIn(min = 48.dp)
-                    .focusRequester(triggerFocus)
-                    .onPreviewKeyEvent { event ->
-                        if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                        when (event.key) {
-                            Key.DirectionDown -> { expanded = true; true }
-                            Key.Escape -> if (expanded) { dismiss(); true } else false
-                            else -> false
+                Row(
+                    Modifier.fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .focusRequester(triggerFocus)
+                        .onPreviewKeyEvent { event ->
+                            if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                            when (event.key) {
+                                Key.DirectionDown -> {
+                                    expanded = true
+                                    true
+                                }
+                                Key.Escape ->
+                                    if (expanded) {
+                                        dismiss()
+                                        true
+                                    } else false
+                                else -> false
+                            }
                         }
-                    }
-                    .clickable(role = Role.Button) { if (expanded) dismiss() else expanded = true }
-                    .semantics(mergeDescendants = true) {
-                        contentDescription =
-                            "On this page, heading level ${active.depth}, ${active.title}"
-                        stateDescription = buildString {
-                            append(if (expanded) "Outline expanded" else "Outline collapsed")
-                            percentage?.let { append(", $it percent read") }
+                        .clickable(role = Role.Button) {
+                            if (expanded) dismiss() else expanded = true
                         }
+                        .semantics(mergeDescendants = true) {
+                            contentDescription =
+                                "On this page, heading level ${active.depth}, ${active.title}"
+                            stateDescription = buildString {
+                                append(if (expanded) "Outline expanded" else "Outline collapsed")
+                                percentage?.let { append(", $it percent read") }
+                            }
+                        }
+                        .padding(horizontal = 12.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    ProgressMark(progress, percentage)
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "On this page",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.onSurfaceVariant,
+                        )
+                        Text(
+                            active.title,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
                     }
-                    .padding(horizontal = 12.dp, vertical = 5.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                ProgressMark(progress, percentage)
-                Column(Modifier.weight(1f)) {
                     Text(
-                        "On this page",
+                        "H${active.depth}",
                         style = MaterialTheme.typography.labelSmall,
                         color = colors.onSurfaceVariant,
                     )
-                    Text(
-                        active.title,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
+                    OutlineChevron(expanded)
                 }
-                Text(
-                    "H${active.depth}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = colors.onSurfaceVariant,
-                )
-                OutlineChevron(expanded)
-            }
-            if (!inlineToolbar) HorizontalDivider(color = colors.outlineVariant)
+                if (!inlineToolbar) HorizontalDivider(color = colors.outlineVariant)
             }
         }
         DropdownMenu(
@@ -158,7 +167,8 @@ fun OnThisPage(
                     text = {
                         Text(
                             entry.title,
-                            modifier = Modifier.padding(start = (minOf(entry.depth - minimum, 3) * 12).dp),
+                            modifier =
+                                Modifier.padding(start = (minOf(entry.depth - minimum, 3) * 12).dp),
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                             color = if (isCurrent) colors.primary else colors.onSurface,
@@ -177,10 +187,13 @@ fun OnThisPage(
                             if (navigation.navigateTo(entry.id)) onNavigate?.invoke(entry)
                         }
                     },
-                    modifier = Modifier.background(
-                        if (isCurrent) colors.primary.copy(alpha = 0.08f) else Color.Transparent,
-                        MaterialTheme.shapes.extraSmall,
-                    ).semantics { selected = isCurrent },
+                    modifier =
+                        Modifier.background(
+                                if (isCurrent) colors.primary.copy(alpha = 0.08f)
+                                else Color.Transparent,
+                                MaterialTheme.shapes.extraSmall,
+                            )
+                            .semantics { selected = isCurrent },
                 )
             }
         }
@@ -190,11 +203,12 @@ fun OnThisPage(
 @Composable
 private fun ProgressMark(progress: Float?, percentage: Int?) {
     val colors = MaterialTheme.colorScheme
-    val animated by animateFloatAsState(
-        targetValue = progress ?: 0f,
-        animationSpec = tween(160, easing = CubicBezierEasing(0f, 0f, 0.58f, 1f)),
-        label = "Reading progress",
-    )
+    val animated by
+        animateFloatAsState(
+            targetValue = progress ?: 0f,
+            animationSpec = tween(160, easing = CubicBezierEasing(0f, 0f, 0.58f, 1f)),
+            label = "Reading progress",
+        )
     Box(Modifier.size(34.dp), contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(32.dp)) {
             val stroke = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
@@ -234,11 +248,12 @@ private fun ProgressMark(progress: Float?, percentage: Int?) {
 
 @Composable
 internal fun OutlineChevron(expanded: Boolean, modifier: Modifier = Modifier) {
-    val rotation by animateFloatAsState(
-        targetValue = if (expanded) 180f else 0f,
-        animationSpec = tween(160, easing = CubicBezierEasing(0f, 0f, 0.58f, 1f)),
-        label = "Outline disclosure",
-    )
+    val rotation by
+        animateFloatAsState(
+            targetValue = if (expanded) 180f else 0f,
+            animationSpec = tween(160, easing = CubicBezierEasing(0f, 0f, 0.58f, 1f)),
+            label = "Outline disclosure",
+        )
     Icon(
         SatteriIcons.expand,
         contentDescription = null,

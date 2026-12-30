@@ -25,7 +25,9 @@ internal data class GithubMarkdownSource(
     val resolvedPath: String? = null,
 ) {
     val responseLimit: Int
-        get() = if (fetchUrl.startsWith("https://api.github.com/repos/")) MAX_README_RESPONSE_BYTES else MAX_MARKDOWN_BYTES
+        get() =
+            if (fetchUrl.startsWith("https://api.github.com/repos/")) MAX_README_RESPONSE_BYTES
+            else MAX_MARKDOWN_BYTES
 
     /** Resolve a relative Markdown link within the repository; external targets remain explicit. */
     fun resolveLink(link: String): String? {
@@ -37,11 +39,17 @@ internal data class GithubMarkdownSource(
         val blob = resolvedBlobUrl ?: url.takeIf { "/blob/" in it }
         val revisionBase =
             if (resolvedBlobUrl != null && resolvedPath != null) {
-                resolvedBlobUrl.removeSuffix("/" + resolvedPath.split('/').joinToString("/") { encodeSegment(it) })
+                resolvedBlobUrl.removeSuffix(
+                    "/" + resolvedPath.split('/').joinToString("/") { encodeSegment(it) },
+                )
             } else if (blob != null) {
-                blob.substringBefore("/blob/") + "/blob/" + blob.substringAfter("/blob/").substringBefore('/')
+                blob.substringBefore("/blob/") +
+                    "/blob/" +
+                    blob.substringAfter("/blob/").substringBefore('/')
             } else "$url/blob/HEAD"
-        val base = if (relative.startsWith("/") || blob == null) revisionBase else blob.substringBeforeLast('/')
+        val base =
+            if (relative.startsWith("/") || blob == null) revisionBase
+            else blob.substringBeforeLast('/')
         val parts = base.removePrefix("https://github.com/").split('/').toMutableList()
         val floor = revisionBase.removePrefix("https://github.com/").split('/').size
         val additions = relative.split('/')
@@ -212,30 +220,60 @@ internal fun decodeMarkdown(response: ReaderHttpResponse): String {
     return text
 }
 
-private fun readmeProvenance(source: GithubMarkdownSource, htmlUrl: String, path: String): GithubMarkdownSource {
+private fun readmeProvenance(
+    source: GithubMarkdownSource,
+    htmlUrl: String,
+    path: String,
+): GithubMarkdownSource {
     require(source.fetchUrl.startsWith("https://api.github.com/repos/"))
     require(path.length <= 4096 && path.split('/').all(::validSegment))
-    require('?' !in htmlUrl && '#' !in htmlUrl && htmlUrl.startsWith("https://github.com/", ignoreCase = true))
+    require(
+        '?' !in htmlUrl &&
+            '#' !in htmlUrl &&
+            htmlUrl.startsWith("https://github.com/", ignoreCase = true),
+    )
     val blob = parseGithubUrl(htmlUrl)?.url ?: error("Invalid README blob address.")
     val prefix = "${source.url}/blob/"
     val suffix = "/" + path.split('/').joinToString("/") { encodeSegment(it) }
-    require(blob.startsWith(prefix) && blob.endsWith(suffix) && blob.removeSuffix(suffix).length > prefix.length) {
+    require(
+        blob.startsWith(prefix) &&
+            blob.endsWith(suffix) &&
+            blob.removeSuffix(suffix).length > prefix.length,
+    ) {
         "README provenance does not match its repository or path."
     }
     return source.copy(resolvedBlobUrl = blob, resolvedPath = path)
 }
 
-internal fun decodeGithubResponse(source: GithubMarkdownSource, response: ReaderHttpResponse): Pair<GithubMarkdownSource, String> {
-    if (!source.fetchUrl.startsWith("https://api.github.com/repos/")) return source to decodeMarkdown(response)
+internal fun decodeGithubResponse(
+    source: GithubMarkdownSource,
+    response: ReaderHttpResponse,
+): Pair<GithubMarkdownSource, String> {
+    if (!source.fetchUrl.startsWith("https://api.github.com/repos/"))
+        return source to decodeMarkdown(response)
     requireReaderStatus(response)
-    require(response.body.size <= MAX_README_RESPONSE_BYTES) { "README metadata exceeds the response limit." }
-    val root = Json.parseToJsonElement(response.body.decodeToString(throwOnInvalidSequence = true)).jsonObject
-    require(root["encoding"]?.jsonPrimitive?.content == "base64") { "Unsupported README content encoding." }
+    require(response.body.size <= MAX_README_RESPONSE_BYTES) {
+        "README metadata exceeds the response limit."
+    }
+    val root =
+        Json.parseToJsonElement(response.body.decodeToString(throwOnInvalidSequence = true))
+            .jsonObject
+    require(root["encoding"]?.jsonPrimitive?.content == "base64") {
+        "Unsupported README content encoding."
+    }
     require(root["type"]?.jsonPrimitive?.content == "file") { "Invalid README file metadata." }
-    val content = root.getValue("content").jsonPrimitive.content.filterNot { it == '\n' || it == '\r' }
-    require(content.length <= ((MAX_MARKDOWN_BYTES + 2) / 3) * 4) { "Markdown exceeds the 192 KiB limit." }
+    val content =
+        root.getValue("content").jsonPrimitive.content.filterNot { it == '\n' || it == '\r' }
+    require(content.length <= ((MAX_MARKDOWN_BYTES + 2) / 3) * 4) {
+        "Markdown exceeds the 192 KiB limit."
+    }
     val bytes = Base64.decode(content)
-    val provenanced = readmeProvenance(source, root.getValue("html_url").jsonPrimitive.content, root.getValue("path").jsonPrimitive.content)
+    val provenanced =
+        readmeProvenance(
+            source,
+            root.getValue("html_url").jsonPrimitive.content,
+            root.getValue("path").jsonPrimitive.content,
+        )
     return provenanced to decodeMarkdown(ReaderHttpResponse(200, bytes))
 }
 
@@ -287,7 +325,8 @@ internal data class ReaderLibrary(
 
     fun snapshot(source: GithubMarkdownSource, content: String): ReaderLibrary =
         put(
-            find(source)?.refresh(content)?.copy(source = source) ?: ReaderDocument(source, original = content),
+            find(source)?.refresh(content)?.copy(source = source)
+                ?: ReaderDocument(source, original = content),
             activate = true,
         )
 }
@@ -309,7 +348,9 @@ internal fun encodeLibrary(library: ReaderLibrary): String {
             JsonObject(
                 buildMap {
                     put("url", JsonPrimitive(document.source.url))
-                    document.source.resolvedBlobUrl?.let { put("resolvedBlobUrl", JsonPrimitive(it)) }
+                    document.source.resolvedBlobUrl?.let {
+                        put("resolvedBlobUrl", JsonPrimitive(it))
+                    }
                     document.source.resolvedPath?.let { put("resolvedPath", JsonPrimitive(it)) }
                     put("title", JsonPrimitive(document.title))
                     put("original", JsonPrimitive(document.original))
@@ -349,7 +390,8 @@ internal fun decodeLibrary(value: String): ReaderLibrary {
         val blob = obj["resolvedBlobUrl"]?.jsonPrimitive?.contentOrNull
         val path = obj["resolvedPath"]?.jsonPrimitive?.contentOrNull
         require((blob == null) == (path == null)) { "Incomplete README provenance." }
-        val source = if (blob != null && path != null) readmeProvenance(canonical, blob, path) else canonical
+        val source =
+            if (blob != null && path != null) readmeProvenance(canonical, blob, path) else canonical
         ReaderDocument(
             source = source,
             title = obj.getValue("title").jsonPrimitive.content,

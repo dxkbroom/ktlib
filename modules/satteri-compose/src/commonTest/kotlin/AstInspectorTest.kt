@@ -13,9 +13,18 @@ val AstInspectorTest by testSuite {
         val shared = MdText("same")
         val root = MdRoot(listOf(MdParagraph(listOf(shared)), MdParagraph(listOf(shared))))
         val tree = inspectAst(root)
-        assertEquals(listOf("root", "root/0", "root/0/0", "root/1", "root/1/0"), tree.rows.map { it.id })
-        assertEquals(listOf("root", "root/0", "root/1"), tree.visibleRows(setOf("root")).map { it.id })
-        assertEquals(listOf("root", "root/0", "root/0/0", "root/1"), tree.visibleRows(setOf("root", "root/0")).map { it.id })
+        assertEquals(
+            listOf("root", "root/0", "root/0/0", "root/1", "root/1/0"),
+            tree.rows.map { it.id },
+        )
+        assertEquals(
+            listOf("root", "root/0", "root/1"),
+            tree.visibleRows(setOf("root")).map { it.id },
+        )
+        assertEquals(
+            listOf("root", "root/0", "root/0/0", "root/1"),
+            tree.visibleRows(setOf("root", "root/0")).map { it.id },
+        )
         assertEquals(listOf("root"), tree.visibleRows(setOf("root/0")).map { it.id })
         assertSame(shared, assertIs<InspectedNode.Markdown>(tree.rows[2].node).node)
         assertEquals("Text", tree.rows[2].label)
@@ -33,9 +42,17 @@ val AstInspectorTest by testSuite {
     }
 
     test("HAST element properties retain their readable types and template fragments") {
-        val template = HastElement("template", mapOf("hidden" to HastProperty.Boolean(false)), content = HastRoot(listOf(HastText("inside"))))
+        val template =
+            HastElement(
+                "template",
+                mapOf("hidden" to HastProperty.Boolean(false)),
+                content = HastRoot(listOf(HastText("inside"))),
+            )
         val tree = inspectAst(HastRoot(listOf(template)))
-        assertEquals(listOf("Root", "Element <template>", "Root", "Text"), tree.rows.map { it.label })
+        assertEquals(
+            listOf("Root", "Element <template>", "Root", "Text"),
+            tree.rows.map { it.label },
+        )
         assertEquals("boolean: false", tree.rows[1].details.first().value)
         assertEquals("root/0", tree.rows[2].parentId)
         assertSame(template, assertIs<InspectedNode.Html>(tree.rows[1].node).node)

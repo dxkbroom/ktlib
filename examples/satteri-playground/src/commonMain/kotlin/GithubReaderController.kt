@@ -215,7 +215,11 @@ internal class GithubReaderController(private val platform: ReaderPlatform) {
 
     suspend fun fetch(request: ReaderRequest) {
         try {
-            val (resolvedSource, result) = decodeGithubResponse(request.source, platform.fetch(request.source.fetchUrl, request.source.responseLimit))
+            val (resolvedSource, result) =
+                decodeGithubResponse(
+                    request.source,
+                    platform.fetch(request.source.fetchUrl, request.source.responseLimit),
+                )
             if (pending != request) return
             val previous = currentEntry()
             val updated = library.snapshot(resolvedSource, result)
