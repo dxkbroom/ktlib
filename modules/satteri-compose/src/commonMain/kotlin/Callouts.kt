@@ -6,7 +6,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -226,17 +229,18 @@ public fun CalloutCard(
                         .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" }
                 else Modifier
             Row(
-                header.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                header.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                Icon(SatteriIcons.callout(info.styleType), contentDescription = "${info.type} callout", tint = foreground, modifier = Modifier.size(20.dp))
                 Text(
                     info.title,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f),
                 )
-                if (foldable) Text(if (expanded) "-" else "+")
+                if (foldable) Icon(if (expanded) SatteriIcons.collapse else SatteriIcons.expand, contentDescription = null, tint = foreground, modifier = Modifier.size(20.dp))
             }
             if (expanded)
                 Column(

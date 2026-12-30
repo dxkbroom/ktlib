@@ -101,12 +101,13 @@ public fun SatteriMarkdown(
     style: SatteriMarkdownStyle = SatteriMarkdownDefaults.style(),
     nodeModifier: @Composable (MdNode) -> Modifier = { Modifier },
     navigation: HeadingNavigationState? = null,
+    onNavigate: ((HeadingEntry) -> Unit)? = null,
 ) {
     require(navigation == null || navigation.outline.matches(root)) {
         "Heading navigation must be created from this exact MdRoot"
     }
     val definitions = remember(root) { collectDefinitions(root) }
-    val linkHandler = if (navigation != null) navigation.linkHandler(onLinkClick) else onLinkClick
+    val linkHandler = if (navigation != null) navigation.linkHandler(onLinkClick, onNavigate) else onLinkClick
     val renderer = MarkdownRenderer(definitions, renderers, style, nodeModifier, navigation)
     if (style.selectable) {
         SelectionContainer(modifier) { renderer.Document(root, linkHandler) }
