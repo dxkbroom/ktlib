@@ -34,15 +34,15 @@ import kotlinx.coroutines.flow.first
 /** One shared UI: Android, desktop JVM and browser use the same composable. */
 @Composable
 fun SatteriPlayground(
+    readerState: PlaygroundReaderState,
     sharedUrl: String? = null,
     onSharedUrlConsumed: () -> Unit = {},
-    readerState: PlaygroundReaderState? = null,
     backHandler: @Composable (Boolean, () -> Unit) -> Unit = { _, _ -> },
 ) {
     val colors = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()
     MaterialTheme(colorScheme = colors) {
         Surface(modifier = Modifier.fillMaxSize()) {
-            val state = readerState ?: rememberDefaultReaderState()
+            val state = readerState
             val controller = state.controller
             var preferredReaderMode by rememberSaveable { mutableStateOf<Boolean?>(null) }
             val readerMode = preferredReaderMode ?: false
@@ -123,8 +123,7 @@ internal fun MenuButton(
 }
 
 @Composable
-private fun rememberDefaultReaderState(): PlaygroundReaderState {
-    val platform = rememberReaderPlatform()
+internal fun rememberReaderState(platform: ReaderPlatform): PlaygroundReaderState {
     val scope = rememberCoroutineScope()
     val state = remember(platform, scope) { PlaygroundReaderState(platform, scope) }
     DisposableEffect(state) {

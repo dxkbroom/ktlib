@@ -1,7 +1,5 @@
 package io.github.dxkbroom.examples.satteri.playground
 
-import androidx.compose.runtime.Composable
-
 internal data class ReaderHttpResponse(val status: Int, val body: ByteArray)
 
 internal interface ReaderPlatform : AutoCloseable {
@@ -13,8 +11,6 @@ internal interface ReaderPlatform : AutoCloseable {
 
     suspend fun writeLibrary(value: String)
 }
-
-@Composable internal expect fun rememberReaderPlatform(): ReaderPlatform
 
 internal const val readerLibraryMaxBytes = MAX_LIBRARY_BYTES
 internal const val readerMaximumResponseBytes = MAX_README_RESPONSE_BYTES

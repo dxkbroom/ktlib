@@ -6,6 +6,7 @@ import hashlib
 import os
 import re
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 from zipfile import ZipFile
@@ -21,6 +22,8 @@ def run(command, *, report=True):
     result = subprocess.run(
         [str(part) for part in command], check=True, capture_output=True, encoding="utf-8", errors="replace"
     )
+    if result.stderr.strip():
+        print(result.stderr.strip(), file=sys.stderr)
     if report:
         print(result.stdout.strip())
     return result.stdout
@@ -66,13 +69,15 @@ def dex_native_methods(dump):
     return native
 
 
-def verify(apk_path, tools, readelf, expected, directory, version, version_code):
+def verify(apk_path, tools, readelf, expected, directory, version, version_code, expected_cert):
     print(f"\n== {apk_path.name}: {apk_path.stat().st_size:,} bytes ==")
     with apk_path.open("rb") as stream:
         print(f"APK SHA-256: {hashlib.file_digest(stream, 'sha256').hexdigest()}")
-    signature = run([tools / "apksigner", "verify", "--verbose", "--print-certs", apk_path])
+    signature = run([tools / "apksigner", "verify", "-Werr", "--verbose", "--print-certs", apk_path])
     assert re.search(r"Signer #1 certificate SHA-256 digest: [0-9a-fA-F]+", signature)
     cert = re.search(r"Signer #1 certificate SHA-256 digest: ([0-9a-fA-F]+)", signature)[1]
+    assert re.search(r"^Number of signers: 1$", signature, re.M)
+    assert cert.lower() == expected_cert, "APK signer is not the pinned release identity"
     run([tools / "zipalign", "-c", "-P", "16", "4", apk_path], report=False)
     print("zipalign: 16 KiB native page + 4-byte ZIP alignment PASS")
     badging = run([tools / "aapt", "dump", "badging", apk_path], report=False)
@@ -84,6 +89,7 @@ def verify(apk_path, tools, readelf, expected, directory, version, version_code)
     assert re.search(r"^application-icon-\d+:'[^']+'", badging, re.MULTILINE), "Missing launcher icon"
     assert f"versionCode='{version_code}'" in badging and f"versionName='{version}'" in badging
     assert "sdkVersion:'28'" in badging and "targetSdkVersion:'36'" in badging
+    assert "compileSdkVersion:'37'" in badging or "compileSdkVersion='37'" in badging
     abi_line = next(line for line in badging.splitlines() if line.startswith("native-code:"))
     assert re.findall(r"'([^']+)'", abi_line) == ["arm64-v8a"], abi_line
 
@@ -128,24 +134,23 @@ def verify(apk_path, tools, readelf, expected, directory, version, version_code)
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("debug", type=Path)
-    parser.add_argument("release", type=Path)
-    parser.add_argument("--version", default="0.4.0")
-    parser.add_argument("--version-code", type=int, default=5)
+    parser.add_argument("apk", type=Path)
+    parser.add_argument("--version", required=True)
+    parser.add_argument("--version-code", type=int, required=True)
+    parser.add_argument("--certificate-file", type=Path, required=True)
     parser.add_argument("--sdk", type=Path, default=os.environ.get("ANDROID_HOME"))
     parser.add_argument("--ndk", type=Path, default=os.environ.get("ANDROID_NDK_HOME"))
+    repo = Path(__file__).resolve().parents[3]
+    parser.add_argument("--operations", type=Path, default=repo / "modules/satteri/rust/operations.tsv")
     args = parser.parse_args()
     assert args.sdk and args.ndk, "Set ANDROID_HOME and ANDROID_NDK_HOME or pass --sdk/--ndk"
+    expected_cert = args.certificate_file.read_text().strip()
+    assert re.fullmatch(r"[0-9a-f]{64}", expected_cert), "Invalid or unprovisioned pinned certificate"
     tools = args.sdk / "build-tools/36.0.0"
     readelf = args.ndk / "toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
-    repo = Path(__file__).resolve().parents[3]
-    expected = expected_methods(repo / "modules/satteri/rust/operations.tsv")
+    expected = expected_methods(args.operations)
     with tempfile.TemporaryDirectory(prefix="ktlib-apk-verification-") as temp:
-        root = Path(temp)
-        # The same local signing key should cover both variants.
-        debug = verify(args.debug, tools, readelf, expected, root, args.version, args.version_code)
-        release = verify(args.release, tools, readelf, expected, root, args.version, args.version_code)
-        assert debug == release, "Debug and optimized APK use different signing certificates"
+        verify(args.apk, tools, readelf, expected, Path(temp), args.version, args.version_code, expected_cert)
     print(f"\nPASS: signed, aligned, version {args.version}, ARM64, all {len(expected)} JNI methods and exports.")
     print("Static artifact verification only; device launch not tested.")
 

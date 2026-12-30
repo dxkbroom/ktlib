@@ -5,12 +5,13 @@ Compose Multiplatform UI and native Satteri bridge. Its optimized
 `release` variant enables R8 code shrinking, optimization and obfuscation,
 and Android resource shrinking. Debug remains the unoptimized comparison. Both variants package only ARM64, matching the embedded native Satteri library.
 
-The release variant deliberately uses Android's local **debug signing key** so
-the resulting APK is installable for this experiment. This is not a production
-distribution identity. Gradle creates/uses the standard local debug keystore;
-no key belongs in the repository or release assets. If an older APK was signed
-using a different debug key, Android will require uninstalling it before
-installing this one, which may remove its local app data.
+The optimized Gradle release is unsigned by design. Distribution is signed only
+by the protected GitHub Actions signing job, using a durable dedicated key
+whose public certificate is pinned in the repository. See
+[Android release and recovery procedure](../../../docs/releasing-android.md).
+A debug build uses Android's local development key. The first permanently signed
+release requires a one-time reinstall of an old debug-signed installation;
+all later releases use the same permanent signer.
 
 The Satteri consumer rule retains only its exact generated JNI entry point
 class and native methods. Renaming them would break Rust's named JNI exports.
@@ -25,7 +26,7 @@ With the project's pinned SDK, NDK, JDK, Gradle wrapper and Rust targets:
   :examples:satteri-playground:androidApp:assembleRelease
 apks=examples/satteri-playground/androidApp/build/outputs/apk
 python3 examples/satteri-playground/docs/apk-size.py \
-  "$apks/debug/androidApp-debug.apk" "$apks/release/androidApp-release.apk"
+  "$apks/debug/androidApp-debug.apk" "$apks/release/androidApp-release-unsigned.apk"
 ```
 
 Both APKs should originate from the same source revision, toolchain and native
@@ -40,14 +41,8 @@ contribute.
 ## Verify installability and JNI retention
 
 ```sh
-release=examples/satteri-playground/androidApp/build/outputs/apk/release/androidApp-release.apk
-"$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$release"
-"$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 -v 4 "$release"
-"$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$release"
-unzip -l "$release" 'lib/*'
-python3 examples/satteri-playground/docs/verify-apk.py \
-  examples/satteri-playground/androidApp/build/outputs/apk/debug/androidApp-debug.apk "$release" \
-  --version 0.2.1 --version-code 3
+./gradlew :examples:satteri-playground:androidApp:assembleRelease
+scripts/ci/test-signing.sh
 ```
 
 Check the optimized DEX for the exact

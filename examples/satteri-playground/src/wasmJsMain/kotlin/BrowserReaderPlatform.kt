@@ -9,7 +9,7 @@ import io.ktor.client.engine.js.Js
 import kotlin.js.toJsString
 
 @Composable
-internal actual fun rememberReaderPlatform(): ReaderPlatform = remember { BrowserReaderPlatform() }
+internal fun rememberBrowserReaderPlatform(): ReaderPlatform = remember { BrowserReaderPlatform() }
 
 private class BrowserReaderPlatform : ReaderPlatform {
     private val transport =
