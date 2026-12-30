@@ -11,8 +11,10 @@ For browser tests, install Chrome and set `CHROME_BIN` if it is outside the defa
 ## Checks
 
 ```sh
-mise run fmt
-mise run lint
+mise run fmt       # write Kotlin/Gradle formatting
+mise run fmt:check # non-mutating format check
+mise run lint:fast # static CI checks (not Detekt)
+mise run lint      # full Kotlin syntax and semantic Detekt
 mise run test
 ```
 

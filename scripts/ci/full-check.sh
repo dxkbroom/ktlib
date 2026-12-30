@@ -12,7 +12,7 @@ fi
 logs=${KTLIB_CI_LOG_DIR:-"$root/build/ci"}
 mkdir -p "$logs"
 
-scripts/ci/fast-check.sh
+MISE_DISABLE_TOOLS=java,node,rust scripts/ci/fast-check.sh
 scripts/ci/native-check.sh
 ./gradlew --console=plain --warning-mode=fail \
   spotlessCheck syntaxLint semanticLint \

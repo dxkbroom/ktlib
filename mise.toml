@@ -4,8 +4,16 @@ node = "24"
 rust = { version = "1.99.0", targets = ["wasm32-unknown-unknown", "aarch64-linux-android"] }
 
 [tasks.fmt]
-description = "Format Kotlin sources and Gradle scripts with Spotless"
-run = "./gradlew spotlessApply"
+description = "Format Kotlin sources and Gradle scripts with ktfmt (same style as Spotless)"
+run = "scripts/ci/format.sh write"
+
+[tasks."fmt:check"]
+description = "Check Kotlin/Gradle formatting without modifying files"
+run = "scripts/ci/format.sh check"
+
+[tasks."lint:fast"]
+description = "Quick static lint: workflow/shell/Python syntax, whitespace and release contracts (not Detekt)"
+run = "scripts/ci/lint-fast.sh"
 
 [tasks.lint]
 description = "Check formatting and run syntax and semantic Detekt lint"

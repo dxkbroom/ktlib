@@ -9,7 +9,7 @@ APK releases update in place.
 
 | Event | What runs | Target / job timeout |
 |---|---|---|
-| Push to main | Standalone ktfmt (the same version/style as Spotless), whitespace, workflow/shell/Python syntax and release-contract tests. No Gradle, Android SDK or Cargo build. | ≤30 seconds / 1 minute |
+| Push to main | `mise run fmt:check ::: lint:fast` (standalone ktfmt, whitespace, workflow/shell/Python syntax and release-contract tests). No Gradle, Android SDK or Cargo build. | ≤30 seconds / 1 minute |
 | Pull request | Fast checks and parallel locked Rust unit tests plus an actual JVM-to-native JNI smoke test. | ≤90 seconds / 3 minutes (fast job still 1 minute) |
 | Manual full validation | Full test matrix and optimized unsigned APK, including disposable-key signing verification. No permanent secrets or release. | 45 minutes |
 | Automated release tag | Full validation on the exact tagged commit before unsigned artifact upload; protected main-only signing and publishing afterwards. | Release-specific, not subject to ordinary-push limits |
@@ -21,6 +21,16 @@ type-check or test the whole Kotlin/Android/KMP application; the exact release
 gate still does. The full gate covers the former CI task matrix, direct
 Rust/JNI tests, format/lint, Python trust contracts and warning/error gates.
 No nightly job is scheduled.
+
+The quick checks use the same Mise tasks you can invoke locally:
+
+```sh
+mise run fmt:check ::: lint:fast
+mise run fmt          # actually format files
+mise run lint         # full Spotless + syntax and semantic Detekt
+```
+
+`lint:fast` deliberately names the static-only subset; it is not Kotlin type-aware lint. The fast workflow installs Mise itself, not the unrelated managed Node/Rust/JDK toolchains. On a local Linux x86_64 system with JDK17 already installed, use `MISE_DISABLE_TOOLS=java,node,rust mise run fmt:check ::: lint:fast` to reproduce that exact lightweight environment.
 
 Run full validation from Actions → CI → Run workflow → `full`, or with gh:
 
