@@ -14,9 +14,11 @@ import io.github.dxkbroom.satteri.MdRoot
 import io.github.dxkbroom.satteri.Satteri
 import io.github.dxkbroom.satteri.compose.HeadingOutline
 import io.github.dxkbroom.satteri.compose.OnThisPage
+import io.github.dxkbroom.satteri.compose.SatteriAstInspector
 import io.github.dxkbroom.satteri.compose.SatteriMarkdown
 import io.github.dxkbroom.satteri.compose.SatteriMarkdownDefaults
 import io.github.dxkbroom.satteri.compose.SatteriRenderers
+import io.github.dxkbroom.satteri.compose.inspectAst
 import io.github.dxkbroom.satteri.compose.rememberHeadingNavigationState
 import kotlin.test.assertNotNull
 
@@ -45,6 +47,13 @@ fun PublishedDocument(root: MdRoot) {
             )
         }
     }
+}
+
+/** Independent Maven consumer compiles the reusable inspector without app dependencies. */
+@Composable
+fun PublishedInspector(root: MdRoot) {
+    val tree = remember(root) { inspectAst(root) }
+    SatteriAstInspector(tree, onSelection = { _ -> })
 }
 
 val PublishedRendererTest by testSuite {

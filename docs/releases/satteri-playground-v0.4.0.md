@@ -18,8 +18,12 @@ Rust parser, native ABI, and core Maven library remain 0.2.0.
 - Reusable Compose `OnThisPage` component with live heading, heading level,
   reading progress, accessible outline, and native scroll relocation. In short
   landscape, the reading control shares the toolbar rather than adding a row.
-- Stable, human-readable AST inspector labels independent of Android
-  minification; theme-aware editor caret and selection state.
+- Shared Satteri Compose interactive Markdown/HTML AST inspector:
+  expandable typed nodes, concise properties and source ranges, keyboard
+  and touch selection, and source reveal callback. Playground maps valid
+  UTF-16 source positions to an actual editor selection, preserving split
+  mode and refusing stale parse ranges. Stable human-readable node labels
+  do not depend on R8 class names; editor caret is theme-aware.
 - Compact, accessible Material icons in menus, reader actions and callouts.
 - Detekt rule for redundant public visibility modifiers and repository
   cleanup, preserving explicit API and visibility-widening overrides.

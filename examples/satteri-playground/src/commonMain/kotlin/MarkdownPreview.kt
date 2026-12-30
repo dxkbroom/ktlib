@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
@@ -35,6 +34,8 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -201,7 +202,8 @@ internal fun MarkdownWorkspace(
     var settled by remember { mutableStateOf(source) }
     val paneState = rememberSaveableStateHolder()
     val previewScroll = rememberScrollState()
-    val astScroll = rememberScrollState()
+    var revealId by remember { mutableStateOf(0L) }
+    var sourceReveal by remember { mutableStateOf<SourceRevealRequest?>(null) }
     val scope = rememberCoroutineScope()
     val messages = remember { SnackbarHostState() }
 
@@ -270,7 +272,6 @@ internal fun MarkdownWorkspace(
                     customRenderers = false
                     scope.launch {
                         previewScroll.scrollTo(0)
-                        astScroll.scrollTo(0)
                     }
                 },
             )
@@ -316,6 +317,10 @@ internal fun MarkdownWorkspace(
                                 onSourceChange,
                                 Modifier.weight(1f).fillMaxHeight(),
                                 readOnly = readOnly,
+                                revealRequest = sourceReveal,
+                                onRevealHandled = { id ->
+                                    if (sourceReveal?.id == id) sourceReveal = null
+                                },
                             )
                         }
                     }
@@ -349,7 +354,25 @@ internal fun MarkdownWorkspace(
                                 )
                             }
                         } else {
-                            InspectorPane(root, hastResult, selected.hast, astScroll, panel)
+                            paneState.SaveableStateProvider(if (selected.hast) "html-tree" else "markdown-tree") {
+                                InspectorPane(
+                                    root,
+                                    hastResult,
+                                    selected.hast,
+                                    panel,
+                                    sourceRevealEnabled = settled == source,
+                                    onRevealSource = { position ->
+                                        if (
+                                            settled == source &&
+                                                position.start.offset in 0..source.length &&
+                                                position.end.offset in position.start.offset..source.length
+                                        ) {
+                                            sourceReveal = SourceRevealRequest(++revealId, source, position)
+                                            if (!selected.editor) viewIndex = PlaygroundView.Editor.ordinal
+                                        }
+                                    },
+                                )
+                            }
                         }
                     }
                 }
@@ -458,6 +481,12 @@ private fun OptionItem(label: String, enabled: Boolean, onChange: (Boolean) -> U
     )
 }
 
+private data class SourceRevealRequest(
+    val id: Long,
+    val source: String,
+    val position: SourcePosition,
+)
+
 @Composable
 private fun SourceEditor(
     source: String,
@@ -477,6 +506,18 @@ private fun SourceEditor(
             caretStart = start
             caretEnd = end
         }
+    }
+    LaunchedEffect(revealRequest, source) {
+        val request = revealRequest ?: return@LaunchedEffect
+        val start = request.position.start.offset
+        val end = request.position.end.offset
+        if (request.source == source && start in 0..source.length && end in start..source.length) {
+            editor = TextFieldValue(source, TextRange(start, end))
+            caretStart = start
+            caretEnd = end
+            focus.requestFocus()
+        }
+        onRevealHandled(request.id)
     }
     val displayedEditor =
         if (editor.text == source) editor
@@ -501,7 +542,7 @@ private fun SourceEditor(
         colors =
             OutlinedTextFieldDefaults.colors(cursorColor = MaterialTheme.colorScheme.onSurface),
         readOnly = readOnly,
-        modifier = modifier,
+        modifier = modifier.focusRequester(focus),
         textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
         label = { Text(if (readOnly) "Original Markdown source" else "Markdown source") },
     )
@@ -512,36 +553,26 @@ private fun InspectorPane(
     root: MdRoot,
     hastResult: Result<HastRoot>?,
     hast: Boolean,
-    scroll: androidx.compose.foundation.ScrollState,
     modifier: Modifier,
+    sourceRevealEnabled: Boolean,
+    onRevealSource: (SourcePosition) -> Unit,
 ) {
-    val rows =
-        remember(root, hastResult, hast) {
-            if (!hast) inspect(root) else hastResult?.getOrNull()?.let(::inspect).orEmpty()
-        }
+    val tree = remember(root, hastResult, hast) {
+        if (!hast) inspectAst(root) else hastResult?.getOrNull()?.let(::inspectAst)
+    }
     if (hast && hastResult?.isFailure == true) {
         Text(
             "HTML tree conversion failed: ${hastResult.exceptionOrNull()?.message.orEmpty()}",
             color = MaterialTheme.colorScheme.error,
+            modifier = modifier.padding(12.dp),
         )
-    } else {
-        Card(modifier) {
-            SelectionContainer(Modifier.fillMaxSize().verticalScroll(scroll).padding(12.dp)) {
-                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text("${rows.size} shown nodes", style = MaterialTheme.typography.labelMedium)
-                    for (row in rows) {
-                        Text(
-                            row.label,
-                            Modifier.padding(start = (row.depth.coerceAtMost(12) * 12).dp),
-                            style =
-                                MaterialTheme.typography.bodySmall.copy(
-                                    fontFamily = FontFamily.Monospace,
-                                ),
-                        )
-                    }
-                }
-            }
-        }
+    } else if (tree != null) {
+        SatteriAstInspector(
+            tree,
+            modifier,
+            onRevealSource = onRevealSource,
+            sourceRevealEnabled = sourceRevealEnabled,
+        )
     }
 }
 

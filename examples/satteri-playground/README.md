@@ -116,8 +116,10 @@ an entry point, and Back does not leave the app while reader history remains.
 The sticky On this page header is supplied by Satteri Compose, tracks the
 current heading, shows reading progress and opens the outline. Markdown and
 HTML inspector labels are explicitly defined (independent of Android R8
-class-name obfuscation). Editor cursor color and selection use the active
-theme and a controlled TextFieldValue.
+class-name obfuscation). Both trees use the shared interactive Satteri
+Compose inspector: expand branches, select nodes, inspect properties/ranges,
+and reveal the corresponding current source in the editor. Editor cursor color
+and selection use the active theme and a controlled TextFieldValue.
 
 HTTP requests now use Ktor's multiplatform client with platform engines
 (OkHttp on desktop and Android, Js on Wasm, Darwin on iOS) and a common

@@ -170,3 +170,30 @@ a duplicate history entry. Heading depth and progress are exposed through
 accessibility semantics. Callouts use a compact Material icon for each type
 and retain their accessible title and folding state. The icon paths are
 adapted from Google Material Icons under the included Apache-2.0 license.
+
+
+## Interactive AST inspection
+
+Both materialized tree types can be inspected with the same native Compose component:
+
+```kotlin
+val tree = remember(root) { inspectAst(root) }
+SatteriAstInspector(
+    tree = tree,
+    modifier = Modifier.fillMaxSize(),
+    onRevealSource = { position -> /* reveal position.start.offset until position.end.offset */ },
+    sourceRevealEnabled = sourceIsCurrent,
+)
+```
+
+`inspectAst` accepts either `MdRoot` or `HastRoot`. The inspector has independently expandable tree
+rows, stable source-order path keys, typed node details and selectable field text. Use arrow keys
+to navigate a focused tree (right expands, left collapses, up/down move selection); Enter or Space
+toggles the current branch. On narrow panes, details sit below the scrollable tree; on wider panes
+they sit beside it. Expansion and selection retain surviving paths across reparses without saving
+the document itself. Projection is limited to 750 genuine nodes, and long display values are
+bounded. `onSelection` receives the selected `AstRow`, whose `node` is a typed
+`InspectedNode.Markdown` or `InspectedNode.Html` and whose optional `position` preserves the
+original UTF-16 source range. Enable parser position tracking to offer source reveal.
+The caller owns editor navigation and stale-range checks; the inspector never executes or fetches
+node content and should be hosted in a bounded, non-scrolling outer pane.
