@@ -8,20 +8,20 @@ identities. Later releases signed by the same permanent key can update in place.
 
 ## CI and release boundaries
 
-- [CI](../.github/workflows/ci.yml) runs format/lint, tests, the optimized
-  unsigned ARM64 Android build, and a real disposable-key signing test. It
-  never receives permanent signing secrets. Gradle warning mode and an explicit
-  diagnostic gate fail on compiler, npm, webpack, Android toolchain and other
-  actionable build warnings that Gradle does not treat as errors.
-  The deliberately invalid semantic lint fixture still generates its complete
-  checked report and enforces exactly the expected findings; duplicate console
-  rendering of those negative-test findings is disabled only for that fixture.
+- [CI](../.github/workflows/ci.yml) has fast main checks and parallel focused
+  PR host checks. The full matrix and disposable signing test are run on demand
+  or as the mandatory exact-release validation before packaging. Gradle warning
+  mode and an explicit diagnostic gate reject actionable build warnings.
+  Intentionally invalid semantic lint fixtures still enforce their complete
+  expected report without duplicate negative-test console rendering.
 - A stable `satteri-playground-vMAJOR.MINOR.PATCH` tag on main starts a
-  [secretless package build](../.github/workflows/satteri-android-build.yml).
-  VersionName must match the tag; versionCode must increase; notes must exist.
-  The immutable 0.2.1 tag predates the launcher directory rename, so its
-  actual tagged metadata is read from the original path when checking history.
-  The only uploaded artifact is the optimized unsigned APK.
+  [secretless package build](../.github/workflows/satteri-android-build.yml),
+  which validates the tag and runs the entire test/build matrix before artifact
+  upload. A deliberate `satteri-playground-manual-vMAJOR.MINOR.PATCH` tag is
+  reserved for local full validation and signed manual publication; both use
+  one increasing version/versionCode history. The immutable 0.2.1 tag predates
+  the launcher directory rename, so its tagged metadata uses the original path.
+  The only CI package artifact is the optimized unsigned APK.
 - A second [publication workflow](../.github/workflows/satteri-android-release.yml)
   runs on the default branch after that build. It verifies the run belongs to
   this repository, was a tag push, matches an actual tag in trusted main
@@ -102,21 +102,7 @@ not a general-access artifact.
 
 ## Create a release
 
-After a green CI run on trusted main, increment the versionName and versionCode
-in the Android launcher Gradle file; write
-`docs/releases/satteri-playground-v<VERSION>.md`. Commit and review normally.
-Create the matching tag only on the authorized main revision. The two
-workflows handle the rest. Confirm both workflows succeed, the release asset
-exists, and its downloaded SHA-256 matches the checksum asset.
-
-For local verification, build the unsigned optimized APK and run the same
-disposable-key signing smoke as CI:
-
-```sh
-./gradlew :examples:satteri-playground:androidApp:assembleRelease
-scripts/ci/test-signing.sh
-```
-
-The smoke test creates and destroys its own key. It is not a release and must
-not be distributed. A release is produced only with the pinned permanent
-identity in the restricted environment.
+Use the repository's [RELEASE.md](../RELEASE.md) for the current CI tiers,
+automatic tag release, and deliberate local manual release. Both validate the
+exact trusted commit and use the same permanent pinned signing identity.
+The disposable signing test is never a distribution APK.
