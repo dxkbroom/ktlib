@@ -9,14 +9,17 @@ PREFIX = "satteri-playground-v"
 TAG = re.compile(r"satteri-playground-v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)\Z")
 SHA = re.compile(r"[0-9a-f]{40}\Z")
 GRADLE = "examples/satteri-playground/androidApp/build.gradle.kts"
+HISTORICAL_GRADLE = {
+    "satteri-playground-v0.2.1": "examples/multiplatform/androidApp/build.gradle.kts",
+}
 
 
 def git(*args):
     return subprocess.check_output(["git", *args], text=True, stderr=subprocess.PIPE).strip()
 
 
-def metadata(revision):
-    source = git("show", f"{revision}:{GRADLE}")
+def metadata(revision, path=GRADLE):
+    source = git("show", f"{revision}:{path}")
     names = re.findall(r'^\s*versionName\s*=\s*"([0-9]+\.[0-9]+\.[0-9]+)"\s*$', source, re.M)
     codes = re.findall(r"^\s*versionCode\s*=\s*(\d+)\s*$", source, re.M)
     if len(names) != 1 or len(codes) != 1 or int(codes[0]) <= 0:
@@ -53,7 +56,11 @@ def resolve(sha, tag_hint=None, trusted_ref="refs/remotes/origin/main"):
         previous_version = tuple(map(int, match.groups()))
         if previous_version >= version:
             raise ValueError("Release is not newer than existing stable tags")
-        _, previous_code = metadata(f"refs/tags/{previous}^{{commit}}")
+        previous_name, previous_code = metadata(
+            f"refs/tags/{previous}^{{commit}}", HISTORICAL_GRADLE.get(previous, GRADLE)
+        )
+        if previous != PREFIX + previous_name:
+            raise ValueError("A prior release tag and Android versionName differ")
         if previous_code >= code:
             raise ValueError("Android versionCode must increase")
     notes_path = f"docs/releases/{tag}.md"

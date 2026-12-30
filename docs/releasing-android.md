@@ -19,6 +19,8 @@ identities. Later releases signed by the same permanent key can update in place.
 - A stable `satteri-playground-vMAJOR.MINOR.PATCH` tag on main starts a
   [secretless package build](../.github/workflows/satteri-android-build.yml).
   VersionName must match the tag; versionCode must increase; notes must exist.
+  The immutable 0.2.1 tag predates the launcher directory rename, so its
+  actual tagged metadata is read from the original path when checking history.
   The only uploaded artifact is the optimized unsigned APK.
 - A second [publication workflow](../.github/workflows/satteri-android-release.yml)
   runs on the default branch after that build. It verifies the run belongs to

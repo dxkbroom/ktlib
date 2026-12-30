@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from release_contract import GRADLE, PREFIX, git, resolve
+from release_contract import GRADLE, HISTORICAL_GRADLE, PREFIX, git, resolve
 
 
 class ReleaseContractTest(unittest.TestCase):
@@ -19,6 +19,14 @@ class ReleaseContractTest(unittest.TestCase):
         git("init", "-q", "-b", "main")
         git("config", "user.name", "Fixture")
         git("config", "user.email", "fixture@example.invalid")
+        legacy_tag = PREFIX + "0.2.1"
+        legacy_gradle = Path(HISTORICAL_GRADLE[legacy_tag])
+        legacy_gradle.parent.mkdir(parents=True, exist_ok=True)
+        legacy_gradle.write_text('android {\n    versionName = "0.2.1"\n    versionCode = 3\n}\n')
+        git("add", ".")
+        git("commit", "-qm", "historical package path")
+        git("tag", legacy_tag)
+        legacy_gradle.unlink()
         self.commit_version("0.3.0", 4)
         git("tag", PREFIX + "0.3.0")
         self.sha = self.commit_version("0.4.0", 5)
@@ -72,6 +80,12 @@ class ReleaseContractTest(unittest.TestCase):
     def test_version_tag_must_match_gradle(self):
         git("tag", PREFIX + "0.9.9")
         with self.assertRaisesRegex(ValueError, "versionName"):
+            resolve(self.sha)
+
+    def test_prior_tag_must_match_its_immutable_version_metadata(self):
+        git("tag", PREFIX + "0.3.1", PREFIX + "0.3.0")
+        git("tag", PREFIX + "0.4.0")
+        with self.assertRaisesRegex(ValueError, "prior release tag"):
             resolve(self.sha)
 
     def test_ambiguous_tags_are_rejected(self):
