@@ -35,6 +35,23 @@ Run from the repository root. Desktop package creation (on the host OS):
 ./gradlew :examples:satteri-playground:createDistributable
 ```
 
+### Linux launcher and taskbar icon
+
+Run the first command once to install the packaged app and register its icon for your user. Use the second command during development.
+
+```sh
+./gradlew :examples:satteri-playground:installLinuxDesktop
+./gradlew :examples:satteri-playground:hotRunDesktop
+```
+
+The installer uses Bash and writes to `$XDG_DATA_HOME` (default `~/.local/share`). It installs the app in `satteri-playground/`, the launcher in `applications/satteri-playground.desktop`, and the icon in `icons/hicolor/512x512/apps/satteri-playground.png`. Rerun the install task to update the packaged copy. Gradle runs use your working tree and do not install files.
+
+The launcher uses the absolute path to the installed PNG so running panels can load it even if they cached the icon theme before installation. The themed icon is also available for panels that use the window class directly.
+
+On X11 and XWayland, AWT converts the JVM entry point `satteri.playground` into the window class `satteri-playground`. Keep the launcher ID, `StartupWMClass`, and icon name in sync with that class. Restart any running playground after changing the entry point.
+
+### Browser
+
 Build a development browser bundle:
 
 ```sh

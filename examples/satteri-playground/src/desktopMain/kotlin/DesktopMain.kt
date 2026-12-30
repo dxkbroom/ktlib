@@ -1,4 +1,7 @@
-package io.github.dxkbroom.examples.satteri.playground
+/** AWT derives the X11 window class satteri-playground from the JVM name satteri.playground. */
+@file:JvmName("playground")
+
+package satteri
 
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.painter.BitmapPainter
@@ -7,6 +10,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import io.github.dxkbroom.examples.satteri.playground.SatteriPlayground
 import javax.imageio.ImageIO
 
 fun main() = application {

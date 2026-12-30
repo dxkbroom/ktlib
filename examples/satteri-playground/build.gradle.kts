@@ -54,7 +54,7 @@ kotlin {
 
 compose.desktop {
     application {
-        mainClass = "io.github.dxkbroom.examples.satteri.playground.DesktopMainKt"
+        mainClass = "satteri.playground"
         nativeDistributions {
             packageName = "satteri-playground"
             packageVersion = "0.2.1"
@@ -71,3 +71,13 @@ tasks
     .configureEach {
         mustRunAfter("wasmJsBrowserDevelopmentWebpack")
     }
+
+if (System.getProperty("os.name") == "Linux") {
+    tasks.register<Exec>("installLinuxDesktop") {
+        group = "distribution"
+        description = "Install the playground, launcher and icon for the current Linux user."
+        dependsOn("createDistributable")
+        val app = layout.buildDirectory.dir("compose/binaries/main/app/satteri-playground")
+        commandLine("bash", "src/desktopMain/linux/install.sh", app.get().asFile)
+    }
+}
