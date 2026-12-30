@@ -2,10 +2,8 @@ name: CI
 
 on:
   pull_request:
-    paths-ignore: ['**/*.md', 'docs/**']
   push:
     branches: [main]
-    paths-ignore: ['**/*.md', 'docs/**']
   workflow_dispatch:
     inputs:
       mode:
@@ -23,50 +21,67 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}-${{ inputs.mode || 'fast' }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}-${{ inputs.mode || 'format' }}
   cancel-in-progress: true
 
 jobs:
-  fast:
+  format:
     if: github.event_name != 'workflow_dispatch' || inputs.mode == 'fast'
     runs-on: ubuntu-24.04
-    timeout-minutes: 1
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 2
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+          dependency-graph: disabled
       - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
         with:
           version: '2026.12.21'
-          install: false
-          cache: true
-        env:
-          MISE_DISABLE_TOOLS: java,node,rust
-      - name: Fast formatting and static contracts
-        env:
-          MISE_DISABLE_TOOLS: java,node,rust
-        run: 'mise run fmt:check ::: lint:fast'
+          install_args: java rust rumdl
+      - name: Check canonical formatters
+        run: |
+          set -o pipefail
+          mise run fmt:check 2>&1 | tee "$RUNNER_TEMP/format.log"
+          python3 scripts/ci/check_build_log.py "$RUNNER_TEMP/format.log"
 
-  native:
+  affected:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
-    timeout-minutes: 3
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-read-only: true
+          dependency-graph: disabled
+      - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
+        with:
+          version: '2026.12.21'
+          install_args: java node rust rumdl
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
             ${{ runner.temp }}/ktlib-pr-cargo
-          key: ktlib-pr-rust-${{ runner.os }}-${{ runner.arch }}-1.99.0-${{ hashFiles('modules/satteri/rust/Cargo.lock') }}-v1
-      - name: Native host tests and actual JNI smoke
+          key: ktlib-pr-rust-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('mise.toml', 'modules/satteri/rust/Cargo.lock', 'smoke-consumer/rust-plugin/rust/Cargo.lock') }}-v2
+      - name: Prepare Android host checks
+        run: scripts/ci/setup-android.sh
+      - name: Real affected lint and host tests
         env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           CARGO_TARGET_DIR: ${{ runner.temp }}/ktlib-pr-cargo
-        run: scripts/ci/native-check.sh
+        run: |
+          set -o pipefail
+          mise run quality:affected -- --base "$BASE_SHA" --head "$HEAD_SHA" 2>&1 | tee "$RUNNER_TEMP/affected.log"
+          python3 scripts/ci/check_build_log.py "$RUNNER_TEMP/affected.log"
 
   full:
     if: github.event_name == 'workflow_dispatch' && inputs.mode == 'full'
@@ -77,13 +92,6 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 2
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: '17'
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '24'
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
@@ -91,13 +99,8 @@ jobs:
       - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
         with:
           version: '2026.12.21'
-          install: false
-          cache: true
-        env:
-          MISE_DISABLE_TOOLS: java,node,rust
-      - name: Install full toolchains
-        run: |
-          scripts/ci/setup-android.sh
-          scripts/ci/setup-rust.sh
+          install_args: java node rust rumdl actionlint
+      - name: Install Android toolchain
+        run: scripts/ci/setup-android.sh
       - name: Full validation without publication
         run: scripts/ci/full-check.sh

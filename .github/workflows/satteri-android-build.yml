@@ -32,13 +32,6 @@ jobs:
             --output "$RUNNER_TEMP/release.env" \
             --notes "$RUNNER_TEMP/release-notes.md" \
             --operations "$RUNNER_TEMP/operations.tsv"
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: '17'
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '24'
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
           cache-read-only: true
@@ -46,14 +39,9 @@ jobs:
       - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
         with:
           version: '2026.12.21'
-          install: false
-          cache: true
-        env:
-          MISE_DISABLE_TOOLS: java,node,rust
-      - name: Install toolchains
-        run: |
-          scripts/ci/setup-android.sh
-          scripts/ci/setup-rust.sh
+          install_args: java node rust rumdl actionlint
+      - name: Install Android toolchain
+        run: scripts/ci/setup-android.sh
       - name: Validate exact release source and build unsigned optimized ARM64 APK
         shell: bash
         run: |

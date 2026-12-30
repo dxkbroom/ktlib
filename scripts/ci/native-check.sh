@@ -9,12 +9,10 @@ export CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-"$root/build/ci/cargo-host"}
 export CARGO_PROFILE_DEV_DEBUG=0
 export CARGO_PROFILE_TEST_DEBUG=0
 export CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS:-4}
-rust=1.99.0
-rustup toolchain install "$rust" --profile minimal
-cargo +"$rust" test --locked --features jni --lib \
+cargo test --locked --features jni --lib \
   --manifest-path modules/satteri/rust/Cargo.toml 2>&1 | tee "$work/cargo-test.log"
 python3 scripts/ci/check_build_log.py "$work/cargo-test.log"
-cargo +"$rust" build --locked --features jni --lib \
+cargo build --locked --features jni --lib \
   --manifest-path modules/satteri/rust/Cargo.toml 2>&1 | tee "$work/cargo-build.log"
 python3 scripts/ci/check_build_log.py "$work/cargo-build.log"
 test -f "$CARGO_TARGET_DIR/debug/libktlib_satteri.so"

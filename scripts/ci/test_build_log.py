@@ -20,6 +20,9 @@ class BuildLogTest(unittest.TestCase):
     def test_color_does_not_hide_compiler_diagnostic(self):
         self.assertEqual(diagnostics("\x1b[33mw: warning\x1b[0m"), ["w: warning"])
 
+    def test_mise_prefix_does_not_hide_warning(self):
+        self.assertEqual(diagnostics("\x1b[32m[quality:full]\x1b[0m w: warning"), ["[quality:full] w: warning"])
+
     def test_successful_tasks_and_names_are_not_diagnostics(self):
         log = "\n".join(
             [
