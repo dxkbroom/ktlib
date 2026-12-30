@@ -8,3 +8,6 @@ ktlib:
     active: true
   NoRedundantPublic:
     active: true
+
+console-reports:
+  active: false

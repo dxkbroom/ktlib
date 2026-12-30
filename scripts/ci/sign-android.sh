@@ -34,7 +34,7 @@ fi
   --v1-signing-enabled false --v2-signing-enabled true \
   --v3-signing-enabled true --v4-signing-enabled false \
   --out "$work/signed.apk" "$work/aligned.apk"
-"$tools/apksigner" verify --verbose --print-certs "$work/signed.apk" > "$work/verification.txt"
+"$tools/apksigner" verify -Werr --verbose --print-certs "$work/signed.apk" > "$work/verification.txt"
 grep -Fx 'Number of signers: 1' "$work/verification.txt" >/dev/null
 grep -Fx "Signer #1 certificate SHA-256 digest: $expected" "$work/verification.txt" >/dev/null
 "$tools/zipalign" -c -P 16 4 "$work/signed.apk"

@@ -6,6 +6,11 @@ on:
     branches: [main]
   workflow_dispatch:
 
+env:
+  GIT_CONFIG_COUNT: '1'
+  GIT_CONFIG_KEY_0: init.defaultBranch
+  GIT_CONFIG_VALUE_0: main
+
 permissions:
   contents: read
 
@@ -39,7 +44,9 @@ jobs:
       - name: Release contract tests
         run: python3 -m unittest discover -s scripts/ci -p 'test_*.py'
       - name: Check, test and build
+        shell: bash
         run: |
+          set -euo pipefail
           ./gradlew --console=plain --warning-mode=fail \
             spotlessCheck syntaxLint semanticLint \
             :modules:satteri:jvmTest \
@@ -59,7 +66,8 @@ jobs:
             :tooling:lint-rules:test \
             :tooling:lint-fixtures:test \
             :rust-kmp:test \
-            :examples:satteri-playground:androidApp:assembleRelease
+            :examples:satteri-playground:androidApp:assembleRelease 2>&1 | tee "$RUNNER_TEMP/gradle-build.log"
+          python3 scripts/ci/check_build_log.py "$RUNNER_TEMP/gradle-build.log"
       - name: Exercise actual signing with disposable certificate
         shell: bash
         run: scripts/ci/test-signing.sh

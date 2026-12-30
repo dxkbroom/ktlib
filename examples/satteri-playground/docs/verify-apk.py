@@ -6,6 +6,7 @@ import hashlib
 import os
 import re
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 from zipfile import ZipFile
@@ -21,6 +22,8 @@ def run(command, *, report=True):
     result = subprocess.run(
         [str(part) for part in command], check=True, capture_output=True, encoding="utf-8", errors="replace"
     )
+    if result.stderr.strip():
+        print(result.stderr.strip(), file=sys.stderr)
     if report:
         print(result.stdout.strip())
     return result.stdout
@@ -70,10 +73,10 @@ def verify(apk_path, tools, readelf, expected, directory, version, version_code,
     print(f"\n== {apk_path.name}: {apk_path.stat().st_size:,} bytes ==")
     with apk_path.open("rb") as stream:
         print(f"APK SHA-256: {hashlib.file_digest(stream, 'sha256').hexdigest()}")
-    signature = run([tools / "apksigner", "verify", "--verbose", "--print-certs", apk_path])
+    signature = run([tools / "apksigner", "verify", "-Werr", "--verbose", "--print-certs", apk_path])
     assert re.search(r"Signer #1 certificate SHA-256 digest: [0-9a-fA-F]+", signature)
     cert = re.search(r"Signer #1 certificate SHA-256 digest: ([0-9a-fA-F]+)", signature)[1]
-    assert "Number of signers: 1" in signature
+    assert re.search(r"^Number of signers: 1$", signature, re.M)
     assert cert.lower() == expected_cert, "APK signer is not the pinned release identity"
     run([tools / "zipalign", "-c", "-P", "16", "4", apk_path], report=False)
     print("zipalign: 16 KiB native page + 4-byte ZIP alignment PASS")

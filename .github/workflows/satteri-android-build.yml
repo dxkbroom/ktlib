@@ -4,6 +4,11 @@ on:
   push:
     tags: ['satteri-playground-v*']
 
+env:
+  GIT_CONFIG_COUNT: '1'
+  GIT_CONFIG_KEY_0: init.defaultBranch
+  GIT_CONFIG_VALUE_0: main
+
 permissions:
   contents: read
 
@@ -43,9 +48,12 @@ jobs:
           scripts/ci/setup-android.sh
           scripts/ci/setup-rust.sh
       - name: Build unsigned optimized ARM64 APK
+        shell: bash
         run: |
+          set -euo pipefail
           ./gradlew --console=plain --warning-mode=fail \
-            :examples:satteri-playground:androidApp:assembleRelease
+            :examples:satteri-playground:androidApp:assembleRelease 2>&1 | tee "$RUNNER_TEMP/gradle-build.log"
+          python3 scripts/ci/check_build_log.py "$RUNNER_TEMP/gradle-build.log"
           mkdir -p "$RUNNER_TEMP/satteri-package"
           input=examples/satteri-playground/androidApp/build/outputs/apk/release/androidApp-release-unsigned.apk
           test -f "$input"
