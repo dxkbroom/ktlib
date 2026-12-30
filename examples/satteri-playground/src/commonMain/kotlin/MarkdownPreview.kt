@@ -157,8 +157,34 @@ internal data class PlaygroundLayout(val singleToolbar: Boolean, val allowSplit:
 
 /** Live native playground. Only settled editor content is parsed, once per processor change. */
 @Composable
-internal fun MarkdownPreview(modifier: Modifier = Modifier) {
+internal fun MarkdownPreview(
+    navigation: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     var source by rememberSaveable { mutableStateOf(sampleMarkdown) }
+    MarkdownWorkspace(
+        source = source,
+        onSourceChange = { if (it.length <= 64_000) source = it },
+        navigation = navigation,
+        resetLabel = "Reset sample",
+        onReset = { source = sampleMarkdown },
+        modifier = modifier,
+    )
+}
+
+/** Shared editor, preview, outline and AST inspector for samples and saved documents. */
+@Composable
+internal fun MarkdownWorkspace(
+    source: String,
+    onSourceChange: (String) -> Unit,
+    navigation: @Composable () -> Unit,
+    documentControls: @Composable () -> Unit = {},
+    readOnly: Boolean = false,
+    resetLabel: String = "Reset rendering options",
+    onReset: () -> Unit = {},
+    onExternalLink: ((String) -> Unit)? = null,
+    modifier: Modifier = Modifier,
+) {
     var stripCode by rememberSaveable { mutableStateOf(false) }
     var demoteHeadings by rememberSaveable { mutableStateOf(false) }
     var customRenderers by rememberSaveable { mutableStateOf(false) }
@@ -188,6 +214,7 @@ internal fun MarkdownPreview(modifier: Modifier = Modifier) {
                 if (selected.hast) runCatching { processor.markdownToHast(settled) } else null
             }
         val viewControls: @Composable () -> Unit = {
+            documentControls()
             ViewSelector(selected, layout.allowSplit) { viewIndex = it.ordinal }
             if (selected.preview && headingNavigation != null) {
                 OutlineMenu(outline, headingNavigation, maxHeight.value)
@@ -203,9 +230,9 @@ internal fun MarkdownPreview(modifier: Modifier = Modifier) {
                 onDemoteHeadings = { demoteHeadings = it },
                 customRenderers = customRenderers,
                 onCustomRenderers = { customRenderers = it },
+                resetLabel = resetLabel,
                 onReset = {
-                    source = sampleMarkdown
-                    settled = sampleMarkdown
+                    onReset()
                     stripCode = false
                     demoteHeadings = false
                     customRenderers = false
@@ -219,14 +246,14 @@ internal fun MarkdownPreview(modifier: Modifier = Modifier) {
         Column(Modifier.fillMaxSize()) {
             if (layout.singleToolbar) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Satteri", style = MaterialTheme.typography.titleMedium)
+                    navigation()
                     Box(Modifier.weight(1f))
                     viewControls()
                     options()
                 }
             } else {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Satteri", style = MaterialTheme.typography.titleMedium)
+                    navigation()
                     Box(Modifier.weight(1f))
                     options()
                 }
@@ -247,8 +274,9 @@ internal fun MarkdownPreview(modifier: Modifier = Modifier) {
                         paneState.SaveableStateProvider("editor") {
                             SourceEditor(
                                 source,
-                                { if (it.length <= 64_000) source = it },
+                                onSourceChange,
                                 Modifier.weight(1f).fillMaxHeight(),
+                                readOnly = readOnly,
                             )
                         }
                     }
@@ -268,9 +296,8 @@ internal fun MarkdownPreview(modifier: Modifier = Modifier) {
                                     root,
                                     customRenderers,
                                     { url ->
-                                        scope.launch {
-                                            messages.showSnackbar("Link requested: $url")
-                                        }
+                                        if (onExternalLink != null) onExternalLink(url)
+                                        else scope.launch { messages.showSnackbar("Link requested: $url") }
                                     },
                                     headingNavigation,
                                     previewScroll,
@@ -370,6 +397,7 @@ private fun PlaygroundOptions(
     onDemoteHeadings: (Boolean) -> Unit,
     customRenderers: Boolean,
     onCustomRenderers: (Boolean) -> Unit,
+    resetLabel: String,
     onReset: () -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
@@ -392,7 +420,7 @@ private fun PlaygroundOptions(
             OptionItem("Custom renderers", customRenderers, onCustomRenderers)
             HorizontalDivider()
             DropdownMenuItem(
-                text = { Text("Reset sample") },
+                text = { Text(resetLabel) },
                 onClick = {
                     expanded = false
                     onReset()
@@ -417,13 +445,14 @@ private fun OptionItem(label: String, enabled: Boolean, onChange: (Boolean) -> U
 }
 
 @Composable
-private fun SourceEditor(source: String, onChange: (String) -> Unit, modifier: Modifier) {
+private fun SourceEditor(source: String, onChange: (String) -> Unit, modifier: Modifier, readOnly: Boolean) {
     OutlinedTextField(
         value = source,
         onValueChange = onChange,
+        readOnly = readOnly,
         modifier = modifier,
         textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
-        label = { Text("Markdown source") },
+        label = { Text(if (readOnly) "Original Markdown source" else "Markdown source") },
     )
 }
 

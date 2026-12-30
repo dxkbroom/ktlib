@@ -12,8 +12,8 @@ android {
         applicationId = "io.github.dxkbroom.examples.satteri.playground"
         minSdk = 28
         targetSdk = 36
-        versionCode = 3
-        versionName = "0.2.1"
+        versionCode = 4
+        versionName = "0.3.0"
         ndk { abiFilters += "arm64-v8a" }
     }
     providers.gradleProperty("playgroundDebugKeystore").orNull?.let { keystore ->
