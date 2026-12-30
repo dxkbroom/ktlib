@@ -75,3 +75,117 @@ launcher registration after 0.2.1. The new Android app can install alongside
 the older `io.github.dxkbroom.examples.multiplatform` package; its local data
 does not migrate. This package change is inherited from main, not a new
 compatibility layer.
+
+Both 0.3.0 Android variants use the **same preserved experimental signing
+certificate as 0.2.1**:
+
+`c5df6e11e98ec2fd10fc3dc773e71c42fde5b0bd07ffa2951571002bcfb77515`.
+
+The local private debug keystore is not committed or uploaded. The new
+package ID, rather than a certificate change, explains why Android will
+install the app alongside the earlier application. Future builds of the new
+package can use that same signing identity.
+
+## APK size and impact
+
+The exact Android release is versionName 0.3.0, versionCode 4, ARM64 only,
+minSdk 28, targetSdk/compileSdk 36. Android Gradle Plugin 9.5.3 is inherited
+from current main. Both Android variants were built from the exact same
+revision and signing configuration; release enables R8 and resource shrinking.
+
+| ZIP payload (compressed bytes) | 0.3.0 debug | 0.3.0 optimized |
+| --- | ---: | ---: |
+| Assets | 0 | 7,338 |
+| DEX | 31,798,540 | 2,285,052 |
+| META-INF | 18,527 | 18,555 |
+| Native | 2,117,992 | 2,117,992 |
+| Other | 15,018 | 15,003 |
+| Resources | 501,024 | 100,726 |
+| ZIP/signature/alignment overhead | 34,413 | 30,032 |
+| **Actual APK bytes** | **34,485,514** | **4,574,698** |
+
+The optimized APK is 29,910,816 bytes smaller than this revision's debug
+APK (86.7%). It is 54,564 bytes (+1.21%) larger than the previous optimized
+0.2.1 APK (4,520,134 bytes), and remains below 5 MiB. The compressed DEX
+increase is 53,544 bytes; resources increased 4,938 bytes. This historical
+comparison includes the inherited application identity/icon and AGP changes,
+so it is not a controlled single-feature attribution. Satteri and Satteri
+Compose core versions and native code are unchanged, and no new generic
+HTTP or database dependency was required. Kotlin JSON and AndroidX lifecycle
+ViewModel were already resolved in the project's dependency graph.
+
+The two ARM64 native entries remain 2,107,896 bytes for Satteri and 10,096
+bytes for Compose graphics path; Satteri's native SHA-256 remains
+`4fea3f157f31b35ae8a1233a5422da8b0d182123a29e947a09ee69f35432b28e`.
+R8's shared optimized DEX cannot be precisely attributed to individual
+libraries. The previous APK measurements are preserved in the
+[0.2.1 release notes](satteri-playground-v0.2.1.md).
+
+Optimized APK SHA-256:
+
+`632ff55f62ea82b64680f8864bd7cdc58e7fd4e1bb630636cb41f9b843e9d3f2`.
+
+Both actual APKs passed v2 signature verification, 16 KiB native page and
+ZIP alignment, manifest version/ABI/launcher checks, exact INTERNET +
+SEND text/plain DEFAULT + singleTop declaration and absence of VIEW, and
+all 16 expected static JNI DEX descriptors and matching AArch64 ELF exports.
+These are packaged-artifact checks, not an Android device launch.
+
+## Verification
+
+The final source passed 18 desktop tests and 15 Android host tests (33 total),
+including source normalization, slash-branch/UTF-8 handling, status/size limits,
+offline codec round-trip, original/draft independence during refresh,
+late/stale editor and bookmark callback guards, actual JVM filesystem storage
+replacement, and an opt-in real JVM public raw/API README fetch. The latter
+used real coroutine time, not virtual test time, and verified equal downloaded
+README contents. The common tests exercise the application-owned seams, not
+upstream Markdown conformance.
+
+Reproduce the host tests and Android package:
+
+```sh
+KTLIB_LIVE_GITHUB_TEST=1 ./gradlew \
+  :examples:satteri-playground:desktopTest \
+  :examples:satteri-playground:testAndroidHostTest
+
+./gradlew spotlessCheck \
+  :examples:satteri-playground:detekt \
+  :examples:satteri-playground:detektMainDesktop \
+  :examples:satteri-playground:detektTestDesktop \
+  :examples:satteri-playground:detektMainAndroid \
+  :examples:satteri-playground:detektHostTestAndroid \
+  :examples:satteri-playground:androidApp:assembleDebug \
+  :examples:satteri-playground:androidApp:assembleRelease \
+  -PplaygroundDebugKeystore=/path/to/debug.keystore
+
+apks=examples/satteri-playground/androidApp/build/outputs/apk
+python3 examples/satteri-playground/docs/apk-size.py \
+  "$apks/debug/androidApp-debug.apk" "$apks/release/androidApp-release.apk"
+python3 examples/satteri-playground/docs/verify-apk.py \
+  "$apks/debug/androidApp-debug.apk" "$apks/release/androidApp-release.apk"
+```
+
+The full final Gradle invocation succeeded (230 tasks, 205 executed) including
+both APKs, Android lint-vital, the five Detekt checks and the Wasm development
+distribution. A subsequent SpotlessCheck and detailed Detekt run also
+succeeded. Detekt's K2 analysis reports three compiler-analysis diagnostics
+per desktop/Android main task for the multiplatform
+`rememberReaderPlatform` expect/actual declaration (same-module and missing
+expect/actual resolution). No rule findings were emitted, but those diagnostics
+limit semantic lint accuracy for that declaration. The actual Kotlin compiler
+accepted both targets and the packaged application builds passed.
+
+The exact final Wasm distribution was exercised in Chrome at 853×480 and
+390×844. The real public raw GitHub README returned HTTP 200, opened in the
+native Compose preview, was bookmarked and edited, and the read-only original
+remained unchanged. A second live refresh returned HTTP 200 without replacing
+the draft. Blocking both GitHub request hosts and reloading the local app
+preserved the draft, original and bookmark; the bookmark reopened at portrait
+width. This is a browser interaction check of the real app, not a mocked
+renderer. Repository-root README API transport was additionally verified
+by the real JVM test.
+
+No physical Android device or emulator was available to exercise the system
+share chooser or device rotation, and iOS compilation requires a macOS host.
+No remote Maven publication was attempted.
