@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -33,6 +34,7 @@ public class MainActivity : ComponentActivity() {
             SatteriPlayground(
                 sharedUrl = sharedText,
                 readerState = readerViewModel.state,
+                backHandler = { enabled, onBack -> BackHandler(enabled, onBack) },
                 onSharedUrlConsumed = {
                     if (pendingShare == sharedText) pendingShare = null
                 },

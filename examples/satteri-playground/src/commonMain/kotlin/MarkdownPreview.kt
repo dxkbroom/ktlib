@@ -8,9 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
@@ -20,6 +18,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -45,6 +44,8 @@ import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.dp
 import io.github.dxkbroom.satteri.*
 import io.github.dxkbroom.satteri.compose.*
@@ -114,11 +115,11 @@ internal val sampleMarkdown =
 internal enum class PlaygroundView(val label: String) {
     Preview("Preview"),
     Editor("Editor"),
-    Mdast("MDAST"),
-    Hast("HAST"),
+    Mdast("Markdown tree"),
+    Hast("HTML tree"),
     SplitPreview("Split preview"),
-    SplitMdast("Split MDAST"),
-    SplitHast("Split HAST");
+    SplitMdast("Split Markdown tree"),
+    SplitHast("Split HTML tree");
 
     val split: Boolean
         get() = this == SplitPreview || this == SplitMdast || this == SplitHast
@@ -183,6 +184,9 @@ internal fun MarkdownWorkspace(
     resetLabel: String = "Reset rendering options",
     onReset: () -> Unit = {},
     onExternalLink: ((String) -> Unit)? = null,
+    anchorRequest: ReaderAnchorRequest? = null,
+    onAnchorHandled: ((ReaderAnchorRequest) -> Unit)? = null,
+    onNavigate: ((HeadingEntry) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     var stripCode by rememberSaveable { mutableStateOf(false) }
@@ -209,6 +213,23 @@ internal fun MarkdownWorkspace(
     BoxWithConstraints(modifier) {
         val layout = PlaygroundLayout.forSize(maxWidth.value, maxHeight.value)
         val selected = layout.effectiveView(PlaygroundView.entries[viewIndex])
+        LaunchedEffect(anchorRequest, headingNavigation, selected) {
+            val request = anchorRequest ?: return@LaunchedEffect
+            if (!selected.preview) {
+                viewIndex = PlaygroundView.Preview.ordinal
+                return@LaunchedEffect
+            }
+            if (headingNavigation == null) return@LaunchedEffect
+            val fragment = request.fragment
+            if (fragment == null) previewScroll.scrollTo(0)
+            else {
+                for (attempt in 0 until 8) {
+                    androidx.compose.runtime.withFrameNanos {}
+                    if (headingNavigation.navigateTo("#" + fragment)) break
+                }
+            }
+            onAnchorHandled?.invoke(request)
+        }
         val hastResult =
             remember(settled, processor, selected.hast) {
                 if (selected.hast) runCatching { processor.markdownToHast(settled) } else null
@@ -216,9 +237,7 @@ internal fun MarkdownWorkspace(
         val viewControls: @Composable () -> Unit = {
             documentControls()
             ViewSelector(selected, layout.allowSplit) { viewIndex = it.ordinal }
-            if (selected.preview && headingNavigation != null) {
-                OutlineMenu(outline, headingNavigation, maxHeight.value)
-            }
+
         }
         val options: @Composable () -> Unit = {
             PlaygroundOptions(
@@ -305,6 +324,7 @@ internal fun MarkdownWorkspace(
                                     headingNavigation,
                                     previewScroll,
                                     panel,
+                                    onNavigate,
                                 )
                             }
                         } else {
@@ -318,6 +338,13 @@ internal fun MarkdownWorkspace(
     }
 }
 
+private fun PlaygroundView.icon(): PlaygroundIcon = when {
+    split -> PlaygroundIcon.Split
+    editor -> PlaygroundIcon.Edited
+    preview -> PlaygroundIcon.Preview
+    else -> PlaygroundIcon.Tree
+}
+
 @Composable
 private fun ViewSelector(
     selected: PlaygroundView,
@@ -326,7 +353,7 @@ private fun ViewSelector(
 ) {
     var expanded by remember { mutableStateOf(false) }
     Box {
-        MenuButton(selected.label, expanded, { expanded = true })
+        MenuButton(selected.label, expanded, { expanded = true }, icon = selected.icon())
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             Text(
                 "View",
@@ -338,6 +365,7 @@ private fun ViewSelector(
                 .forEach { view ->
                     DropdownMenuItem(
                         text = { Text(view.label) },
+                        leadingIcon = { ActionIcon(view.icon()) },
                         onClick = {
                             expanded = false
                             onSelect(view)
@@ -345,47 +373,6 @@ private fun ViewSelector(
                         modifier = Modifier.semantics { this.selected = selected == view },
                     )
                 }
-        }
-    }
-}
-
-@Composable
-private fun OutlineMenu(
-    outline: HeadingOutline,
-    navigation: HeadingNavigationState,
-    availableHeight: Float,
-) {
-    var expanded by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-    Box {
-        MenuButton("Outline", expanded, { expanded = true }, enabled = outline.entries.isNotEmpty())
-        DropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false },
-            modifier =
-                Modifier.widthIn(max = 320.dp)
-                    .heightIn(max = (availableHeight - 56).coerceAtLeast(100f).dp),
-        ) {
-            Text(
-                "On this page",
-                Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                style = MaterialTheme.typography.labelMedium,
-            )
-            outline.entries.forEach { entry ->
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            entry.title,
-                            Modifier.padding(start = ((entry.depth - 1).coerceAtLeast(0) * 10).dp),
-                        )
-                    },
-                    onClick = {
-                        expanded = false
-                        scope.launch { navigation.navigateTo(entry.id) }
-                    },
-                    modifier = Modifier.semantics { selected = navigation.selectedId == entry.id },
-                )
-            }
         }
     }
 }
@@ -410,6 +397,7 @@ private fun PlaygroundOptions(
             if (enabledCount == 0) "Options" else "Options ($enabledCount)",
             expanded,
             { expanded = true },
+            icon = PlaygroundIcon.Settings,
         )
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             Text(
@@ -424,6 +412,7 @@ private fun PlaygroundOptions(
             HorizontalDivider()
             DropdownMenuItem(
                 text = { Text(resetLabel) },
+                leadingIcon = { ActionIcon(PlaygroundIcon.Undo) },
                 onClick = {
                     expanded = false
                     onReset()
@@ -454,9 +443,26 @@ private fun SourceEditor(
     modifier: Modifier,
     readOnly: Boolean,
 ) {
+    var editor by rememberSaveable(stateSaver = TextFieldValue.Saver) {
+        mutableStateOf(TextFieldValue(source))
+    }
+    LaunchedEffect(source) {
+        if (editor.text != source) {
+            val start = editor.selection.start.coerceIn(0, source.length)
+            val end = editor.selection.end.coerceIn(0, source.length)
+            editor = TextFieldValue(source, TextRange(start, end))
+        }
+    }
     OutlinedTextField(
-        value = source,
-        onValueChange = onChange,
+        value = editor,
+        onValueChange = { next ->
+            if (readOnly) editor = next.copy(text = source)
+            else if (next.text.length <= 96_000) {
+                editor = next
+                onChange(next.text)
+            }
+        },
+        colors = OutlinedTextFieldDefaults.colors(cursorColor = MaterialTheme.colorScheme.onSurface),
         readOnly = readOnly,
         modifier = modifier,
         textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
@@ -478,7 +484,7 @@ private fun InspectorPane(
         }
     if (hast && hastResult?.isFailure == true) {
         Text(
-            "HAST conversion failed: ${hastResult.exceptionOrNull()?.message.orEmpty()}",
+            "HTML tree conversion failed: ${hastResult.exceptionOrNull()?.message.orEmpty()}",
             color = MaterialTheme.colorScheme.error,
         )
     } else {
@@ -510,6 +516,7 @@ private fun PreviewPane(
     navigation: HeadingNavigationState,
     scroll: androidx.compose.foundation.ScrollState,
     modifier: Modifier,
+    onNavigate: ((HeadingEntry) -> Unit)?,
 ) {
     val style = SatteriMarkdownDefaults.style()
     val renderers = remember(custom) { playgroundRenderers(custom) }
@@ -518,7 +525,11 @@ private fun PreviewPane(
         shape = MaterialTheme.shapes.medium,
         modifier = modifier,
     ) {
-        Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(12.dp)) {
+        Column(Modifier.fillMaxSize()) {
+            if (navigation.outline.entries.isNotEmpty()) {
+                OnThisPage(navigation, scroll, Modifier.fillMaxWidth(), onNavigate)
+            }
+            Column(Modifier.weight(1f).fillMaxWidth().then(navigation.viewport(scroll)).verticalScroll(scroll).padding(12.dp)) {
             SatteriMarkdown(
                 root = root,
                 modifier = Modifier.fillMaxWidth(),
@@ -526,7 +537,9 @@ private fun PreviewPane(
                 renderers = renderers,
                 style = if (custom) style.copy(blockSpacing = 18.dp) else style,
                 navigation = navigation,
+                onNavigate = onNavigate,
             )
+            }
         }
     }
 }

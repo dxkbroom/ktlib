@@ -16,6 +16,12 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.PlainTooltip
+import androidx.compose.material3.rememberTooltipState
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -55,8 +61,11 @@ internal fun PlaygroundNavigation(
     var confirmRevert by remember { mutableStateOf<ReaderDocument?>(null) }
     var confirmRemove by remember { mutableStateOf<ReaderDocument?>(null) }
     val document = controller.library.active
+    if (readerMode && controller.canGoBack) {
+        TooltipAction(PlaygroundIcon.Back, "Back", { controller.back() })
+    }
     Box {
-        MenuButton(if (readerMode) "GitHub" else "Satteri", expanded, { expanded = true })
+        MenuButton(if (readerMode) "GitHub" else "Satteri", expanded, { expanded = true }, icon = if (readerMode) PlaygroundIcon.Github else PlaygroundIcon.Sample)
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
@@ -64,6 +73,7 @@ internal fun PlaygroundNavigation(
         ) {
             DropdownMenuItem(
                 text = { Text("Markdown sample") },
+                leadingIcon = { ActionIcon(PlaygroundIcon.Sample) },
                 onClick = {
                     expanded = false
                     onSample()
@@ -72,6 +82,7 @@ internal fun PlaygroundNavigation(
             )
             DropdownMenuItem(
                 text = { Text("GitHub reader") },
+                leadingIcon = { ActionIcon(PlaygroundIcon.Github) },
                 onClick = {
                     expanded = false
                     onReader()
@@ -82,6 +93,7 @@ internal fun PlaygroundNavigation(
                 HorizontalDivider()
                 DropdownMenuItem(
                     text = { Text("Open link / Bookmarks") },
+                leadingIcon = { ActionIcon(PlaygroundIcon.Library) },
                     onClick = {
                         expanded = false
                         controller.libraryView()
@@ -101,6 +113,7 @@ internal fun PlaygroundNavigation(
                                 if (document.bookmarked) "Remove bookmark" else "Bookmark document",
                             )
                         },
+                        leadingIcon = { ActionIcon(if (document.bookmarked) PlaygroundIcon.Bookmarked else PlaygroundIcon.Bookmark) },
                         onClick = {
                             expanded = false
                             controller.bookmark(!document.bookmarked, document.source)
@@ -108,6 +121,7 @@ internal fun PlaygroundNavigation(
                     )
                     DropdownMenuItem(
                         text = { Text("Rename document") },
+                leadingIcon = { ActionIcon(PlaygroundIcon.Rename) },
                         onClick = {
                             expanded = false
                             rename = document
@@ -120,6 +134,7 @@ internal fun PlaygroundNavigation(
                                 else "Cancel refresh",
                             )
                         },
+                        leadingIcon = { ActionIcon(if (controller.pending == null) PlaygroundIcon.Refresh else PlaygroundIcon.Close) },
                         onClick = {
                             expanded = false
                             if (controller.pending == null)
@@ -129,6 +144,7 @@ internal fun PlaygroundNavigation(
                     )
                     DropdownMenuItem(
                         text = { Text("Revert local edits") },
+                leadingIcon = { ActionIcon(PlaygroundIcon.Undo) },
                         enabled = document.draft != null,
                         onClick = {
                             expanded = false
@@ -137,6 +153,7 @@ internal fun PlaygroundNavigation(
                     )
                     DropdownMenuItem(
                         text = { Text("Remove local copy") },
+                leadingIcon = { ActionIcon(PlaygroundIcon.Delete) },
                         onClick = {
                             expanded = false
                             confirmRemove = document
@@ -236,6 +253,9 @@ internal fun GithubReaderScreen(
                     VersionMenu(original, document.draft != null) { original = it }
                 },
                 readOnly = original,
+                anchorRequest = controller.anchorRequest,
+                onAnchorHandled = controller::consumeAnchor,
+                onNavigate = { controller.selectFragment(it.id) },
                 onExternalLink = { link ->
                     val resolved = document.source.resolveLink(link)
                     if (resolved != null) {
@@ -281,10 +301,12 @@ private fun VersionMenu(original: Boolean, changed: Boolean, onSelect: (Boolean)
             if (original) "Original" else if (changed) "Edited *" else "Edited",
             expanded,
             { expanded = true },
+            icon = if (original) PlaygroundIcon.Original else PlaygroundIcon.Edited,
         )
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             DropdownMenuItem(
                 text = { Text("Original (read-only)") },
+                leadingIcon = { ActionIcon(PlaygroundIcon.Original) },
                 onClick = {
                     expanded = false
                     onSelect(true)
@@ -293,6 +315,7 @@ private fun VersionMenu(original: Boolean, changed: Boolean, onSelect: (Boolean)
             )
             DropdownMenuItem(
                 text = { Text("Edited (local draft)") },
+                leadingIcon = { ActionIcon(PlaygroundIcon.Edited) },
                 onClick = {
                     expanded = false
                     onSelect(false)
@@ -319,7 +342,7 @@ private fun ReaderLibraryPage(
             navigation()
             Box(Modifier.weight(1f))
             if (controller.library.active != null)
-                TextButton(onClick = controller::documentView) { Text("Current document") }
+                TooltipAction(PlaygroundIcon.Current, "Current document", controller::documentView)
         }
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
             Column(
@@ -424,7 +447,7 @@ private fun ReaderDocumentCard(document: ReaderDocument, open: () -> Unit, remov
                     style = MaterialTheme.typography.labelMedium,
                 )
                 Box(Modifier.weight(1f))
-                TextButton(onClick = remove) { Text("Remove") }
+                TooltipAction(PlaygroundIcon.Delete, "Remove local copy", remove)
             }
         }
     }
@@ -447,4 +470,17 @@ private fun RemoveDocumentDialog(
         confirmButton = { TextButton(onClick = onRemove) { Text("Remove copy") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
+}
+
+/** Icon-only actions retain a descriptive tooltip and accessibility name. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TooltipAction(icon: PlaygroundIcon, label: String, action: () -> Unit) {
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+        tooltip = { PlainTooltip { Text(label) } },
+        state = rememberTooltipState(),
+    ) {
+        IconButton(onClick = action) { ActionIcon(icon, description = label) }
+    }
 }

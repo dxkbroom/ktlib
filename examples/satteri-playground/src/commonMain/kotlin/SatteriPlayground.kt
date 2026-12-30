@@ -1,6 +1,8 @@
 package io.github.dxkbroom.examples.satteri.playground
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -24,6 +26,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.first
 
@@ -33,6 +36,7 @@ fun SatteriPlayground(
     sharedUrl: String? = null,
     onSharedUrlConsumed: () -> Unit = {},
     readerState: PlaygroundReaderState? = null,
+    backHandler: @Composable (Boolean, () -> Unit) -> Unit = { _, _ -> },
 ) {
     val colors = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()
     MaterialTheme(colorScheme = colors) {
@@ -41,6 +45,7 @@ fun SatteriPlayground(
             val controller = state.controller
             var preferredReaderMode by rememberSaveable { mutableStateOf<Boolean?>(null) }
             val readerMode = preferredReaderMode ?: false
+            backHandler(readerMode && controller.canGoBack) { controller.back() }
             var preferredLibraryPage by rememberSaveable { mutableStateOf<Boolean?>(null) }
             val pages = rememberSaveableStateHolder()
             LaunchedEffect(state) { state.start(preferredLibraryPage) }
@@ -101,9 +106,13 @@ internal fun MenuButton(
     expanded: Boolean,
     onClick: () -> Unit,
     enabled: Boolean = true,
+    icon: PlaygroundIcon? = null,
 ) {
     TextButton(onClick = onClick, enabled = enabled) {
-        Text(label, style = MaterialTheme.typography.labelLarge)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            icon?.let { ActionIcon(it, Modifier.size(18.dp)) }
+            Text(label, style = MaterialTheme.typography.labelLarge)
+        }
         ExposedDropdownMenuDefaults.TrailingIcon(
             expanded = expanded,
             modifier = Modifier.size(18.dp),

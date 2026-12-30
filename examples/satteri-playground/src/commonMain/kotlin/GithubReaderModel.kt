@@ -23,7 +23,8 @@ internal data class GithubMarkdownSource(
     /** Resolve a relative Markdown link within the repository; external targets remain explicit. */
     fun resolveLink(link: String): String? {
         if (link.startsWith("https://", ignoreCase = true)) return link
-        if (link.startsWith("#") || link.startsWith("/") || ':' in link || '\\' in link) return null
+        if (link.startsWith("#")) return "$url$link"
+        if (link.startsWith("/") || ':' in link || '\\' in link) return null
         val relative = link.substringBefore('#').substringBefore('?')
         if (relative.isBlank()) return null
         val base = if ("/blob/" in url) url.substringBeforeLast('/') else "$url/blob/HEAD"
@@ -59,16 +60,21 @@ private val repoPattern = Regex("[A-Za-z0-9_.-]{1,100}")
 private val markdownSuffixes = setOf("md", "markdown", "mdown", "mkd", "mkdn")
 
 /** Extract a supported public URL from pasted or Android-shared text; never fetch its query. */
-internal fun githubSource(text: String): GithubMarkdownSource? {
+internal fun githubSource(text: String): GithubMarkdownSource? = githubReaderTarget(text)?.source
+
+internal data class GithubReaderTarget(val source: GithubMarkdownSource, val fragment: String?)
+
+internal fun githubReaderTarget(text: String): GithubReaderTarget? {
     if (text.length > 16_384) return null
-    return sharedLink
-        .findAll(text)
-        .mapNotNull { match ->
-            val candidate = match.value
-            parseGithubUrl(candidate)
-                ?: parseGithubUrl(candidate.trimEnd('.', ',', ';', ')', ']', '}'))
-        }
-        .firstOrNull()
+    return sharedLink.findAll(text).mapNotNull { match ->
+        val original = match.value
+        val candidate = original.takeIf { parseGithubUrl(it) != null }
+            ?: original.trimEnd('.', ',', ';', ')', ']', '}')
+        val source = parseGithubUrl(candidate) ?: return@mapNotNull null
+        val fragment = candidate.substringAfter('#', "").trimEnd(')', ']', '}').takeIf { it.isNotEmpty() }
+            ?.let(::decodeSegment)?.takeIf { it.length <= 512 && it.none { c -> c.code < 32 || c.code == 127 } }
+        GithubReaderTarget(source, fragment)
+    }.firstOrNull()
 }
 
 private fun parseGithubUrl(value: String): GithubMarkdownSource? {

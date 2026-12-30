@@ -9,6 +9,50 @@ private const val MAX_ROWS = 750
 
 private fun compact(value: String): String = value.replace("\n", " ↵ ").take(100)
 
+/** Explicit presentation names remain identical when Android R8 obfuscates Kotlin classes. */
+private fun mdLabel(node: MdNode): String =
+    when (node) {
+        is MdRoot -> "Root"
+        is MdBlockQuote -> "Block Quote"
+        is MdBreak -> "Break"
+        is MdCode -> "Code"
+        is MdContainerDirective -> "Container Directive"
+        is MdCustom -> "Custom"
+        is MdDefinition -> "Definition"
+        is MdDelete -> "Delete"
+        is MdDescriptionDetails -> "Description Details"
+        is MdDescriptionList -> "Description List"
+        is MdDescriptionTerm -> "Description Term"
+        is MdEmphasis -> "Emphasis"
+        is MdFootnoteDefinition -> "Footnote Definition"
+        is MdFootnoteReference -> "Footnote Reference"
+        is MdHeading -> "Heading"
+        is MdImage -> "Image"
+        is MdImageReference -> "Image Reference"
+        is MdInlineCode -> "Inline Code"
+        is MdInlineHtml -> "Inline HTML"
+        is MdInlineMath -> "Inline Math"
+        is MdLeafDirective -> "Leaf Directive"
+        is MdLink -> "Link"
+        is MdLinkReference -> "Link Reference"
+        is MdList -> "List"
+        is MdListItem -> "List Item"
+        is MdMath -> "Math"
+        is MdParagraph -> "Paragraph"
+        is MdRawHtml -> "Raw HTML"
+        is MdStrong -> "Strong"
+        is MdSubscript -> "Subscript"
+        is MdSuperscript -> "Superscript"
+        is MdTable -> "Table"
+        is MdTableCell -> "Table Cell"
+        is MdTableRow -> "Table Row"
+        is MdText -> "Text"
+        is MdTextDirective -> "Text Directive"
+        is MdThematicBreak -> "Thematic Break"
+        is MdToml -> "TOML"
+        is MdYaml -> "YAML"
+    }
+
 internal fun inspect(root: MdRoot): List<AstRow> = buildList {
     fun visit(node: MdNode, depth: Int) {
         if (size >= MAX_ROWS) return
@@ -46,7 +90,7 @@ internal fun inspect(root: MdRoot): List<AstRow> = buildList {
         add(
             AstRow(
                 depth,
-                node::class.simpleName.orEmpty() +
+                mdLabel(node) +
                     position +
                     if (detail.isEmpty()) metadata else " — $detail$metadata",
             ),
@@ -90,14 +134,14 @@ internal fun inspect(root: HastRoot): List<AstRow> = buildList {
         if (size >= MAX_ROWS) return
         val (label, children) =
             when (node) {
-                is HastRoot -> "HastRoot" to node.children
+                is HastRoot -> "Root" to node.children
                 is HastElement ->
-                    ("HastElement <${node.tagName}> " + compact(node.properties.toString())) to
+                    ("Element <${node.tagName}> " + compact(node.properties.toString())) to
                         (node.children + listOfNotNull(node.content))
-                is HastText -> "HastText — ${compact(node.value)}" to emptyList()
-                is HastComment -> "HastComment — ${compact(node.value)}" to emptyList()
-                is HastRaw -> "HastRaw — ${compact(node.value)}" to emptyList()
-                is HastDoctype -> "HastDoctype" to emptyList()
+                is HastText -> "Text — ${compact(node.value)}" to emptyList()
+                is HastComment -> "Comment — ${compact(node.value)}" to emptyList()
+                is HastRaw -> "Raw HTML — ${compact(node.value)}" to emptyList()
+                is HastDoctype -> "Doctype" to emptyList()
             }
         add(AstRow(depth, label))
         for (child in children) visit(child, depth + 1)
