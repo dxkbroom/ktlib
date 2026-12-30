@@ -91,7 +91,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.contract.outputs.tag }}
-          BUILD_SHA: ${{ github.event.workflow_run.head_sha }}
+          BUILD_SHA: ${{ steps.contract.outputs.commit }}
         run: |
           python3 scripts/ci/release_contract.py \
             --sha "$BUILD_SHA" --tag "$TAG" \

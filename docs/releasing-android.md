@@ -74,7 +74,7 @@ Recover the public certificate fingerprint without displaying the password:
 
 ```sh
 export SATTERI_RELEASE_KEYSTORE_PASSWORD=$(cat ktlib-release-recovery/password.txt)
-keytool -exportcert -storetype PKCS12 -keystore ktlib-release-recovery/release.p12 \\
+keytool -exportcert -storetype PKCS12 -keystore ktlib-release-recovery/release.p12 \
   -alias satteri-playground -storepass:env SATTERI_RELEASE_KEYSTORE_PASSWORD |
   sha256sum
 unset SATTERI_RELEASE_KEYSTORE_PASSWORD
@@ -86,8 +86,8 @@ secrets. From an authorized GitHub CLI session:
 ```sh
 base64 -w0 ktlib-release-recovery/release.p12 |
   gh secret set SATTERI_RELEASE_KEYSTORE_BASE64 --repo dxkbroom/ktlib --env satteri-release
-gh secret set SATTERI_RELEASE_KEYSTORE_PASSWORD --repo dxkbroom/ktlib --env satteri-release \\
-  < ktlib-release-recovery/password.txt
+tr -d '\r\n' < ktlib-release-recovery/password.txt |
+  gh secret set SATTERI_RELEASE_KEYSTORE_PASSWORD --repo dxkbroom/ktlib --env satteri-release
 ```
 
 Never regenerate the key for a subsequent version. A new certificate makes

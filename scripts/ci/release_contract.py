@@ -27,6 +27,7 @@ def metadata(revision):
 def resolve(sha, tag_hint=None, trusted_ref="refs/remotes/origin/main"):
     if not SHA.fullmatch(sha):
         raise ValueError("Invalid commit SHA")
+    sha = git("rev-parse", f"{sha}^{{commit}}")
     tags = [
         name
         for name in git("tag", "--points-at", sha, "--list", f"{PREFIX}*").splitlines()
@@ -35,7 +36,7 @@ def resolve(sha, tag_hint=None, trusted_ref="refs/remotes/origin/main"):
     if len(tags) != 1:
         raise ValueError("Expected exactly one stable Satteri Playground tag pointing at the build")
     tag = tags[0]
-    if tag_hint and tag_hint != tag:
+    if tag_hint and tag_hint.removeprefix("refs/tags/") != tag:
         raise ValueError("Build event ref does not match the actual release tag")
     if git("rev-parse", f"refs/tags/{tag}^{{commit}}") != sha:
         raise ValueError("Release tag moved")
@@ -71,10 +72,11 @@ def main():
     parser.add_argument("--operations", type=Path, required=True)
     args = parser.parse_args()
     tag, name, code, notes = resolve(args.sha, args.tag)
-    args.output.write_text(f"tag={tag}\nversion={name}\nversion_code={code}\n")
+    commit = git("rev-parse", f"{args.sha}^{{commit}}")
+    args.output.write_text(f"tag={tag}\nversion={name}\nversion_code={code}\ncommit={commit}\n")
     args.notes.write_text(notes + "\n")
-    args.operations.write_text(git("show", f"{args.sha}:modules/satteri/rust/operations.tsv") + "\n")
-    print(f"Verified trusted release {tag}, Android versionCode {code}, {args.sha}")
+    args.operations.write_text(git("show", f"{commit}:modules/satteri/rust/operations.tsv") + "\n")
+    print(f"Verified trusted release {tag}, Android versionCode {code}, {commit}")
 
 
 if __name__ == "__main__":

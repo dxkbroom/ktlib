@@ -43,6 +43,13 @@ class ReleaseContractTest(unittest.TestCase):
             (PREFIX + "0.4.0", "0.4.0", 5, "# Version 0.4.0"),
         )
 
+    def test_annotated_tag_object_event_is_peeled_to_commit(self):
+        tag = PREFIX + "0.4.0"
+        git("tag", "-a", tag, "-m", "Release")
+        tag_object = git("rev-parse", f"refs/tags/{tag}")
+        self.assertNotEqual(tag_object, self.sha)
+        self.assertEqual(resolve(tag_object, f"refs/tags/{tag}")[0], tag)
+
     def test_untrusted_branch_is_not_signed(self):
         git("switch", "-qc", "untrusted")
         sha = self.commit_version("0.5.0", 6)

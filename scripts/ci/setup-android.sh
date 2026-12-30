@@ -27,7 +27,7 @@ if [[ ! -x "$ANDROID_HOME/ndk/$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/llv
 fi
 if (( ${#packages[@]} )); then
   curl --proto '=https' --tlsv1.2 --fail --silent --show-error --location \
-    https://dl.google.com/android/cli/latest/linux_x86_64/android-cli -o "$cli"
+    https://dl.google.com/android/cli/1.1.17205650/linux_x86_64/android-cli -o "$cli"
   printf '%s  %s\n' "$cli_sha" "$cli" | sha256sum --check
   chmod 700 "$cli"
   "$cli" --no-metrics sdk install --sdk="$ANDROID_HOME" "${packages[@]}"
