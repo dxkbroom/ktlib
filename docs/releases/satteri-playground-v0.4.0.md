@@ -50,6 +50,16 @@ The measurements below are the previously verified **pre-publication test
 build** using a disposable certificate, not the permanent release asset.
 The permanent release is independently built, signed and verified in CI.
 
+CI also fixes the actual prior build diagnostics: each platform launcher now
+owns reader state explicitly, avoiding the composable expect/actual Detekt
+analysis issue; the Wasm bundler resolves Ktor's only dynamic module (`ws`)
+through its declared browser export; and the Android packaging DSL pins the
+same NDK r29 as the native Rust build instead of AGP's absent default. The
+verified native stripping task reduced the Satteri ELF from 2,107,896 to
+1,563,256 bytes, keeping its exported symbols and 16 KiB alignment. The final
+APK's actual size and SHA-256 are published by the release workflow, rather
+than extrapolating from the disposable measurement.
+
 ## Verification and package identity
 
 Android application ID remains `io.github.dxkbroom.examples.satteri.playground`,

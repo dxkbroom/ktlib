@@ -10,8 +10,12 @@ identities. Later releases signed by the same permanent key can update in place.
 
 - [CI](../.github/workflows/ci.yml) runs format/lint, tests, the optimized
   unsigned ARM64 Android build, and a real disposable-key signing test. It
-  never receives permanent signing secrets. Warnings reported by Gradle fail
-  the build.
+  never receives permanent signing secrets. Gradle warning mode and an explicit
+  diagnostic gate fail on compiler, npm, webpack, Android toolchain and other
+  actionable build warnings that Gradle does not treat as errors.
+  The deliberately invalid semantic lint fixture still generates its complete
+  checked report and enforces exactly the expected findings; duplicate console
+  rendering of those negative-test findings is disabled only for that fixture.
 - A stable `satteri-playground-vMAJOR.MINOR.PATCH` tag on main starts a
   [secretless package build](../.github/workflows/satteri-android-build.yml).
   VersionName must match the tag; versionCode must increase; notes must exist.
