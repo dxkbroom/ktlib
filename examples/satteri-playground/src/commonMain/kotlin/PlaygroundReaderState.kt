@@ -7,7 +7,8 @@ import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.launch
 
 /** Reader state and serialized persistence live in the owning application lifecycle, not a pane. */
-public class PlaygroundReaderState internal constructor(
+public class PlaygroundReaderState
+internal constructor(
     platform: ReaderPlatform,
     private val scope: CoroutineScope,
 ) {
@@ -26,9 +27,10 @@ public class PlaygroundReaderState internal constructor(
             }
         }
         scope.launch {
-            snapshotFlow { controller.pending }.collectLatest { request ->
-                if (request != null) controller.fetch(request)
-            }
+            snapshotFlow { controller.pending }
+                .collectLatest { request ->
+                    if (request != null) controller.fetch(request)
+                }
         }
     }
 }

@@ -63,10 +63,11 @@ val JvmReaderPlatformTest by testSuite {
                         githubSource("https://github.com/dxkbroom/ktlib/blob/main/README.md"),
                     )
                 val repo = requireNotNull(githubSource("https://github.com/dxkbroom/ktlib"))
-                val (a, b) = withContext(Dispatchers.Default) {
-                    decodeMarkdown(platform.fetch(raw.fetchUrl, MAX_MARKDOWN_BYTES)) to
-                        decodeMarkdown(platform.fetch(repo.fetchUrl, MAX_MARKDOWN_BYTES))
-                }
+                val (a, b) =
+                    withContext(Dispatchers.Default) {
+                        decodeMarkdown(platform.fetch(raw.fetchUrl, MAX_MARKDOWN_BYTES)) to
+                            decodeMarkdown(platform.fetch(repo.fetchUrl, MAX_MARKDOWN_BYTES))
+                    }
                 assertTrue(a.contains("ktlib", ignoreCase = true))
                 assertEquals(a, b)
             } finally {

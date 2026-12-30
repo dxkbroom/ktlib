@@ -37,11 +37,7 @@ fun SatteriPlayground(
     val colors = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()
     MaterialTheme(colorScheme = colors) {
         Surface(modifier = Modifier.fillMaxSize()) {
-            val localPlatform = rememberReaderPlatform()
-            val localScope = rememberCoroutineScope()
-            val state = readerState ?: remember(localPlatform, localScope) {
-                PlaygroundReaderState(localPlatform, localScope)
-            }
+            val state = readerState ?: rememberDefaultReaderState()
             val controller = state.controller
             var preferredReaderMode by rememberSaveable { mutableStateOf<Boolean?>(null) }
             val readerMode = preferredReaderMode ?: false
@@ -50,20 +46,29 @@ fun SatteriPlayground(
             LaunchedEffect(state) { state.start(preferredLibraryPage) }
             LaunchedEffect(controller.ready) {
                 if (controller.ready) {
-                    if (preferredReaderMode == null) preferredReaderMode = controller.library.active != null
+                    if (preferredReaderMode == null)
+                        preferredReaderMode = controller.library.active != null
                     snapshotFlow { controller.showLibrary }.collect { preferredLibraryPage = it }
                 }
             }
             LaunchedEffect(sharedUrl, controller.ready) {
                 if (sharedUrl != null && controller.ready) {
                     preferredReaderMode = true
-                    val request = controller.open(sharedUrl)
-                    if (request != null) snapshotFlow { controller.pending }.first { it != request }
                     val source = githubSource(sharedUrl)
-                    if (source != null && controller.storageAvailable && controller.library.find(source) != null) {
+                    val request =
+                        controller.pending?.takeIf { it.source == source }
+                            ?: controller.open(sharedUrl)
+                    if (request != null) snapshotFlow { controller.pending }.first { it != request }
+                    if (
+                        source != null &&
+                            controller.storageAvailable &&
+                            controller.library.find(source) != null
+                    ) {
                         snapshotFlow {
-                            controller.lastPersisted?.find(source) != null || controller.storageError != null
-                        }.first { it }
+                            controller.lastPersisted?.find(source) != null ||
+                                controller.storageError != null
+                        }
+                            .first { it }
                     }
                     onSharedUrlConsumed()
                 }
@@ -104,4 +109,11 @@ internal fun MenuButton(
             modifier = Modifier.size(18.dp),
         )
     }
+}
+
+@Composable
+private fun rememberDefaultReaderState(): PlaygroundReaderState {
+    val platform = rememberReaderPlatform()
+    val scope = rememberCoroutineScope()
+    return remember(platform, scope) { PlaygroundReaderState(platform, scope) }
 }

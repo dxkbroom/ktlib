@@ -15,8 +15,13 @@ internal actual fun rememberReaderPlatform(): ReaderPlatform {
 }
 
 /** Create the reader in an Android ViewModel's scope so rotation does not interrupt local saves. */
-public fun createAndroidPlaygroundReaderState(context: Context, scope: CoroutineScope): PlaygroundReaderState =
+public fun createAndroidPlaygroundReaderState(
+    context: Context,
+    scope: CoroutineScope,
+): PlaygroundReaderState =
     PlaygroundReaderState(
-        JvmReaderPlatform(context.applicationContext.filesDir.toPath().resolve("reader-library.json")),
+        JvmReaderPlatform(
+            context.applicationContext.filesDir.toPath().resolve("reader-library.json"),
+        ),
         scope,
     )

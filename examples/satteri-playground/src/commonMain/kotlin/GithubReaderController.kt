@@ -15,6 +15,7 @@ internal class GithubReaderController(private val platform: ReaderPlatform) {
 
     var lastPersisted by mutableStateOf<ReaderLibrary?>(null)
         private set
+
     var lastInput by mutableStateOf("")
         private set
 
@@ -138,7 +139,9 @@ internal class GithubReaderController(private val platform: ReaderPlatform) {
 
     fun bookmark(value: Boolean, source: GithubMarkdownSource? = library.active?.source) {
         if (source != null && library.activeUrl == source.url) {
-            library.find(source)?.let { document -> update(library.put(document.copy(bookmarked = value))) }
+            library.find(source)?.let { document ->
+                update(library.put(document.copy(bookmarked = value)))
+            }
         }
     }
 
