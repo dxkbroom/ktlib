@@ -46,7 +46,7 @@ jobs:
         run: |
           test "$BUILD_PATH" = .github/workflows/satteri-android-build.yml
           [[ "$BUILD_RUN" =~ ^[0-9]+$ ]]
-          python3 scripts/ci/release_contract.py \
+          python3 scripts/ci/release_contract.py --mode auto \
             --sha "$BUILD_SHA" --tag "$BUILD_TAG" \
             --output "$GITHUB_OUTPUT" \
             --notes "$RUNNER_TEMP/release-notes.md" \
@@ -98,7 +98,7 @@ jobs:
           TAG: ${{ steps.contract.outputs.tag }}
           BUILD_SHA: ${{ steps.contract.outputs.commit }}
         run: |
-          python3 scripts/ci/release_contract.py \
+          python3 scripts/ci/release_contract.py --mode auto \
             --sha "$BUILD_SHA" --tag "$TAG" \
             --output "$RUNNER_TEMP/final-contract.env" \
             --notes "$RUNNER_TEMP/release-notes.md" \

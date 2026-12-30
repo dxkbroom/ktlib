@@ -2,9 +2,17 @@ name: CI
 
 on:
   pull_request:
+    paths-ignore: ['**/*.md', 'docs/**']
   push:
     branches: [main]
+    paths-ignore: ['**/*.md', 'docs/**']
   workflow_dispatch:
+    inputs:
+      mode:
+        description: Validation tier
+        type: choice
+        options: [full, fast]
+        default: full
 
 env:
   GIT_CONFIG_COUNT: '1'
@@ -15,17 +23,51 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}-${{ inputs.mode || 'fast' }}
   cancel-in-progress: true
 
 jobs:
-  check:
+  fast:
+    if: github.event_name != 'workflow_dispatch' || inputs.mode == 'fast'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Fast formatting and static contracts
+        run: scripts/ci/fast-check.sh
+
+  native:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ${{ runner.temp }}/ktlib-pr-cargo
+          key: ktlib-pr-rust-${{ runner.os }}-${{ runner.arch }}-1.99.0-${{ hashFiles('modules/satteri/rust/Cargo.lock') }}-v1
+      - name: Native host tests and actual JNI smoke
+        env:
+          CARGO_TARGET_DIR: ${{ runner.temp }}/ktlib-pr-cargo
+        run: scripts/ci/native-check.sh
+
+  full:
+    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'full'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
@@ -37,37 +79,9 @@ jobs:
         with:
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
           dependency-graph: disabled
-      - name: Install toolchains
+      - name: Install full toolchains
         run: |
           scripts/ci/setup-android.sh
           scripts/ci/setup-rust.sh
-      - name: Release contract tests
-        run: python3 -m unittest discover -s scripts/ci -p 'test_*.py'
-      - name: Check, test and build
-        shell: bash
-        run: |
-          set -euo pipefail
-          ./gradlew --console=plain --warning-mode=fail \
-            spotlessCheck syntaxLint semanticLint \
-            :modules:satteri:jvmTest \
-            :modules:satteri:jsNodeTest \
-            :modules:satteri:wasmJsNodeTest \
-            :modules:satteri:linuxX64Test \
-            :modules:satteri:testAndroidHostTest \
-            :modules:satteri-compose:jvmTest \
-            :modules:satteri-compose:testAndroidHostTest \
-            :modules:satteri-compose:wasmJsBrowserTest \
-            :examples:satteri-playground:desktopTest \
-            :examples:satteri-playground:testAndroidHostTest \
-            :examples:satteri-playground:wasmJsBrowserTest \
-            :examples:satteri-playground:wasmJsBrowserDevelopmentWebpack \
-            :examples:satteri-playground:androidApp:testDebugUnitTest \
-            :tooling:detekt-testballoon:test \
-            :tooling:lint-rules:test \
-            :tooling:lint-fixtures:test \
-            :rust-kmp:test \
-            :examples:satteri-playground:androidApp:assembleRelease 2>&1 | tee "$RUNNER_TEMP/gradle-build.log"
-          python3 scripts/ci/check_build_log.py "$RUNNER_TEMP/gradle-build.log"
-      - name: Exercise actual signing with disposable certificate
-        shell: bash
-        run: scripts/ci/test-signing.sh
+      - name: Full validation without publication
+        run: scripts/ci/full-check.sh
