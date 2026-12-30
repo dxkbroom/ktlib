@@ -205,7 +205,7 @@ fn copy_node(
                 }
             }
             if tag == "input" {
-                if !props.get("type").is_some_and(|(_, v)| v == "checkbox") {
+                if props.get("type").is_none_or(|(_, v)| v != "checkbox") {
                     return Ok(());
                 }
                 props.insert("disabled", (PROP_BOOL_TRUE, String::new()));

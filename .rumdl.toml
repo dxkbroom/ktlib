@@ -1,0 +1,10 @@
+[global]
+exclude = [".git", ".github", ".gradle", "node_modules", "vendor", "dist", "build", "target"]
+respect-gitignore = true
+
+[MD013]
+line-length = 120
+reflow = true
+
+[MD033]
+allowed-elements = ["img"]

@@ -11,6 +11,7 @@ DIAGNOSTIC = re.compile(
     re.I,
 )
 ANSI = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
+TASK_PREFIX = re.compile(r"^\[[a-zA-Z][a-zA-Z0-9:_-]*\]\s+")
 WEBPACK = re.compile(r"\bwebpack\b.*\bcompiled with [1-9]\d* warnings?\b", re.I)
 
 
@@ -18,7 +19,7 @@ def diagnostics(text):
     return [
         line
         for line in (ANSI.sub("", source) for source in text.splitlines())
-        if DIAGNOSTIC.search(line) or WEBPACK.search(line)
+        if DIAGNOSTIC.search(line) or DIAGNOSTIC.search(TASK_PREFIX.sub("", line)) or WEBPACK.search(line)
     ]
 
 

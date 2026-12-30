@@ -145,10 +145,10 @@ constraints. Invalid edits are errors rather than silent reinterpretation.
 | report(message: String, severity: DiagnosticSeverity = Error) / report(message, node: MdNode or HastNode, severity = Error) | Unit | Append plugin-tagged diagnostic, optionally with node source position. |
 | getDiagnostics() | List<VisitorDiagnostic> | Snapshot of collected diagnostics so far. |
 
-`DiagnosticSeverity`: `Error`, `Warning`, `Info`. Reporting a diagnostic
-does not automatically abort compilation. `VisitorDiagnostic` contains
-`message: String`, `severity: DiagnosticSeverity`, `position: SourcePosition?`
-`plugin: String`, and `nodeId: Int?`. A node ID is the original native pass identity, useful for correlating diagnostics in that pass; it is not a stable document ID. Reports without a pass-owned node have no node ID.
+`DiagnosticSeverity`: `Error`, `Warning`, `Info`. Reporting a diagnostic does not automatically abort compilation.
+`VisitorDiagnostic` contains `message: String`, `severity: DiagnosticSeverity`, `position: SourcePosition?`
+`plugin: String`, and `nodeId: Int?`. A node ID is the original native pass identity, useful for correlating diagnostics
+in that pass; it is not a stable document ID. Reports without a pass-owned node have no node ID.
 
 ### Edit structure
 
@@ -168,10 +168,10 @@ does not automatically abort compilation. `VisitorDiagnostic` contains
 | insertChildAt(node: MdNode, index: Int, content: MdNode or List<MdNode>) or HAST equivalents | Insert at child index. Negative indices count from end; clamp to valid insertion range. |
 | removeChildAt(node: MdNode or HastNode, index: Int) | Remove direct child at index; negative indices count from end; out-of-range does nothing. |
 
-Raw Markdown fragment edits use the native Markdown parser with the document flags, a 1 MiB cap and normal structural validation. They do not parse or execute raw HAST/HTML. The root cannot be removed, wrapped or have siblings. When root replacement
-is allowed, its replacement must be exactly one root. A wrapper must be new
-and must accept the target's node kind. Leaf nodes cannot be given arbitrary
-children. The document tree should remain structurally valid.
+Raw Markdown fragment edits use the native Markdown parser with the document flags, a 1 MiB cap and normal structural
+validation. They do not parse or execute raw HAST/HTML. The root cannot be removed, wrapped or have siblings. When root
+replacement is allowed, its replacement must be exactly one root. A wrapper must be new and must accept the target's
+node kind. Leaf nodes cannot be given arbitrary children. The document tree should remain structurally valid.
 
 Example:
 
@@ -236,11 +236,11 @@ Map<String, Any?> = emptyMap()): MarkdownResult` returns:
 | data | Map<String, Any?> | Snapshot of the per-document data bag, initially copied from the caller. |
 | diagnostics | List<VisitorDiagnostic> | Snapshot of reports from all executed plugins. |
 
-`Frontmatter` contains `kind: FrontmatterKind` (Yaml or Toml) and `value: String` (raw content, not parsed as YAML/TOML). Rich compile reads native metadata after all MDAST mutations; the simpler fused HTML path never requests it. The map snapshot is shallow; nested values remain host-owned. The simpler
-`markdownToHtml(source)` returns only HTML. `markdownToMdast(source)` and
-`markdownToHast(source)` materialize transformed trees; `parse(source)`
-returns the pre-plugin tree. Use compile to retrieve diagnostics or final
-document data along with HTML.
+`Frontmatter` contains `kind: FrontmatterKind` (Yaml or Toml) and `value: String` (raw content, not parsed as
+YAML/TOML). Rich compile reads native metadata after all MDAST mutations; the simpler fused HTML path never requests it.
+The map snapshot is shallow; nested values remain host-owned. The simpler `markdownToHtml(source)` returns only HTML.
+`markdownToMdast(source)` and `markdownToHast(source)` materialize transformed trees; `parse(source)` returns the
+pre-plugin tree. Use compile to retrieve diagnostics or final document data along with HTML.
 
 ## Pass lifetime and data ownership
 
@@ -251,11 +251,13 @@ queries such as index, parent and native text content describe the pass
 snapshot, not a freshly re-parsed edited document. A later committed phase
 or plugin can observe the new tree.
 
-Do not keep a live visitor node, lazy child collection or context for later
-use, and do not store them in the shared data bag. Their lifetime ends at the
-pass boundary. Extract ordinary detached values you need (strings, numbers,
-metadata or your own records). If you need a complete long-lived public tree,
-call the materializing processor API. Position tracking is optional: either set `parser { positions = true }` globally or add `options { position = true }` to any active plugin builder. A bare `parse` uses only parser settings; MDAST-only processing considers MDAST plugins, while HAST/HTML processing considers both stages. A report without a position still carries message, severity, plugin name and native node ID when applicable.
+Do not keep a live visitor node, lazy child collection or context for later use, and do not store them in the shared
+data bag. Their lifetime ends at the pass boundary. Extract ordinary detached values you need (strings, numbers,
+metadata or your own records). If you need a complete long-lived public tree, call the materializing processor API.
+Position tracking is optional: either set `parser { positions = true }` globally or add `options { position = true }` to
+any active plugin builder. A bare `parse` uses only parser settings; MDAST-only processing considers MDAST plugins,
+while HAST/HTML processing considers both stages. A report without a position still carries message, severity, plugin
+name and native node ID when applicable.
 
 The data bag is different from per-node metadata: it exists for this document,
 is shared across stages and can contain host Kotlin values. It is not
@@ -273,8 +275,13 @@ it is not a promise of JavaScript ABI compatibility.
 
 ### Deliberate differences from upstream TypeScript
 
-Visitors are synchronous Kotlin callbacks with explicit queued mutations. Invalid or conflicting native edits fail rather than silently dropping commands. The JavaScript plugin factory/Promise machinery and warning-suppression option are not currently exposed. No MDX or arbitrary JavaScript evaluation is performed.
+Visitors are synchronous Kotlin callbacks with explicit queued mutations. Invalid or conflicting native edits fail
+rather than silently dropping commands. The JavaScript plugin factory/Promise machinery and warning-suppression option
+are not currently exposed. No MDX or arbitrary JavaScript evaluation is performed.
 
 ## Testing a visitor
 
-Use the common tests in [the parser module](../src/commonTest/kotlin) to check tree shape, source positions and edits across JVM, Android host, JS, Wasm and Linux. Include a second pass to check that edits are visible and handles from the previous pass cannot be reused. Run `mise run test` from the repository root to exercise the native bridges and renderer together.
+Use the common tests in [the parser module](../src/commonTest/kotlin) to check tree shape, source positions and edits
+across JVM, Android host, JS, Wasm and Linux. Include a second pass to check that edits are visible and handles from the
+previous pass cannot be reused. Run `mise run test` from the repository root to exercise the native bridges and renderer
+together.

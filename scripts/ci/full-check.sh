@@ -12,29 +12,11 @@ fi
 logs=${KTLIB_CI_LOG_DIR:-"$root/build/ci"}
 mkdir -p "$logs"
 
-MISE_DISABLE_TOOLS=java,node,rust scripts/ci/fast-check.sh
-scripts/ci/native-check.sh
-./gradlew --console=plain --warning-mode=fail \
-  spotlessCheck syntaxLint semanticLint \
-  :modules:satteri:jvmTest \
-  :modules:satteri:jsNodeTest \
-  :modules:satteri:wasmJsNodeTest \
-  :modules:satteri:linuxX64Test \
-  :modules:satteri:testAndroidHostTest \
-  :modules:satteri-compose:jvmTest \
-  :modules:satteri-compose:testAndroidHostTest \
-  :modules:satteri-compose:wasmJsBrowserTest \
-  :examples:satteri-playground:desktopTest \
-  :examples:satteri-playground:testAndroidHostTest \
-  :examples:satteri-playground:wasmJsBrowserTest \
-  :examples:satteri-playground:wasmJsBrowserDevelopmentWebpack \
-  :examples:satteri-playground:androidApp:testDebugUnitTest \
-  :tooling:detekt-testballoon:test \
-  :tooling:lint-rules:test \
-  :tooling:lint-fixtures:test \
-  :rust-kmp:test \
-  :examples:satteri-playground:androidApp:assembleRelease 2>&1 | tee "$logs/gradle-build.log"
-python3 scripts/ci/check_build_log.py "$logs/gradle-build.log"
+mise run release:contracts
+mise run fmt:check 2>&1 | tee "$logs/format.log"
+python3 scripts/ci/check_build_log.py "$logs/format.log"
+mise run quality:full 2>&1 | tee "$logs/quality.log"
+python3 scripts/ci/check_build_log.py "$logs/quality.log"
 scripts/ci/test-signing.sh 2>&1 | tee "$logs/disposable-signing.log"
 python3 scripts/ci/check_build_log.py "$logs/disposable-signing.log"
 echo 'Full validation passed for this exact source; optimized unsigned APK is ready.'

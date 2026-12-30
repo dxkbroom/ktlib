@@ -108,17 +108,14 @@ Column {
 }
 ```
 
-The optional native `HeadingNavigationState` registers actual placed heading
-layouts, scrolls to them without estimating pixel positions, and handles known
-fragment links. Unknown safe fragment/external links stay with the host callback.
-Use the same materialized `MdRoot` for the outline and preview, in a scrollable
-Compose parent. Only the root overload accepts `navigation`; it rejects a
-controller created from another root instead of silently dropping its anchors. Each heading has a title, level, path and document-scoped ID;
-explicit valid IDs are retained, otherwise a locale-independent slug is chosen.
-Suffixes disambiguate duplicates in source order (`heading`, `heading-2`, ...).
-These are deterministic for the same document; inserting an earlier duplicate
-can change subsequent IDs. Manually reusing one node instance at several paths
-requires the explicit `navigation.anchor(entry)` overload for those layouts.
+The optional native `HeadingNavigationState` registers actual placed heading layouts, scrolls to them without estimating
+pixel positions, and handles known fragment links. Unknown safe fragment/external links stay with the host callback. Use
+the same materialized `MdRoot` for the outline and preview, in a scrollable Compose parent. Only the root overload
+accepts `navigation`; it rejects a controller created from another root instead of silently dropping its anchors. Each
+heading has a title, level, path and document-scoped ID; explicit valid IDs are retained, otherwise a locale-independent
+slug is chosen. Suffixes disambiguate duplicates in source order (`heading`, `heading-2`, ...). These are deterministic
+for the same document; inserting an earlier duplicate can change subsequent IDs. Manually reusing one node instance at
+several paths requires the explicit `navigation.anchor(entry)` overload for those layouts.
 
 `obsidianCallouts()` transforms the first marker line of an actual typed blockquote
 into display metadata; it is not a second Markdown parser. `> [!NOTE] Title` is
@@ -131,12 +128,13 @@ and `CalloutCard(...)` explicitly. Unknown callout types fall back to note styli
 no file embeds or remote fetches are implemented. Keep upstream GFM alerts off when
 using this Obsidian marker plugin so the marker reaches the typed blockquote.
 
-See [Obsidian callout syntax](https://help.obsidian.md/callouts) and the [shared example](../../examples/satteri-playground/README.md)
-for a live editor, MDAST/HAST inspector, renderer and plugin toggles. The library
-remains native Compose; no HTML/WebView renderer or Markdown grammar conformance
-suite was introduced.
+See [Obsidian callout syntax](https://help.obsidian.md/callouts) and the
+[shared example](../../examples/satteri-playground/README.md) for a live editor, MDAST/HAST inspector, renderer and
+plugin toggles. The library remains native Compose; no HTML/WebView renderer or Markdown grammar conformance suite was
+introduced.
 
-See [0.2.0 release notes](../../docs/releases/satteri-v0.2.0.md#verification) for actual host, browser, APK, lint and local published-consumer results.
+See [0.2.0 release notes](../../docs/releases/satteri-v0.2.0.md#verification) for actual host, browser, APK, lint and
+local published-consumer results.
 
 ### Sticky reading header
 
@@ -179,7 +177,6 @@ a duplicate history entry. Heading depth and progress are exposed through
 accessibility semantics. Callouts use a compact Material icon for each type
 and retain their accessible title and folding state. The icon paths are
 adapted from Google Material Icons under the included Apache-2.0 license.
-
 
 ## Interactive AST inspection
 

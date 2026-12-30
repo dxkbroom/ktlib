@@ -8,12 +8,9 @@ identities. Later releases signed by the same permanent key can update in place.
 
 ## CI and release boundaries
 
-- [CI](../.github/workflows/ci.yml) has fast main checks and parallel focused
-  PR host checks. The full matrix and disposable signing test are run on demand
-  or as the mandatory exact-release validation before packaging. Gradle warning
-  mode and an explicit diagnostic gate reject actionable build warnings.
-  Intentionally invalid semantic lint fixtures still enforce their complete
-  expected report without duplicate negative-test console rendering.
+- [CI](../.github/workflows/ci.yml) checks canonical formatting on main and
+  actual affected Detekt, Clippy, Markdown lint and host tests on pull requests.
+  Manual full runs and the exact release package commit execute the complete gate.
 - A stable `satteri-playground-vMAJOR.MINOR.PATCH` tag on main starts a
   [secretless package build](../.github/workflows/satteri-android-build.yml),
   which validates the tag and runs the entire test/build matrix before artifact

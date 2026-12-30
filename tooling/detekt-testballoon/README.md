@@ -19,13 +19,13 @@ native `testFixture` factory. Choose `asParameterForEach` (or
 Optional Java source roots are captured along with the test worker's actual
 context-classloader classpath.
 
-Detekt alpha.8's JUnit resolver only builds this path container, not an
-open compiler session. The fixture calls Detekt's real `lintWithContext`
-for every invocation, which creates and disposes its own K2 Analysis API
-engine with `use`, including on failure. A shared coroutine mutex is
-acquired only for the synchronous compiler invocation, not the test body.
-The adapter returns immutable finding snapshots, rather than retaining PSI
-or analysis sessions. Tests may suspend freely between invocations. Pass a fresh Rule instance for each call; finding positions refer to the exact supplied source. The coroutine dependency matches the version published by TestBalloon 1.2.1 (1.10.2), rather than independently upgrading core while leaving test on the old ABI.
+Detekt alpha.8's JUnit resolver only builds this path container, not an open compiler session. The fixture calls
+Detekt's real `lintWithContext` for every invocation, which creates and disposes its own K2 Analysis API engine with
+`use`, including on failure. A shared coroutine mutex is acquired only for the synchronous compiler invocation, not the
+test body. The adapter returns immutable finding snapshots, rather than retaining PSI or analysis sessions. Tests may
+suspend freely between invocations. Pass a fresh Rule instance for each call; finding positions refer to the exact
+supplied source. The coroutine dependency matches the version published by TestBalloon 1.2.1 (1.10.2), rather than
+independently upgrading core while leaving test on the old ABI.
 
 Set `systemProperty("compile-test-snippets", "true")` on your Gradle Test
 task to reject invalid snippets, as Detekt otherwise permits compilation
@@ -49,4 +49,5 @@ Reference: TestBalloon 1.2.1
 [fixture API](https://github.com/infix-de/testBalloon/blob/1.2.1/testBalloon-framework-core/src/commonMain/kotlin/de/infix/testBalloon/framework/core/TestFixture.kt);
 Detekt alpha.8
 [environment factory](https://github.com/detekt/detekt/blob/v2.0.0-alpha.8/detekt-test-utils/src/main/kotlin/dev/detekt/test/utils/KotlinEnvironmentContainer.kt)
-and [semantic test lifecycle](https://github.com/detekt/detekt/blob/v2.0.0-alpha.8/detekt-test/src/main/kotlin/dev/detekt/test/RuleExtensions.kt).
+and
+[semantic test lifecycle](https://github.com/detekt/detekt/blob/v2.0.0-alpha.8/detekt-test/src/main/kotlin/dev/detekt/test/RuleExtensions.kt).

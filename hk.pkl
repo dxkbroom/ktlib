@@ -1,0 +1,85 @@
+amends "package://github.com/jdx/hk/releases/download/v2.19.0/hk@2.19.0#/Config.pkl"
+import "package://github.com/jdx/hk/releases/download/v2.19.0/hk@2.19.0#/Builtins.pkl"
+
+local formatSteps = new Mapping<String, Step> {
+    ["kotlin"] {
+        glob = List("modules/**/*.kt", "examples/**/*.kt", "tooling/**/*.kt", "smoke-consumer/**/*.kt", "**/*.gradle.kts", "*.gradle.kts")
+        exclude = List("**/build/**", "**/.gradle/**")
+        fix = new CommandSpec {
+            command = "mise run fmt:kotlin -- {{files}}"
+            effect = "write"
+        }
+        check = new CommandSpec {
+            command = "mise run fmt:check:kotlin"
+            effect = "read"
+        }
+    }
+    ["rust"] {
+        glob = List("modules/satteri/rust/**/*.rs", "smoke-consumer/rust-plugin/rust/**/*.rs")
+        exclude = List("**/target/**", "**/build/**")
+        fix = new CommandSpec {
+            command = "mise run fmt:rust -- {{files}}"
+            effect = "write"
+        }
+        check = new CommandSpec {
+            command = "mise run fmt:check:rust -- {{files}}"
+            effect = "read"
+        }
+    }
+    ["markdown"] {
+        glob = List("*.md", "**/*.md")
+        exclude = List("**/build/**", "**/.gradle/**", "**/target/**")
+        fix = new CommandSpec {
+            command = "mise run fmt:markdown -- {{files}}"
+            effect = "write"
+        }
+        check = new CommandSpec {
+            command = "mise run fmt:check:markdown -- {{files}}"
+            effect = "read"
+        }
+    }
+    ["markdown-lint"] {
+        glob = List("*.md", "**/*.md")
+        exclude = List("**/build/**", "**/.gradle/**", "**/target/**")
+        depends = List("markdown")
+        check = new CommandSpec {
+            command = "mise run lint:markdown -- {{files}}"
+            effect = "read"
+        }
+    }
+}
+
+hooks {
+    ["pre-commit"] {
+        fix = true
+        stage = true
+        stash = "git"
+        steps = formatSteps
+    }
+    ["commit-msg"] {
+        steps {
+            ["conventional-commit"] = Builtins.check_conventional_commit
+        }
+    }
+    ["pre-push"] {
+        fix = false
+        stage = false
+        steps {
+            ["affected-lint"] {
+                stdin = "{{ hook_stdin }}"
+                check = new CommandSpec {
+                    command = "mise run lint:affected -- --from-push"
+                    effect = "write"
+                }
+            }
+        }
+    }
+    ["fix"] {
+        fix = true
+        stage = false
+        steps = formatSteps
+    }
+    ["check"] {
+        steps = formatSteps
+    }
+}

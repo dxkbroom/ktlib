@@ -14,15 +14,12 @@ with the same name are permitted. JUnit Platform remains a runtime used by
 TestBalloon, which is not a violation. The Jupiter API appears only as a
 fixture classpath dependency to resolve actual banned symbols.
 
-These semantic rules implement `RequiresAnalysisApi`, so run `semanticLint` for actual
-compilation-aware main and test analysis. `syntaxLint` is a separate plain
-source check and cannot enforce semantic-only rules. Rule tests use ordinary
-TestBalloon test bodies with a native `detektFixture().asParameterForEach`
-fixture from the reusable `:tooling:detekt-testballoon` adapter and strict snippet compilation (`compile-test-snippets=true`). The
-adapter invokes Detekt's actual `createEnvironment` and `lintWithContext`
-helpers; it does not run JUnit extensions or simulate a compiler.
-
-
+These semantic rules implement `RequiresAnalysisApi`, so run `semanticLint` for actual compilation-aware main and test
+analysis. `syntaxLint` is a separate plain source check and cannot enforce semantic-only rules. Rule tests use ordinary
+TestBalloon test bodies with a native `detektFixture().asParameterForEach` fixture from the reusable
+`:tooling:detekt-testballoon` adapter and strict snippet compilation (`compile-test-snippets=true`). The adapter invokes
+Detekt's actual `createEnvironment` and `lintWithContext` helpers; it does not run JUnit extensions or simulate a
+compiler.
 
 `NoOrdinaryComments` is a syntax-only PSI rule. It rejects ordinary line and
 block comment tokens, including inline and nested comments, and permits Kotlin
@@ -38,7 +35,9 @@ TestBalloon Detekt fixture's syntax-only parser entry point.
 
 ## Gradle integration test
 
-Run `./gradlew :tooling:lint-fixtures:verifySemanticLint` to load the plugin JAR through ServiceLoader and compare Checkstyle findings against the expected rule IDs and lines. Both missing and unexpected findings fail the check.
+Run `./gradlew :tooling:lint-fixtures:verifySemanticLint` to load the plugin JAR through ServiceLoader and compare
+Checkstyle findings against the expected rule IDs and lines. Both missing and unexpected findings fail the check.
 
-
-`NoRedundantPublic` detects explicit default public modifiers, including objects, type aliases, constructors and constructor properties. For overrides it checks K2-resolved inherited visibility: an explicit public modifier widening a protected or internal declaration is significant. Explicit API mode is exempt.
+`NoRedundantPublic` detects explicit default public modifiers, including objects, type aliases, constructors and
+constructor properties. For overrides it checks K2-resolved inherited visibility: an explicit public modifier widening a
+protected or internal declaration is significant. Explicit API mode is exempt.
