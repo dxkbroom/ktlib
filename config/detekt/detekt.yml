@@ -6,6 +6,8 @@ ktlib:
     active: true
   NoOrdinaryComments:
     active: true
+  NoRedundantPublic:
+    active: true
 
 
 # Focused standard baseline plus the project-specific semantic rule.

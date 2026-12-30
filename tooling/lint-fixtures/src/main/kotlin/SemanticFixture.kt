@@ -27,3 +27,5 @@ annotation class Test
 val LegitimateTestBalloonSuite by testSuite {
     test("uses TestBalloon's test DSL") { check(1 + 1 == 2) }
 }
+
+public typealias ExplicitPublicAlias = String

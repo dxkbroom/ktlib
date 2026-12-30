@@ -3,49 +3,49 @@ package io.github.dxkbroom.satteri
 import io.github.dxkbroom.satteri.internal.ParseFlags
 
 /** Syntax options passed directly to the pinned upstream Satteri parser. */
-public class ParserOptions {
+class ParserOptions {
     private val gfm = GfmOptions()
     private val frontmatter = FrontmatterOptions()
     private val math = MathOptions()
     private val directives = DirectiveOptions()
     private val smartPunctuation = SmartPunctuationOptions()
 
-    public var positions: Boolean = false
-    public var attributes: Boolean = false
-    public var headingAttributes: Boolean = false
-    public var wikilinks: Boolean = false
-    public var definitionLists: Boolean = false
-    public var superscript: Boolean = false
-    public var subscript: Boolean = false
-    public var hardBreaks: Boolean = false
-    public var cjkFriendlyEmphasis: Boolean = false
+    var positions: Boolean = false
+    var attributes: Boolean = false
+    var headingAttributes: Boolean = false
+    var wikilinks: Boolean = false
+    var definitionLists: Boolean = false
+    var superscript: Boolean = false
+    var subscript: Boolean = false
+    var hardBreaks: Boolean = false
+    var cjkFriendlyEmphasis: Boolean = false
 
-    public fun gfm(configure: GfmOptions.() -> Unit) {
+    fun gfm(configure: GfmOptions.() -> Unit) {
         gfm.apply(configure)
     }
 
-    public fun frontmatter(configure: FrontmatterOptions.() -> Unit) {
+    fun frontmatter(configure: FrontmatterOptions.() -> Unit) {
         frontmatter.apply(configure)
     }
 
-    public fun math(configure: MathOptions.() -> Unit) {
+    fun math(configure: MathOptions.() -> Unit) {
         math.enabled = true
         math.apply(configure)
     }
 
-    public fun directives(configure: DirectiveOptions.() -> Unit) {
+    fun directives(configure: DirectiveOptions.() -> Unit) {
         directives.enabled = true
         directives.apply(configure)
     }
 
-    public fun smartPunctuation(configure: SmartPunctuationOptions.() -> Unit) {
+    fun smartPunctuation(configure: SmartPunctuationOptions.() -> Unit) {
         smartPunctuation.enabled = true
         smartPunctuation.apply(configure)
     }
 
-    public class GfmOptions {
+    class GfmOptions {
         /** Reset or enable all four upstream GFM features together. */
-        public var enabled: Boolean
+        var enabled: Boolean
             get() = autolinks && tables && taskLists && strikethrough
             set(value) {
                 autolinks = value
@@ -55,33 +55,33 @@ public class ParserOptions {
             }
 
         /** Upstream's autolink switch implies the other three GFM features. */
-        public var autolinks: Boolean = true
-        public var tables: Boolean = true
-        public var taskLists: Boolean = true
-        public var strikethrough: Boolean = true
-        public var footnotes: Boolean = false
-        public var alerts: Boolean = false
+        var autolinks: Boolean = true
+        var tables: Boolean = true
+        var taskLists: Boolean = true
+        var strikethrough: Boolean = true
+        var footnotes: Boolean = false
+        var alerts: Boolean = false
     }
 
-    public class FrontmatterOptions {
-        public var yaml: Boolean = false
-        public var toml: Boolean = false
+    class FrontmatterOptions {
+        var yaml: Boolean = false
+        var toml: Boolean = false
     }
 
-    public class MathOptions {
-        public var enabled: Boolean
+    class MathOptions {
+        var enabled: Boolean
             get() = singleDollarText && multiDollar
             set(value) {
                 singleDollarText = value
                 multiDollar = value
             }
 
-        public var singleDollarText: Boolean = false
-        public var multiDollar: Boolean = false
+        var singleDollarText: Boolean = false
+        var multiDollar: Boolean = false
     }
 
-    public class DirectiveOptions {
-        public var enabled: Boolean
+    class DirectiveOptions {
+        var enabled: Boolean
             get() = container && leaf && text
             set(value) {
                 container = value
@@ -89,13 +89,13 @@ public class ParserOptions {
                 text = value
             }
 
-        public var container: Boolean = false
-        public var leaf: Boolean = false
-        public var text: Boolean = false
+        var container: Boolean = false
+        var leaf: Boolean = false
+        var text: Boolean = false
     }
 
-    public class SmartPunctuationOptions {
-        public var enabled: Boolean
+    class SmartPunctuationOptions {
+        var enabled: Boolean
             get() = quotes && dashes && ellipses
             set(value) {
                 quotes = value
@@ -103,9 +103,9 @@ public class ParserOptions {
                 ellipses = value
             }
 
-        public var quotes: Boolean = false
-        public var dashes: Boolean = false
-        public var ellipses: Boolean = false
+        var quotes: Boolean = false
+        var dashes: Boolean = false
+        var ellipses: Boolean = false
     }
 
     internal val flags: Int

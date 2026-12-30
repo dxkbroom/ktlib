@@ -3,3 +3,4 @@ line	rule
 13	NoImplicitStdout
 19	NoJupiterTest
 21	NoJupiterTest
+31	NoRedundantPublic

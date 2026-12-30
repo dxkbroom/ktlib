@@ -6,3 +6,5 @@ ktlib:
     active: true
   NoOrdinaryComments:
     active: true
+  NoRedundantPublic:
+    active: true

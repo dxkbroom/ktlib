@@ -10,13 +10,13 @@ import org.gradle.api.provider.ValueSourceParameters
 import org.gradle.process.ExecOperations
 
 /** Query the actual selected Cargo and rustc in the crate's toolchain context. */
-public abstract class CargoToolchainFingerprint :
+abstract class CargoToolchainFingerprint :
     ValueSource<String, CargoToolchainFingerprint.Parameters> {
-    public interface Parameters : ValueSourceParameters {
-        public val cargoExecutable: Property<String>
-        public val rustcExecutable: Property<String>
-        public val crateDirectory: DirectoryProperty
-        public val environment: MapProperty<String, String>
+    interface Parameters : ValueSourceParameters {
+        val cargoExecutable: Property<String>
+        val rustcExecutable: Property<String>
+        val crateDirectory: DirectoryProperty
+        val environment: MapProperty<String, String>
     }
 
     @get:Inject protected abstract val execOperations: ExecOperations
