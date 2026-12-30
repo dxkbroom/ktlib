@@ -34,7 +34,6 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -354,7 +353,9 @@ internal fun MarkdownWorkspace(
                                 )
                             }
                         } else {
-                            paneState.SaveableStateProvider(if (selected.hast) "html-tree" else "markdown-tree") {
+                            paneState.SaveableStateProvider(
+                                if (selected.hast) "html-tree" else "markdown-tree",
+                            ) {
                                 InspectorPane(
                                     root,
                                     hastResult,
@@ -365,10 +366,13 @@ internal fun MarkdownWorkspace(
                                         if (
                                             settled == source &&
                                                 position.start.offset in 0..source.length &&
-                                                position.end.offset in position.start.offset..source.length
+                                                position.end.offset in
+                                                    position.start.offset..source.length
                                         ) {
-                                            sourceReveal = SourceRevealRequest(++revealId, source, position)
-                                            if (!selected.editor) viewIndex = PlaygroundView.Editor.ordinal
+                                            sourceReveal =
+                                                SourceRevealRequest(++revealId, source, position)
+                                            if (!selected.editor)
+                                                viewIndex = PlaygroundView.Editor.ordinal
                                         }
                                     },
                                 )
@@ -493,11 +497,20 @@ private fun SourceEditor(
     onChange: (String) -> Unit,
     modifier: Modifier,
     readOnly: Boolean,
+    revealRequest: SourceRevealRequest? = null,
+    onRevealHandled: (Long) -> Unit = {},
 ) {
-    var editor by
-        rememberSaveable(stateSaver = TextFieldValue.Saver) {
-            mutableStateOf(TextFieldValue(source))
-        }
+    val focus = remember { FocusRequester() }
+    var caretStart by rememberSaveable { mutableStateOf(0) }
+    var caretEnd by rememberSaveable { mutableStateOf(0) }
+    var editor by remember {
+        mutableStateOf(
+            TextFieldValue(
+                source,
+                TextRange(caretStart.coerceIn(0, source.length), caretEnd.coerceIn(0, source.length)),
+            ),
+        )
+    }
     LaunchedEffect(source) {
         if (editor.text != source) {
             val start = editor.selection.start.coerceIn(0, source.length)
@@ -557,9 +570,10 @@ private fun InspectorPane(
     sourceRevealEnabled: Boolean,
     onRevealSource: (SourcePosition) -> Unit,
 ) {
-    val tree = remember(root, hastResult, hast) {
-        if (!hast) inspectAst(root) else hastResult?.getOrNull()?.let(::inspectAst)
-    }
+    val tree =
+        remember(root, hastResult, hast) {
+            if (!hast) inspectAst(root) else hastResult?.getOrNull()?.let(::inspectAst)
+        }
     if (hast && hastResult?.isFailure == true) {
         Text(
             "HTML tree conversion failed: ${hastResult.exceptionOrNull()?.message.orEmpty()}",
