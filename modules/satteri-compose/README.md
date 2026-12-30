@@ -162,6 +162,15 @@ Column {
 }
 ```
 
+The native component follows Wildfind's PageOutline behavior: a density-aware
+17dp reading line below the header; 14dp landing clearance; 160ms ease-out ring
+and disclosure rotation; nested indentation, selected heading highlight and
+last placed heading at scroll end. Enter/Space and Down open the native menu;
+selection or Escape dismisses it and restores trigger focus. The host places
+the row flush outside scrollable content, or sets `inlineToolbar = true` to
+share an existing compact toolbar without an extra divider. The ring displays
+a numeric percentage in native Compose and maintains a 48dp touch target.
+
 The optional `onNavigate` callback on the header and renderer receives a
 `HeadingEntry` after an explicit successful user navigation (outline or
 in-document fragment). Programmatic `navigation.navigateTo(id)` does not emit

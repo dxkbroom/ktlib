@@ -20,10 +20,12 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.dxkbroom.satteri.*
 import kotlin.math.roundToInt
@@ -198,6 +200,8 @@ class HeadingNavigationState internal constructor(val outline: HeadingOutline) {
     private val headingPositions = mutableStateMapOf<String, Float>()
     private var viewportTop by mutableStateOf<Float?>(null)
     private var viewportScroll by mutableStateOf<ScrollState?>(null)
+    private var readingOffsetPx by mutableStateOf(0f)
+    private var clearancePx by mutableStateOf(0f)
 
     /** Heading at the viewport reading line, independent of explicit navigation selection. */
     val activeHeadingId: String? by derivedStateOf {
@@ -206,16 +210,28 @@ class HeadingNavigationState internal constructor(val outline: HeadingOutline) {
             scroll != null &&
                 scroll.maxValue in 1 until Int.MAX_VALUE &&
                 scroll.value >= scroll.maxValue
-        activeHeading(outline.entries.map { it.id }, headingPositions, viewportTop, atEnd)
+        activeHeading(outline.entries.map { it.id }, headingPositions, viewportTop, atEnd, readingOffsetPx)
     }
 
     /**
      * Attach to the scroll viewport before verticalScroll, not the document content. Supplying its
      * same ScrollState allows exact top alignment rather than merely revealing a heading.
      */
-    fun viewport(scrollState: ScrollState? = null): Modifier = Modifier.onGloballyPositioned {
-        viewportTop = it.positionInRoot().y
-        viewportScroll = scrollState
+    @Composable
+    fun viewport(
+        scrollState: ScrollState? = null,
+        readingLineOffset: Dp = 17.dp,
+        headingClearance: Dp = 14.dp,
+    ): Modifier {
+        val density = LocalDensity.current
+        val reading = with(density) { readingLineOffset.toPx() }
+        val clearance = with(density) { headingClearance.toPx() }
+        return Modifier.onGloballyPositioned {
+            viewportTop = it.positionInRoot().y
+            viewportScroll = scrollState
+            readingOffsetPx = reading.coerceAtLeast(0f)
+            clearancePx = clearance.coerceAtLeast(0f)
+        }
     }
 
     /** Scroll to a placed heading. Return false for unknown or not-yet-composed anchors. */
@@ -233,7 +249,7 @@ class HeadingNavigationState internal constructor(val outline: HeadingOutline) {
                         top != null &&
                         scroll.maxValue != Int.MAX_VALUE
                 ) {
-                    val offset = scrollTarget(scroll.value, scroll.maxValue, target, top)
+                    val offset = scrollTarget(scroll.value, scroll.maxValue, target, top, clearancePx)
                     scroll.animateScrollTo(offset)
                 } else {
                     it.bringIntoView()
@@ -333,16 +349,23 @@ internal fun activeHeading(
     positions: Map<String, Float>,
     viewportTop: Float?,
     atEnd: Boolean = false,
+    readingOffset: Float = 1f,
 ): String? {
     val placed = ids.filter { positions[it]?.isFinite() == true }
     if (placed.isEmpty()) return null
     if (atEnd) return placed.last()
     if (viewportTop == null || !viewportTop.isFinite()) return placed.first()
-    return placed.lastOrNull { positions.getValue(it) <= viewportTop + 1f } ?: placed.first()
+    return placed.lastOrNull { positions.getValue(it) <= viewportTop + readingOffset.coerceAtLeast(0f) } ?: placed.first()
 }
 
-internal fun scrollTarget(value: Int, maxValue: Int, headingY: Float, viewportY: Float): Int =
-    (value.toDouble() + headingY - viewportY)
+internal fun scrollTarget(
+    value: Int,
+    maxValue: Int,
+    headingY: Float,
+    viewportY: Float,
+    clearance: Float = 0f,
+): Int =
+    (value.toDouble() + headingY - viewportY - clearance.coerceAtLeast(0f))
         .coerceIn(0.0, maxValue.coerceAtLeast(0).toDouble())
         .roundToInt()
 

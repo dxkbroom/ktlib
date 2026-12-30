@@ -34,6 +34,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -285,6 +286,7 @@ internal fun MarkdownWorkspace(
                             previewScroll,
                             Modifier.weight(1f),
                             onNavigate,
+                            inlineToolbar = true,
                         )
                     } else Box(Modifier.weight(1f))
                     viewControls()
@@ -507,7 +509,10 @@ private fun SourceEditor(
         mutableStateOf(
             TextFieldValue(
                 source,
-                TextRange(caretStart.coerceIn(0, source.length), caretEnd.coerceIn(0, source.length)),
+                TextRange(
+                    caretStart.coerceIn(0, source.length),
+                    caretEnd.coerceIn(0, source.length),
+                ),
             ),
         )
     }

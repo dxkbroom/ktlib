@@ -31,6 +31,13 @@ val OnThisPageTest by testSuite {
         assertNull(activeHeading(ids, mapOf("second" to Float.POSITIVE_INFINITY), 0f))
     }
 
+    test("Wildfind reading offset activates a heading within the post-header clearance") {
+        val ids = listOf("first", "second", "later")
+        assertEquals("second", activeHeading(ids, mapOf("first" to -40f, "second" to 14f, "later" to 30f), 0f, readingOffset = 17f))
+        assertEquals("first", activeHeading(ids, mapOf("first" to -40f, "second" to 18f), 0f, readingOffset = 17f))
+        assertEquals(226, scrollTarget(100, 500, 180f, 40f, clearance = 14f))
+    }
+
     test("scroll progress is bounded and unmeasured layout has no percentage") {
         assertNull(scrollProgress(0, Int.MAX_VALUE))
         assertNull(scrollProgress(0, 0))

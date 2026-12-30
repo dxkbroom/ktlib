@@ -16,8 +16,11 @@ Rust parser, native ABI, and core Maven library remain 0.2.0.
   links, including nested READMEs; old cached entries retain their content until
   refreshed. Markdown remains capped at 192 KiB, API envelope at 320 KiB.
 - Reusable Compose `OnThisPage` component with live heading, heading level,
-  reading progress, accessible outline, and native scroll relocation. In short
-  landscape, the reading control shares the toolbar rather than adding a row.
+  reading progress, accessible outline, and native scroll relocation. Ported
+  Wildfind's reading/landing offsets, 160ms ease-out ring and chevron,
+  heading hierarchy/current highlight, keyboard dismissal/focus restoration
+  and bottom-of-page tracking. In short landscape, the reading control shares
+  the toolbar rather than adding a row.
 - Shared Satteri Compose interactive Markdown/HTML AST inspector:
   expandable typed nodes, concise properties and source ranges, keyboard
   and touch selection, and source reveal callback. Playground maps valid
