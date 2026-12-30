@@ -1,81 +1,27 @@
 package io.github.dxkbroom.examples.satteri.playground
 
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.okhttp.OkHttp
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
-import java.net.HttpURLConnection
-import java.net.URI
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.NoSuchFileException
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.nio.file.StandardCopyOption.REPLACE_EXISTING
-import java.util.concurrent.atomic.AtomicReference
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
+import okhttp3.Authenticator
+import okhttp3.CookieJar
 
 internal class JvmReaderPlatform(private val libraryFile: Path) : ReaderPlatform {
     private val libraryMutex = Mutex()
 
-    override suspend fun fetch(url: String, maxBytes: Int): ReaderHttpResponse {
-        requireReaderUrl(url)
-        requireReaderMaxBytes(maxBytes)
-        return withTimeout(20_000) {
-            coroutineScope {
-                suspendCancellableCoroutine { continuation ->
-                    val activeConnection = AtomicReference<HttpURLConnection?>(null)
-                    continuation.invokeOnCancellation { activeConnection.get()?.disconnect() }
-                    launch(Dispatchers.IO) {
-                        if (!continuation.isActive) return@launch
-                        try {
-                            val connection = URI(url).toURL().openConnection() as HttpURLConnection
-                            activeConnection.set(connection)
-                            try {
-                                if (!continuation.isActive) return@launch
-                                connection.instanceFollowRedirects = false
-                                connection.connectTimeout = 10_000
-                                connection.readTimeout = 10_000
-                                connection.requestMethod = "GET"
-                                connection.useCaches = false
-                                connection.setRequestProperty("Accept", readerAccept(url))
-                                connection.setRequestProperty("Accept-Encoding", "identity")
-                                connection.setRequestProperty("User-Agent", readerUserAgent)
-                                val status = connection.responseCode
-                                require(status in 100..599) {
-                                    "Invalid GitHub HTTP response status"
-                                }
-                                val expected = connection.contentLengthLong
-                                require(expected < 0 || expected <= maxBytes.toLong()) {
-                                    "GitHub response exceeds $maxBytes bytes"
-                                }
-                                val stream =
-                                    if (status in 200..299) connection.inputStream
-                                    else connection.errorStream
-                                val bytes =
-                                    stream?.use { readBounded(it, maxBytes, "GitHub response") }
-                                        ?: ByteArray(0)
-                                if (continuation.isActive)
-                                    continuation.resume(ReaderHttpResponse(status, bytes))
-                            } finally {
-                                activeConnection.compareAndSet(connection, null)
-                                connection.disconnect()
-                            }
-                        } catch (failure: Throwable) {
-                            if (continuation.isActive) continuation.resumeWithException(failure)
-                        }
-                    }
-                }
-            }
-        }
-    }
+    override suspend fun fetch(url: String, maxBytes: Int): ReaderHttpResponse =
+        fetchReader(url, maxBytes) { createJvmReaderClient() }
 
     override suspend fun readLibrary(): String? = libraryMutex.withLock {
         withContext(Dispatchers.IO) {
@@ -120,5 +66,18 @@ private fun readBounded(stream: InputStream, maxBytes: Int, subject: String): By
         if (count < 0) return output.toByteArray()
         require(count <= maxBytes - output.size()) { "$subject exceeds $maxBytes bytes" }
         if (count > 0) output.write(chunk, 0, count)
+    }
+}
+
+internal fun createJvmReaderClient(): HttpClient = HttpClient(OkHttp) {
+    configureReaderHttp()
+    engine {
+        config {
+            followRedirects(false)
+            followSslRedirects(false)
+            cookieJar(CookieJar.NO_COOKIES)
+            authenticator(Authenticator.NONE)
+            proxyAuthenticator(Authenticator.NONE)
+        }
     }
 }

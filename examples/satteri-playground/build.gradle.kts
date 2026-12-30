@@ -35,6 +35,7 @@ kotlin {
             implementation(project(":modules:satteri-compose"))
             implementation(libs.compose.mp.runtime)
             implementation(libs.coroutines.core)
+            implementation(libs.ktor.client.core)
             implementation(libs.serialization.json)
             implementation(libs.compose.mp.foundation)
             implementation(libs.compose.mp.ui)
@@ -43,12 +44,23 @@ kotlin {
         commonTest.dependencies {
             implementation(kotlin("test"))
             implementation(libs.testballoon.core)
+            implementation(libs.ktor.client.mock)
         }
         named("desktopMain") {
             kotlin.srcDir("src/jvmReaderMain/kotlin")
-            dependencies { implementation(compose.desktop.currentOs) }
+            dependencies {
+                implementation(compose.desktop.currentOs)
+                implementation(libs.ktor.client.okhttp)
+            }
         }
-        named("androidMain") { kotlin.srcDir("src/jvmReaderMain/kotlin") }
+        named("androidMain") {
+            kotlin.srcDir("src/jvmReaderMain/kotlin")
+            dependencies { implementation(libs.ktor.client.okhttp) }
+        }
+        named("wasmJsMain") { dependencies { implementation(libs.ktor.client.js) } }
+        matching { it.name == "iosMain" }.configureEach {
+            dependencies { implementation(libs.ktor.client.darwin) }
+        }
         named("androidHostTest") {
             dependencies { implementation(libs.junit4) }
         }
