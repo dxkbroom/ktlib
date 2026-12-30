@@ -27,6 +27,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
@@ -299,7 +300,11 @@ internal fun GithubReaderScreen(
                                         actionLabel = "Open",
                                     ) == SnackbarResult.ActionPerformed
                                 ) {
-                                    runCatching { uriHandler.openUri(resolved) }
+                                    try {
+                                        uriHandler.openUri(resolved)
+                                    } catch (_: Exception) {
+                                        messages.showSnackbar("Could not open the link.")
+                                    }
                                 }
                             }
                         }
@@ -499,7 +504,7 @@ private fun RemoveDocumentDialog(
 @Composable
 private fun TooltipAction(icon: PlaygroundIcon, label: String, action: () -> Unit) {
     TooltipBox(
-        positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
         tooltip = { PlainTooltip { Text(label) } },
         state = rememberTooltipState(),
     ) {

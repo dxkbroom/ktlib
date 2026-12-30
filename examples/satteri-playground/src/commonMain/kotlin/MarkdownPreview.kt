@@ -279,7 +279,7 @@ internal fun MarkdownWorkspace(
             if (layout.singleToolbar) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     navigation()
-                    if (inlineOutline && headingNavigation != null) {
+                    if (inlineOutline) {
                         OnThisPage(
                             headingNavigation,
                             previewScroll,
@@ -474,6 +474,8 @@ private fun SourceEditor(
             val start = editor.selection.start.coerceIn(0, source.length)
             val end = editor.selection.end.coerceIn(0, source.length)
             editor = TextFieldValue(source, TextRange(start, end))
+            caretStart = start
+            caretEnd = end
         }
     }
     val displayedEditor =
@@ -489,10 +491,11 @@ private fun SourceEditor(
     OutlinedTextField(
         value = displayedEditor,
         onValueChange = { next ->
-            if (readOnly) editor = next.copy(text = source)
-            else if (next.text.length <= 96_000) {
-                editor = next
-                onChange(next.text)
+            if (readOnly || next.text.length <= 96_000) {
+                editor = if (readOnly) next.copy(text = source) else next
+                caretStart = editor.selection.start
+                caretEnd = editor.selection.end
+                if (!readOnly) onChange(next.text)
             }
         },
         colors =

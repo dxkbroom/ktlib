@@ -19,9 +19,12 @@ import okhttp3.CookieJar
 
 internal class JvmReaderPlatform(private val libraryFile: Path) : ReaderPlatform {
     private val libraryMutex = Mutex()
+    private val transport = ReaderHttpTransport(createJvmReaderClient())
 
     override suspend fun fetch(url: String, maxBytes: Int): ReaderHttpResponse =
-        fetchReader(url, maxBytes) { createJvmReaderClient() }
+        transport.fetch(url, maxBytes)
+
+    override fun close() = transport.close()
 
     override suspend fun readLibrary(): String? = libraryMutex.withLock {
         withContext(Dispatchers.IO) {

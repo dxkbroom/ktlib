@@ -6,6 +6,8 @@ Rust parser, native ABI, and core Maven library remain 0.2.0.
 - Common Ktor 3.6.3 HTTP transport; OkHttp desktop/Android, Js Wasm, Darwin
   iOS. Exact public GitHub endpoint validation, no redirects or ambient
   authentication, bounded streamed response, timeouts and cancellation remain.
+  One long-lived HttpClient per reader owner reuses the connection pool;
+  ViewModel/composition disposal cancels owned jobs and closes it once.
 - GitHub reader navigation history follows relative documents and heading
   fragments; explicit in-app Back and Android BackHandler restore previous
   reader entry rather than immediately exiting to the app that shared a URL.

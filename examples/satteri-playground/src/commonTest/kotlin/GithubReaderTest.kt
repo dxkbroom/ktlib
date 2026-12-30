@@ -19,6 +19,13 @@ private fun readmeEnvelope(markdown: String, htmlUrl: String, path: String): Str
     """{"type":"file","encoding":"base64","content":"${Base64.encode(markdown.encodeToByteArray())}","html_url":"$htmlUrl","path":"$path"}"""
 
 private class MemoryReaderPlatform : ReaderPlatform {
+    var closeCount = 0
+        private set
+
+    override fun close() {
+        closeCount++
+    }
+
     var stored: String? = null
     var fetchCount = 0
     val responses = mutableMapOf<String, CompletableDeferred<ReaderHttpResponse>>()
@@ -42,6 +49,17 @@ private class MemoryReaderPlatform : ReaderPlatform {
 }
 
 val GithubReaderTest by testSuite {
+    test("reader owner closes its platform once and cannot restart") {
+        val platform = MemoryReaderPlatform()
+        kotlinx.coroutines.coroutineScope {
+            val state = PlaygroundReaderState(platform, this)
+            state.close()
+            state.close()
+            assertEquals(1, platform.closeCount)
+            assertFails { state.start(null) }
+        }
+    }
+
     test("blob raw and shared text canonicalize the same public source") {
         val shared =
             assertNotNull(githubSource("Interesting article!\n<$sampleUrl?raw=true#intro>"))

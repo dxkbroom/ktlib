@@ -122,8 +122,11 @@ theme and a controlled TextFieldValue.
 HTTP requests now use Ktor's multiplatform client with platform engines
 (OkHttp on desktop and Android, Js on Wasm, Darwin on iOS) and a common
 bounded-response policy. No authentication, broad redirect following, or
-ambient browser credentials are enabled. Local document persistence remains
-platform-owned and independent of networking.
+ambient browser credentials are enabled. Each reader platform owner creates one reusable HttpClient and keeps its
+connection pool across requests. The Android ViewModel closes it on clearing;
+desktop, browser and iOS default composables close it on disposal. Canceling
+one document request does not close the client. Local document persistence
+remains platform-owned and independent of networking.
 
 Repository home-page README requests read a bounded GitHub JSON envelope
 (`path`, `html_url`, base64 content). The validated resolved document path is

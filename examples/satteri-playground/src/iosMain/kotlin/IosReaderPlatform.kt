@@ -13,23 +13,27 @@ import platform.Foundation.NSUserDefaults
 internal actual fun rememberReaderPlatform(): ReaderPlatform = remember { IosReaderPlatform() }
 
 private class IosReaderPlatform : ReaderPlatform {
-    override suspend fun fetch(url: String, maxBytes: Int): ReaderHttpResponse =
-        fetchReader(url, maxBytes) {
-            HttpClient(Darwin) {
-                configureReaderHttp()
-                engine {
-                    configureSession {
-                        setHTTPCookieStorage(null)
-                        setURLCredentialStorage(null)
-                        setURLCache(null)
-                        requestCachePolicy = NSURLRequestReloadIgnoringLocalCacheData
-                        timeoutIntervalForRequest = 10.0
-                        timeoutIntervalForResource = 20.0
-                    }
-                    configureRequest { setHTTPShouldHandleCookies(false) }
+    private val transport = ReaderHttpTransport(
+        HttpClient(Darwin) {
+            configureReaderHttp()
+            engine {
+                configureSession {
+                    setHTTPCookieStorage(null)
+                    setURLCredentialStorage(null)
+                    setURLCache(null)
+                    requestCachePolicy = NSURLRequestReloadIgnoringLocalCacheData
+                    timeoutIntervalForRequest = 10.0
+                    timeoutIntervalForResource = 20.0
                 }
+                configureRequest { setHTTPShouldHandleCookies(false) }
             }
-        }
+        },
+    )
+
+    override suspend fun fetch(url: String, maxBytes: Int): ReaderHttpResponse =
+        transport.fetch(url, maxBytes)
+
+    override fun close() = transport.close()
 
     override suspend fun readLibrary(): String? =
         NSUserDefaults.standardUserDefaults.stringForKey(readerLibraryKey)?.also {

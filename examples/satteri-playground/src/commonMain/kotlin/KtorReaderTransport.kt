@@ -9,6 +9,9 @@ import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.HttpHeaders
 import io.ktor.http.contentLength
 import io.ktor.utils.io.readBuffer
+import kotlin.concurrent.atomics.AtomicBoolean
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.withTimeout
 import kotlinx.io.readByteArray
 
@@ -22,23 +25,27 @@ internal fun HttpClientConfig<*>.configureReaderHttp() {
     }
 }
 
-internal suspend fun fetchReader(
-    url: String,
-    maxBytes: Int,
-    nativeHeaders: Boolean = true,
-    createClient: () -> HttpClient,
-): ReaderHttpResponse {
-    requireReaderUrl(url)
-    requireReaderMaxBytes(maxBytes, url)
-    val client = createClient()
-    try {
+@OptIn(ExperimentalAtomicApi::class)
+internal class ReaderHttpTransport(
+    private val client: HttpClient,
+    private val nativeHeaders: Boolean = true,
+) : AutoCloseable {
+    private val closed = AtomicBoolean(false)
+
+    suspend fun fetch(url: String, maxBytes: Int): ReaderHttpResponse {
+        check(!closed.load()) { "GitHub reader transport is closed" }
         return fetchReader(client, url, maxBytes, nativeHeaders)
-    } finally {
-        client.close()
+    }
+
+    override fun close() {
+        if (closed.compareAndSet(expectedValue = false, newValue = true)) {
+            client.coroutineContext.cancel()
+            client.close()
+        }
     }
 }
 
-internal suspend fun fetchReader(
+private suspend fun fetchReader(
     client: HttpClient,
     url: String,
     maxBytes: Int,

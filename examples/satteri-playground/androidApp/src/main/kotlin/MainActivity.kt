@@ -68,4 +68,9 @@ private fun Intent?.sharedText(): String? =
 
 private class ReaderViewModel(application: Application) : ViewModel() {
     val state = createAndroidPlaygroundReaderState(application, viewModelScope)
+
+    override fun onCleared() {
+        state.close()
+        super.onCleared()
+    }
 }

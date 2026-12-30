@@ -4,7 +4,9 @@ import androidx.compose.runtime.Composable
 
 internal data class ReaderHttpResponse(val status: Int, val body: ByteArray)
 
-internal interface ReaderPlatform {
+internal interface ReaderPlatform : AutoCloseable {
+    override fun close()
+
     suspend fun fetch(url: String, maxBytes: Int): ReaderHttpResponse
 
     suspend fun readLibrary(): String?

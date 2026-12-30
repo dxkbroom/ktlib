@@ -16,6 +16,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -60,9 +61,7 @@ fun SatteriPlayground(
                 if (sharedUrl != null && controller.ready) {
                     preferredReaderMode = true
                     val source = githubSource(sharedUrl)
-                    val request =
-                        controller.pending?.takeIf { it.source == source }
-                            ?: controller.open(sharedUrl)
+                    val request = controller.open(sharedUrl)
                     if (request != null) snapshotFlow { controller.pending }.first { it != request }
                     if (
                         source != null &&
@@ -127,5 +126,9 @@ internal fun MenuButton(
 private fun rememberDefaultReaderState(): PlaygroundReaderState {
     val platform = rememberReaderPlatform()
     val scope = rememberCoroutineScope()
-    return remember(platform, scope) { PlaygroundReaderState(platform, scope) }
+    val state = remember(platform, scope) { PlaygroundReaderState(platform, scope) }
+    DisposableEffect(state) {
+        onDispose { state.close() }
+    }
+    return state
 }
