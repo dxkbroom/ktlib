@@ -11,8 +11,8 @@ import java.nio.file.Path
 import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 import java.util.concurrent.atomic.AtomicReference
-import kotlin.coroutines.resumeWithException
 import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -49,12 +49,21 @@ internal class JvmReaderPlatform(private val libraryFile: Path) : ReaderPlatform
                                 connection.setRequestProperty("Accept-Encoding", "identity")
                                 connection.setRequestProperty("User-Agent", readerUserAgent)
                                 val status = connection.responseCode
-                                require(status in 100..599) { "Invalid GitHub HTTP response status" }
+                                require(status in 100..599) {
+                                    "Invalid GitHub HTTP response status"
+                                }
                                 val expected = connection.contentLengthLong
-                                require(expected < 0 || expected <= maxBytes.toLong()) { "GitHub response exceeds $maxBytes bytes" }
-                                val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-                                val bytes = stream?.use { readBounded(it, maxBytes, "GitHub response") } ?: ByteArray(0)
-                                if (continuation.isActive) continuation.resume(ReaderHttpResponse(status, bytes))
+                                require(expected < 0 || expected <= maxBytes.toLong()) {
+                                    "GitHub response exceeds $maxBytes bytes"
+                                }
+                                val stream =
+                                    if (status in 200..299) connection.inputStream
+                                    else connection.errorStream
+                                val bytes =
+                                    stream?.use { readBounded(it, maxBytes, "GitHub response") }
+                                        ?: ByteArray(0)
+                                if (continuation.isActive)
+                                    continuation.resume(ReaderHttpResponse(status, bytes))
                             } finally {
                                 activeConnection.compareAndSet(connection, null)
                                 connection.disconnect()
@@ -72,7 +81,8 @@ internal class JvmReaderPlatform(private val libraryFile: Path) : ReaderPlatform
         withContext(Dispatchers.IO) {
             try {
                 Files.newInputStream(libraryFile).use {
-                    readBounded(it, readerLibraryMaxBytes, "Saved library").decodeToString(throwOnInvalidSequence = true)
+                    readBounded(it, readerLibraryMaxBytes, "Saved library")
+                        .decodeToString(throwOnInvalidSequence = true)
                 }
             } catch (_: NoSuchFileException) {
                 null

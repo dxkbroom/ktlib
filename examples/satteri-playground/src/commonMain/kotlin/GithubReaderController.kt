@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.TimeoutCancellationException
 
 internal data class ReaderRequest(val id: Long, val source: GithubMarkdownSource)
 
@@ -11,26 +12,40 @@ internal data class ReaderRequest(val id: Long, val source: GithubMarkdownSource
 internal class GithubReaderController(private val platform: ReaderPlatform) {
     var library by mutableStateOf(ReaderLibrary())
         private set
+
+    var lastPersisted by mutableStateOf<ReaderLibrary?>(null)
+        private set
+    var lastInput by mutableStateOf("")
+        private set
+
     var ready by mutableStateOf(false)
         private set
+
     var storageAvailable by mutableStateOf(true)
         private set
+
     var saveRetry by mutableStateOf(0)
         private set
+
     var storageError by mutableStateOf<String?>(null)
         private set
+
     var notice by mutableStateOf<String?>(null)
         private set
+
     var pending by mutableStateOf<ReaderRequest?>(null)
         private set
+
     var showLibrary by mutableStateOf(true)
         private set
+
     private var nextRequest = 0L
 
-    suspend fun restore() {
+    suspend fun restore(libraryPage: Boolean? = null) {
         try {
             library = platform.readLibrary()?.let(::decodeLibrary) ?: ReaderLibrary()
-            showLibrary = library.active == null
+            lastPersisted = library
+            showLibrary = libraryPage ?: (library.active == null)
         } catch (cause: CancellationException) {
             throw cause
         } catch (_: Exception) {
@@ -45,11 +60,13 @@ internal class GithubReaderController(private val platform: ReaderPlatform) {
         if (!storageAvailable) return
         try {
             platform.writeLibrary(encodeLibrary(value))
+            lastPersisted = value
             storageError = null
         } catch (cause: CancellationException) {
             throw cause
         } catch (_: Exception) {
-            storageError = "Local save failed. Your changes are still open; retry saving before closing."
+            storageError =
+                "Local save failed. Your changes are still open; retry saving before closing."
         }
     }
 
@@ -64,6 +81,7 @@ internal class GithubReaderController(private val platform: ReaderPlatform) {
     }
 
     fun open(text: String, refresh: Boolean = false): ReaderRequest? {
+        lastInput = text.take(16_385)
         notice = null
         pending = null
         val source = githubSource(text)
@@ -89,12 +107,19 @@ internal class GithubReaderController(private val platform: ReaderPlatform) {
             val updated = library.snapshot(request.source, result)
             if (update(updated)) {
                 showLibrary = false
-                notice = if (library.find(request.source)?.draft != null) "Original refreshed; local edits kept." else null
+                notice =
+                    if (library.find(request.source)?.draft != null)
+                        "Original refreshed; local edits kept."
+                    else null
             }
+        } catch (_: TimeoutCancellationException) {
+            if (pending == request) notice = "GitHub request timed out. Try again when online."
         } catch (cause: CancellationException) {
             throw cause
         } catch (cause: Exception) {
-            if (pending == request) notice = cause.message?.take(180) ?: "Unable to fetch Markdown. Try again when online."
+            if (pending == request)
+                notice =
+                    cause.message?.take(180) ?: "Unable to fetch Markdown. Try again when online."
         } finally {
             if (pending == request) pending = null
         }
@@ -105,22 +130,29 @@ internal class GithubReaderController(private val platform: ReaderPlatform) {
         notice = "Request cancelled."
     }
 
-    fun edit(value: String) {
-        library.active?.let { document -> update(library.put(document.edit(value))) }
+    fun edit(value: String, source: GithubMarkdownSource? = library.active?.source) {
+        if (source != null && library.activeUrl == source.url) {
+            library.find(source)?.let { document -> update(library.put(document.edit(value))) }
+        }
     }
 
-    fun bookmark(value: Boolean) {
-        library.active?.let { document -> update(library.put(document.copy(bookmarked = value))) }
+    fun bookmark(value: Boolean, source: GithubMarkdownSource? = library.active?.source) {
+        if (source != null && library.activeUrl == source.url) {
+            library.find(source)?.let { document -> update(library.put(document.copy(bookmarked = value))) }
+        }
     }
 
-    fun rename(title: String) {
+    fun rename(title: String, source: GithubMarkdownSource? = library.active?.source) {
         val normalized = title.trim().take(120)
-        if (normalized.isBlank()) return
-        library.active?.let { document -> update(library.put(document.copy(title = normalized))) }
+        if (normalized.isBlank() || source == null) return
+        library.find(source)?.let { document ->
+            update(library.put(document.copy(title = normalized)))
+        }
     }
 
-    fun revert() {
-        library.active?.let { document -> update(library.put(document.revert())) }
+    fun revert(source: GithubMarkdownSource? = library.active?.source) {
+        if (source != null)
+            library.find(source)?.let { document -> update(library.put(document.revert())) }
     }
 
     fun remove(document: ReaderDocument) {

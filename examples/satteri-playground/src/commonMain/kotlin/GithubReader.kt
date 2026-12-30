@@ -51,29 +51,42 @@ internal fun PlaygroundNavigation(
     onReader: () -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
-    var rename by remember { mutableStateOf(false) }
-    var confirmRevert by remember { mutableStateOf(false) }
+    var rename by remember { mutableStateOf<ReaderDocument?>(null) }
+    var confirmRevert by remember { mutableStateOf<ReaderDocument?>(null) }
     var confirmRemove by remember { mutableStateOf<ReaderDocument?>(null) }
     val document = controller.library.active
     Box {
         MenuButton(if (readerMode) "GitHub" else "Satteri", expanded, { expanded = true })
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }, modifier = Modifier.widthIn(max = 320.dp)) {
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            modifier = Modifier.widthIn(max = 320.dp),
+        ) {
             DropdownMenuItem(
                 text = { Text("Markdown sample") },
-                onClick = { expanded = false; onSample() },
+                onClick = {
+                    expanded = false
+                    onSample()
+                },
                 modifier = Modifier.semantics { selected = !readerMode },
             )
             DropdownMenuItem(
                 text = { Text("GitHub reader") },
-                onClick = { expanded = false; onReader() },
+                onClick = {
+                    expanded = false
+                    onReader()
+                },
                 modifier = Modifier.semantics { selected = readerMode },
             )
             if (readerMode) {
                 HorizontalDivider()
-                DropdownMenuItem(text = { Text("Open link / Bookmarks") }, onClick = {
-                    expanded = false
-                    controller.libraryView()
-                })
+                DropdownMenuItem(
+                    text = { Text("Open link / Bookmarks") },
+                    onClick = {
+                        expanded = false
+                        controller.libraryView()
+                    },
+                )
                 if (document != null && !controller.showLibrary) {
                     Text(
                         document.title,
@@ -83,48 +96,101 @@ internal fun PlaygroundNavigation(
                         overflow = TextOverflow.Ellipsis,
                     )
                     DropdownMenuItem(
-                        text = { Text(if (document.bookmarked) "Remove bookmark" else "Bookmark document") },
-                        onClick = { expanded = false; controller.bookmark(!document.bookmarked) },
-                    )
-                    DropdownMenuItem(text = { Text("Rename document") }, onClick = { expanded = false; rename = true })
-                    DropdownMenuItem(
-                        text = { Text(if (controller.pending == null) "Refresh original" else "Cancel refresh") },
+                        text = {
+                            Text(
+                                if (document.bookmarked) "Remove bookmark" else "Bookmark document",
+                            )
+                        },
                         onClick = {
                             expanded = false
-                            if (controller.pending == null) controller.open(document.source.url, refresh = true)
+                            controller.bookmark(!document.bookmarked, document.source)
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Rename document") },
+                        onClick = {
+                            expanded = false
+                            rename = document
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                if (controller.pending == null) "Refresh original"
+                                else "Cancel refresh",
+                            )
+                        },
+                        onClick = {
+                            expanded = false
+                            if (controller.pending == null)
+                                controller.open(document.source.url, refresh = true)
                             else controller.cancel()
                         },
                     )
                     DropdownMenuItem(
                         text = { Text("Revert local edits") },
                         enabled = document.draft != null,
-                        onClick = { expanded = false; confirmRevert = true },
+                        onClick = {
+                            expanded = false
+                            confirmRevert = document
+                        },
                     )
-                    DropdownMenuItem(text = { Text("Remove local copy") }, onClick = {
-                        expanded = false
-                        confirmRemove = document
-                    })
+                    DropdownMenuItem(
+                        text = { Text("Remove local copy") },
+                        onClick = {
+                            expanded = false
+                            confirmRemove = document
+                        },
+                    )
                 }
             }
         }
     }
-    if (rename && document != null) {
-        var title by remember(document.source.url) { mutableStateOf(document.title) }
+    rename?.let { target ->
+        var title by remember(target.source.url) { mutableStateOf(target.title) }
         AlertDialog(
-            onDismissRequest = { rename = false },
+            onDismissRequest = { rename = null },
             title = { Text("Rename document") },
-            text = { OutlinedTextField(title, { title = it.take(120) }, label = { Text("Title") }, singleLine = true) },
-            confirmButton = { TextButton(onClick = { controller.rename(title); rename = false }, enabled = title.isNotBlank()) { Text("Save title") } },
-            dismissButton = { TextButton(onClick = { rename = false }) { Text("Cancel") } },
+            text = {
+                OutlinedTextField(
+                    title,
+                    { title = it.take(120) },
+                    label = { Text("Title") },
+                    singleLine = true,
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        controller.rename(title, target.source)
+                        rename = null
+                    },
+                    enabled = title.isNotBlank(),
+                ) {
+                    Text("Save title")
+                }
+            },
+            dismissButton = { TextButton(onClick = { rename = null }) { Text("Cancel") } },
         )
     }
-    if (confirmRevert && document != null) {
+    confirmRevert?.let { target ->
         AlertDialog(
-            onDismissRequest = { confirmRevert = false },
+            onDismissRequest = { confirmRevert = null },
             title = { Text("Discard local edits?") },
-            text = { Text("Use the latest downloaded original. This cannot change the file on GitHub.") },
-            confirmButton = { TextButton(onClick = { controller.revert(); confirmRevert = false }) { Text("Revert edits") } },
-            dismissButton = { TextButton(onClick = { confirmRevert = false }) { Text("Cancel") } },
+            text = {
+                Text("Use the latest downloaded original. This cannot change the file on GitHub.")
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        controller.revert(target.source)
+                        confirmRevert = null
+                    },
+                ) {
+                    Text("Revert edits")
+                }
+            },
+            dismissButton = { TextButton(onClick = { confirmRevert = null }) { Text("Cancel") } },
         )
     }
     confirmRemove?.let { target ->
@@ -147,7 +213,8 @@ internal fun GithubReaderScreen(
         return
     }
     key(document.source.url) {
-        var original by rememberSaveable(document.source.url) { mutableStateOf(document.draft == null) }
+        var original by
+            rememberSaveable(document.source.url) { mutableStateOf(document.draft == null) }
         val messages = remember { SnackbarHostState() }
         val scope = rememberCoroutineScope()
         val uriHandler = LocalUriHandler.current
@@ -163,7 +230,7 @@ internal fun GithubReaderScreen(
         Box(modifier) {
             MarkdownWorkspace(
                 source = if (original) document.original else document.edited,
-                onSourceChange = controller::edit,
+                onSourceChange = { if (!original) controller.edit(it, document.source) },
                 navigation = navigation,
                 documentControls = {
                     VersionMenu(original, document.draft != null) { original = it }
@@ -173,14 +240,23 @@ internal fun GithubReaderScreen(
                     val resolved = document.source.resolveLink(link)
                     if (resolved != null) {
                         val target = githubSource(resolved)
-                        if (target != null && (
-                            resolved.startsWith("https://github.com/", ignoreCase = true) ||
-                            resolved.startsWith("https://raw.githubusercontent.com/", ignoreCase = true)
-                        )) {
+                        if (
+                            target != null &&
+                                (resolved.startsWith("https://github.com/", ignoreCase = true) ||
+                                    resolved.startsWith(
+                                        "https://raw.githubusercontent.com/",
+                                        ignoreCase = true,
+                                    ))
+                        ) {
                             controller.open(resolved)
                         } else {
                             scope.launch {
-                                if (messages.showSnackbar("Link: $resolved", actionLabel = "Open") == SnackbarResult.ActionPerformed) {
+                                if (
+                                    messages.showSnackbar(
+                                        "Link: $resolved",
+                                        actionLabel = "Open",
+                                    ) == SnackbarResult.ActionPerformed
+                                ) {
                                     runCatching { uriHandler.openUri(resolved) }
                                 }
                             }
@@ -201,16 +277,26 @@ internal fun GithubReaderScreen(
 private fun VersionMenu(original: Boolean, changed: Boolean, onSelect: (Boolean) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Box {
-        MenuButton(if (original) "Original" else if (changed) "Edited *" else "Edited", expanded, { expanded = true })
+        MenuButton(
+            if (original) "Original" else if (changed) "Edited *" else "Edited",
+            expanded,
+            { expanded = true },
+        )
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             DropdownMenuItem(
                 text = { Text("Original (read-only)") },
-                onClick = { expanded = false; onSelect(true) },
+                onClick = {
+                    expanded = false
+                    onSelect(true)
+                },
                 modifier = Modifier.semantics { selected = original },
             )
             DropdownMenuItem(
                 text = { Text("Edited (local draft)") },
-                onClick = { expanded = false; onSelect(false) },
+                onClick = {
+                    expanded = false
+                    onSelect(false)
+                },
                 modifier = Modifier.semantics { selected = !original },
             )
         }
@@ -223,21 +309,31 @@ private fun ReaderLibraryPage(
     navigation: @Composable () -> Unit,
     modifier: Modifier,
 ) {
-    var input by rememberSaveable { mutableStateOf("") }
+    var input by rememberSaveable { mutableStateOf(controller.lastInput) }
+    LaunchedEffect(controller.lastInput) {
+        if (controller.lastInput.isNotBlank()) input = controller.lastInput
+    }
     var confirmRemove by remember { mutableStateOf<ReaderDocument?>(null) }
     Column(modifier) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             navigation()
             Box(Modifier.weight(1f))
-            if (controller.library.active != null) TextButton(onClick = controller::documentView) { Text("Current document") }
+            if (controller.library.active != null)
+                TextButton(onClick = controller::documentView) { Text("Current document") }
         }
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
             Column(
-                Modifier.widthIn(max = 680.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(12.dp),
+                Modifier.widthIn(max = 680.dp)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text("GitHub reader", style = MaterialTheme.typography.headlineSmall)
-                Text("Read public Markdown, edit local drafts and keep your library offline.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    "Read public Markdown, edit local drafts and keep your library offline.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 OutlinedTextField(
                     input,
                     { input = it.take(16_384) },
@@ -246,8 +342,17 @@ private fun ReaderLibraryPage(
                     placeholder = { Text("https://github.com/owner/repository") },
                     singleLine = true,
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Button(onClick = { controller.open(input) }, enabled = controller.ready && controller.pending == null && input.isNotBlank()) { Text("Open") }
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Button(
+                        onClick = { controller.open(input) },
+                        enabled =
+                            controller.ready && controller.pending == null && input.isNotBlank(),
+                    ) {
+                        Text("Open")
+                    }
                     if (controller.pending != null) {
                         TextButton(onClick = controller::cancel) { Text("Cancel") }
                         Text("Loading…")
@@ -256,19 +361,32 @@ private fun ReaderLibraryPage(
                 controller.notice?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 controller.storageError?.let {
                     Text(it, color = MaterialTheme.colorScheme.error)
-                    if (controller.storageAvailable) TextButton(onClick = controller::retrySave) { Text("Retry local save") }
+                    if (controller.storageAvailable)
+                        TextButton(onClick = controller::retrySave) { Text("Retry local save") }
                 }
                 val bookmarked = controller.library.documents.filter { it.bookmarked }
                 val recent = controller.library.documents.filterNot { it.bookmarked }
                 Text("Bookmarks (${bookmarked.size})", style = MaterialTheme.typography.titleMedium)
                 if (bookmarked.isEmpty()) Text("Bookmark a document from its GitHub menu.")
                 bookmarked.forEach { document ->
-                    ReaderDocumentCard(document, { controller.open(document.source.url) }, { confirmRemove = document })
+                    ReaderDocumentCard(
+                        document,
+                        { controller.open(document.source.url) },
+                        { confirmRemove = document },
+                    )
                 }
-                Text("Recent documents (${recent.size})", style = MaterialTheme.typography.titleMedium)
-                if (recent.isEmpty()) Text("Opened documents appear here, with offline copies and drafts.")
+                Text(
+                    "Recent documents (${recent.size})",
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                if (recent.isEmpty())
+                    Text("Opened documents appear here, with offline copies and drafts.")
                 recent.forEach { document ->
-                    ReaderDocumentCard(document, { controller.open(document.source.url) }, { confirmRemove = document })
+                    ReaderDocumentCard(
+                        document,
+                        { controller.open(document.source.url) },
+                        { confirmRemove = document },
+                    )
                 }
             }
         }
@@ -284,11 +402,27 @@ private fun ReaderLibraryPage(
 @Composable
 private fun ReaderDocumentCard(document: ReaderDocument, open: () -> Unit, remove: () -> Unit) {
     Card(onClick = open, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(document.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(document.source.url, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Column(
+            Modifier.fillMaxWidth().padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                document.title,
+                style = MaterialTheme.typography.titleSmall,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                document.source.url,
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(if (document.draft != null) "Offline · local edits" else "Offline original", style = MaterialTheme.typography.labelMedium)
+                Text(
+                    if (document.draft != null) "Offline · local edits" else "Offline original",
+                    style = MaterialTheme.typography.labelMedium,
+                )
                 Box(Modifier.weight(1f))
                 TextButton(onClick = remove) { Text("Remove") }
             }
@@ -297,11 +431,19 @@ private fun ReaderDocumentCard(document: ReaderDocument, open: () -> Unit, remov
 }
 
 @Composable
-private fun RemoveDocumentDialog(document: ReaderDocument, onDismiss: () -> Unit, onRemove: () -> Unit) {
+private fun RemoveDocumentDialog(
+    document: ReaderDocument,
+    onDismiss: () -> Unit,
+    onRemove: () -> Unit,
+) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Remove local copy?") },
-        text = { Text("${document.title}\n\nThe downloaded original, bookmark and any local draft will be removed from this device. GitHub is not changed.") },
+        text = {
+            Text(
+                "${document.title}\n\nThe downloaded original, bookmark and any local draft will be removed from this device. GitHub is not changed.",
+            )
+        },
         confirmButton = { TextButton(onClick = onRemove) { Text("Remove copy") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )

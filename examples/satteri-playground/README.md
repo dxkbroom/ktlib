@@ -9,10 +9,46 @@ MDAST and HAST inspectors, or a split view on larger screens. Outline jumps
 to headings. Options lets you toggle plugins and custom renderers, check parse
 status, or reset the document.
 
+## GitHub reader
+
+Open the **Satteri** menu and select **GitHub reader**, then paste a public
+GitHub Markdown link (or share one from your Android browser using
+**Share → Satteri Playground**). Supported addresses include:
+
+- `https://github.com/owner/repository` (the default README)
+- `https://github.com/owner/repository/blob/main/docs/guide.md`
+- `https://raw.githubusercontent.com/owner/repository/main/docs/guide.md`
+
+Slash-named branches and percent-escaped filenames are preserved; GitHub
+resolves the revision/path boundary. Only HTTPS public GitHub Markdown and
+the repository README endpoint are fetched, without authentication or
+redirect following. Query strings and fragments in shared addresses are
+removed before requests. Private repositories are unsupported.
+
+The **Original** selector shows the downloaded snapshot and read-only source.
+Choose **Edited** to create or change a local draft in the Editor. The
+GitHub menu can bookmark, rename, refresh the original (without overwriting
+a draft), revert local edits, or remove the local copy after confirmation.
+**Open link / Bookmarks** opens the library; recent documents and bookmarks
+can be opened offline. The same native Preview, AST inspectors, explicit
+split modes, outline and rendering options work in the reader. No action
+writes to GitHub.
+
+Storage is private to the app: Android files directory, desktop
+`$XDG_DATA_HOME/ktlib/satteri-playground/reader-library.json` (default
+`~/.local/share`), browser origin-local storage, or iOS app defaults.
+The library keeps at most 24 documents, 192 KiB/96,000 characters per
+original or draft, and 1,500,000 bytes of serialized data. Limits do not
+silently evict local drafts. Saving is asynchronous; failures remain visible
+and can be retried. Browser storage can be cleared by the browser, and
+different platforms/devices do not sync. iOS requires verification on macOS.
+
 The [APK size and optimized release instructions](docs/apk-size.md) explain the
 release/demo APK, local debug signing and reproducible compressed size accounting.
 The [0.2.1 demo release](../../docs/releases/satteri-playground-v0.2.1.md)
 documents the compact redesign and its measured layout/size changes.
+See the [0.3.0 reader release](../../docs/releases/satteri-playground-v0.3.0.md)
+for implementation boundaries and actual verification.
 
 Android and iOS use `io.github.dxkbroom.examples.satteri.playground`. The Android app installs alongside the original multiplatform demo.
 To retain one experimental installation identity across builds, pass an existing

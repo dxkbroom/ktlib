@@ -297,7 +297,10 @@ internal fun MarkdownWorkspace(
                                     customRenderers,
                                     { url ->
                                         if (onExternalLink != null) onExternalLink(url)
-                                        else scope.launch { messages.showSnackbar("Link requested: $url") }
+                                        else
+                                            scope.launch {
+                                                messages.showSnackbar("Link requested: $url")
+                                            }
                                     },
                                     headingNavigation,
                                     previewScroll,
@@ -445,7 +448,12 @@ private fun OptionItem(label: String, enabled: Boolean, onChange: (Boolean) -> U
 }
 
 @Composable
-private fun SourceEditor(source: String, onChange: (String) -> Unit, modifier: Modifier, readOnly: Boolean) {
+private fun SourceEditor(
+    source: String,
+    onChange: (String) -> Unit,
+    modifier: Modifier,
+    readOnly: Boolean,
+) {
     OutlinedTextField(
         value = source,
         onValueChange = onChange,

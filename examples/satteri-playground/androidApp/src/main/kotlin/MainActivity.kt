@@ -1,15 +1,24 @@
 package io.github.dxkbroom.examples.satteri.playground
 
+import android.app.Application
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
 public class MainActivity : ComponentActivity() {
+    private val readerViewModel by viewModels<ReaderViewModel> {
+        viewModelFactory { initializer { ReaderViewModel(application) } }
+    }
     private var pendingShare by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -22,6 +31,7 @@ public class MainActivity : ComponentActivity() {
             val sharedText = pendingShare
             SatteriPlayground(
                 sharedUrl = sharedText,
+                readerState = readerViewModel.state,
                 onSharedUrlConsumed = {
                     if (pendingShare == sharedText) pendingShare = null
                 },
@@ -47,7 +57,12 @@ public class MainActivity : ComponentActivity() {
 
 private fun Intent?.sharedText(): String? =
     if (this != null && action == Intent.ACTION_SEND && type == "text/plain") {
-        runCatching { getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString() }.getOrNull()
+        runCatching { getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.take(16_385) }
+            .getOrNull()
     } else {
         null
     }
+
+private class ReaderViewModel(application: Application) : ViewModel() {
+    val state = createAndroidPlaygroundReaderState(application, viewModelScope)
+}

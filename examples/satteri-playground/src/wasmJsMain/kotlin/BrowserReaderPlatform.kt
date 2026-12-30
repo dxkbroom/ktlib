@@ -1,3 +1,5 @@
+@file:OptIn(kotlin.js.ExperimentalWasmJsInterop::class)
+
 package io.github.dxkbroom.examples.satteri.playground
 
 import androidx.compose.runtime.Composable
@@ -6,7 +8,8 @@ import kotlin.js.Promise
 import kotlinx.coroutines.await
 import kotlinx.coroutines.withTimeout
 
-@Composable internal actual fun rememberReaderPlatform(): ReaderPlatform = remember { BrowserReaderPlatform() }
+@Composable
+internal actual fun rememberReaderPlatform(): ReaderPlatform = remember { BrowserReaderPlatform() }
 
 private class BrowserReaderPlatform : ReaderPlatform {
     override suspend fun fetch(url: String, maxBytes: Int): ReaderHttpResponse {
@@ -14,17 +17,24 @@ private class BrowserReaderPlatform : ReaderPlatform {
         requireReaderMaxBytes(maxBytes)
         val controller = abortController()
         return try {
-            val response = withTimeout(20_000) { fetchBounded(url, readerAccept(url), maxBytes, controller).await() }
+            val response =
+                withTimeout(20_000) {
+                    fetchBounded(url, readerAccept(url), maxBytes, controller).await()
+                }
             val bytes = responseBytes(response)
             val size = byteLength(bytes)
             require(size in 0..maxBytes) { "GitHub response exceeds $maxBytes bytes" }
-            ReaderHttpResponse(responseStatus(response), ByteArray(size) { byteAt(bytes, it).toByte() })
+            ReaderHttpResponse(
+                responseStatus(response),
+                ByteArray(size) { byteAt(bytes, it).toByte() },
+            )
         } finally {
             abort(controller)
         }
     }
 
-    override suspend fun readLibrary(): String? = storageRead(readerLibraryKey)?.also { boundedReaderLibrary(it) }
+    override suspend fun readLibrary(): String? =
+        storageRead(readerLibraryKey)?.also { boundedReaderLibrary(it) }
 
     override suspend fun writeLibrary(value: String) {
         boundedReaderLibrary(value)
@@ -33,15 +43,29 @@ private class BrowserReaderPlatform : ReaderPlatform {
 }
 
 private fun abortController(): JsAny = js("new AbortController()")
+
 private fun abort(controller: JsAny): Unit = js("controller.abort()")
+
 private fun responseStatus(response: JsAny): Int = js("response.status")
+
 private fun responseBytes(response: JsAny): JsAny = js("response.bytes")
+
 private fun byteLength(bytes: JsAny): Int = js("bytes.byteLength")
+
 private fun byteAt(bytes: JsAny, index: Int): Int = js("bytes[index]")
+
 private fun storageRead(key: String): String? = js("localStorage.getItem(key)")
+
 private fun storageWrite(key: String, value: String): Unit = js("localStorage.setItem(key, value)")
 
-private fun fetchBounded(url: String, accept: String, maxBytes: Int, controller: JsAny): Promise<JsAny> = js("""
+private fun fetchBounded(
+    url: String,
+    accept: String,
+    maxBytes: Int,
+    controller: JsAny,
+): Promise<JsAny> =
+    js(
+        """
     (async () => {
         const response = await fetch(url, {
             method: 'GET', headers: { Accept: accept }, redirect: 'error',
@@ -73,4 +97,5 @@ private fun fetchBounded(url: String, accept: String, maxBytes: Int, controller:
             reader.releaseLock()
         }
     })()
-""")
+""",
+    )

@@ -32,7 +32,8 @@ import platform.Foundation.NSURLSessionTask
 import platform.Foundation.NSUserDefaults
 import platform.darwin.NSObject
 
-@Composable internal actual fun rememberReaderPlatform(): ReaderPlatform = remember { IosReaderPlatform() }
+@Composable
+internal actual fun rememberReaderPlatform(): ReaderPlatform = remember { IosReaderPlatform() }
 
 private class IosReaderPlatform : ReaderPlatform {
     override suspend fun fetch(url: String, maxBytes: Int): ReaderHttpResponse {
@@ -45,14 +46,15 @@ private class IosReaderPlatform : ReaderPlatform {
                 request.setValue(readerAccept(url), "Accept")
                 request.setValue(readerUserAgent, "User-Agent")
                 request.setValue("identity", "Accept-Encoding")
-                val configuration = NSURLSessionConfiguration.ephemeralSessionConfiguration().apply {
-                    setHTTPCookieStorage(null)
-                    setURLCredentialStorage(null)
-                    setURLCache(null)
-                    requestCachePolicy = NSURLRequestReloadIgnoringLocalCacheData
-                    timeoutIntervalForRequest = 10.0
-                    timeoutIntervalForResource = 20.0
-                }
+                val configuration =
+                    NSURLSessionConfiguration.ephemeralSessionConfiguration().apply {
+                        setHTTPCookieStorage(null)
+                        setURLCredentialStorage(null)
+                        setURLCache(null)
+                        requestCachePolicy = NSURLRequestReloadIgnoringLocalCacheData
+                        timeoutIntervalForRequest = 10.0
+                        timeoutIntervalForResource = 20.0
+                    }
                 val queue = NSOperationQueue().apply { maxConcurrentOperationCount = 1 }
                 val delegate = BoundedReaderDelegate(maxBytes, continuation)
                 val session = NSURLSession.sessionWithConfiguration(configuration, delegate, queue)
@@ -63,14 +65,18 @@ private class IosReaderPlatform : ReaderPlatform {
         }
     }
 
-    override suspend fun readLibrary(): String? = NSUserDefaults.standardUserDefaults
-        .stringForKey(readerLibraryKey)?.also { boundedReaderLibrary(it) }
+    override suspend fun readLibrary(): String? =
+        NSUserDefaults.standardUserDefaults.stringForKey(readerLibraryKey)?.also {
+            boundedReaderLibrary(it)
+        }
 
     override suspend fun writeLibrary(value: String) {
         boundedReaderLibrary(value)
         val defaults = NSUserDefaults.standardUserDefaults
         defaults.setObject(value, forKey = readerLibraryKey)
-        check(defaults.stringForKey(readerLibraryKey) == value) { "Unable to save the GitHub library" }
+        check(defaults.stringForKey(readerLibraryKey) == value) {
+            "Unable to save the GitHub library"
+        }
     }
 }
 
@@ -97,7 +103,11 @@ private class BoundedReaderDelegate(
         }
     }
 
-    override fun URLSession(session: NSURLSession, dataTask: NSURLSessionDataTask, didReceiveData: NSData) {
+    override fun URLSession(
+        session: NSURLSession,
+        dataTask: NSURLSessionDataTask,
+        didReceiveData: NSData,
+    ) {
         if (failure != null || !continuation.isActive) return
         val size = didReceiveData.length
         if (size > (maxBytes - total).toULong()) {
@@ -126,17 +136,25 @@ private class BoundedReaderDelegate(
         completionHandler(null)
     }
 
-    override fun URLSession(session: NSURLSession, task: NSURLSessionTask, didCompleteWithError: NSError?) {
+    override fun URLSession(
+        session: NSURLSession,
+        task: NSURLSessionTask,
+        didCompleteWithError: NSError?,
+    ) {
         try {
             if (!continuation.isActive) return
-            val problem = failure ?: didCompleteWithError?.let { IllegalStateException(it.localizedDescription) }
+            val problem =
+                failure
+                    ?: didCompleteWithError?.let { IllegalStateException(it.localizedDescription) }
             if (problem != null) {
                 continuation.resumeWithException(problem)
                 return
             }
             val response = task.response as? NSHTTPURLResponse
             if (response == null) {
-                continuation.resumeWithException(IllegalStateException("Invalid GitHub HTTP response"))
+                continuation.resumeWithException(
+                    IllegalStateException("Invalid GitHub HTTP response"),
+                )
                 return
             }
             val body = ByteArray(total)
