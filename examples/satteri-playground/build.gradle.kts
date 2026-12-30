@@ -35,6 +35,7 @@ kotlin {
             implementation(project(":modules:satteri-compose"))
             implementation(libs.compose.mp.runtime)
             implementation(libs.coroutines.core)
+            implementation(libs.serialization.json)
             implementation(libs.compose.mp.foundation)
             implementation(libs.compose.mp.ui)
             implementation(libs.compose.mp.material3)
@@ -44,8 +45,10 @@ kotlin {
             implementation(libs.testballoon.core)
         }
         named("desktopMain") {
+            kotlin.srcDir("src/jvmReaderMain/kotlin")
             dependencies { implementation(compose.desktop.currentOs) }
         }
+        named("androidMain") { kotlin.srcDir("src/jvmReaderMain/kotlin") }
         named("androidHostTest") {
             dependencies { implementation(libs.junit4) }
         }
@@ -57,7 +60,7 @@ compose.desktop {
         mainClass = "satteri.playground"
         nativeDistributions {
             packageName = "satteri-playground"
-            packageVersion = "0.2.1"
+            packageVersion = "0.3.0"
             linux { iconFile.set(project.file("src/desktopMain/resources/satteri.png")) }
             windows { iconFile.set(project.file("icons/satteri.ico")) }
             macOS { iconFile.set(project.file("icons/satteri.icns")) }

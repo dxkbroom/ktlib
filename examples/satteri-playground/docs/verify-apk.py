@@ -87,6 +87,16 @@ def verify(apk_path, tools, readelf, expected, directory, version, version_code)
     abi_line = next(line for line in badging.splitlines() if line.startswith("native-code:"))
     assert re.findall(r"'([^']+)'", abi_line) == ["arm64-v8a"], abi_line
 
+    if version_code >= 4:
+        manifest = run([tools / "aapt", "dump", "xmltree", apk_path, "AndroidManifest.xml"], report=False)
+        assert "android.permission.INTERNET" in manifest
+        assert "android.intent.action.SEND" in manifest
+        assert "android.intent.category.DEFAULT" in manifest
+        assert "text/plain" in manifest
+        assert re.search(r"android:launchMode[^=]*=\(type 0x10\)0x1\b", manifest), "Activity must be singleTop"
+        assert "android.intent.action.VIEW" not in manifest, "Do not hijack ordinary web links"
+        print("Manifest: INTERNET, SEND text/plain DEFAULT, singleTop, no VIEW PASS")
+
     with ZipFile(apk_path) as archive:
         dex_entries = [entry for entry in archive.infolist() if re.fullmatch(r"classes\d*\.dex", entry.filename)]
         assert dex_entries, "APK has no DEX"
@@ -120,8 +130,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("debug", type=Path)
     parser.add_argument("release", type=Path)
-    parser.add_argument("--version", default="0.2.1")
-    parser.add_argument("--version-code", type=int, default=3)
+    parser.add_argument("--version", default="0.3.0")
+    parser.add_argument("--version-code", type=int, default=4)
     parser.add_argument("--sdk", type=Path, default=os.environ.get("ANDROID_HOME"))
     parser.add_argument("--ndk", type=Path, default=os.environ.get("ANDROID_NDK_HOME"))
     args = parser.parse_args()
