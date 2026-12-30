@@ -35,6 +35,21 @@ See [shared renderer documentation](../../modules/satteri-compose/README.md)
 and [Playground documentation](../../examples/satteri-playground/README.md)
 for the APIs and usage.
 
+## Permanent Android distribution
+
+This is the first release using the durable Satteri Playground signing identity.
+The permanent public certificate SHA-256 is
+`afa407b7bd69c94a1a1747fbddd788b31f70f9cd80268ad2ed02ff0df9f05060`.
+It is pinned and verified by CI; the release includes an optimized ARM64 APK
+and its SHA-256 checksum. The first transition from a previously debug-signed
+installation requires a one-time reinstall (preserve local data first). Future
+releases signed by this identity update in place. See the
+[Android release and recovery procedure](../releasing-android.md).
+
+The measurements below are the previously verified **pre-publication test
+build** using a disposable certificate, not the permanent release asset.
+The permanent release is independently built, signed and verified in CI.
+
 ## Verification and package identity
 
 Android application ID remains `io.github.dxkbroom.examples.satteri.playground`,
@@ -128,21 +143,20 @@ This includes the new Ktor/OkHttp dependency and all renderer/reader changes;
 R8 merges shared code, so assigning the full DEX difference to a single library
 would not be a defensible per-library size measurement.
 
-Reproduce from the repository with SDK Platforms 36 and 37, the configured NDK,
-and your own local signing path:
+The historical disposable build used the old local-signing setup. The current
+repository separates an unsigned Gradle release from signing; reproduce
+verification from SDK Platforms 36 and 37 and the configured NDK with:
 
 ```sh
 ./gradlew :examples:satteri-playground:androidApp:assembleDebug \
-  :examples:satteri-playground:androidApp:assembleRelease \
-  -PplaygroundDebugKeystore=/path/to/test.keystore
+  :examples:satteri-playground:androidApp:assembleRelease
+scripts/ci/test-signing.sh
 APK=examples/satteri-playground/androidApp/build/outputs/apk
-python3 examples/satteri-playground/docs/verify-apk.py \
-  "$APK/debug/androidApp-debug.apk" "$APK/release/androidApp-release.apk"
 python3 examples/satteri-playground/docs/apk-size.py \
-  "$APK/debug/androidApp-debug.apk" "$APK/release/androidApp-release.apk"
+  "$APK/debug/androidApp-debug.apk" "$APK/release/androidApp-release-unsigned.apk"
 ```
 
 The Android device launch, physical share chooser and rotation remain untested.
-The package is not an update-compatible release. No remote Maven publication was
+The historical test artifact is not an update-compatible release. No remote Maven publication was
 performed; the independent Maven smoke consumer was updated but not rerun in this
 pass, so published-artifact resolution is not newly verified.

@@ -43,7 +43,8 @@ silently evict local drafts. Saving is asynchronous; failures remain visible
 and can be retried. Browser storage can be cleared by the browser, and
 different platforms/devices do not sync. iOS requires verification on macOS.
 
-The [APK size and optimized release instructions](docs/apk-size.md) explain the
+The [permanent Android release and recovery procedure](../../docs/releasing-android.md)
+describes CI and the signing identity. The [APK size and optimized release instructions](docs/apk-size.md) explain the
 release/demo APK, local debug signing and reproducible compressed size accounting.
 The [0.2.1 demo release](../../docs/releases/satteri-playground-v0.2.1.md)
 documents the compact redesign and its measured layout/size changes.
