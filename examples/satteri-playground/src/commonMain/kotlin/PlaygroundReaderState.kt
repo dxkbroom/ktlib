@@ -7,7 +7,7 @@ import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.launch
 
 /** Reader state and serialized persistence live in the owning application lifecycle, not a pane. */
-public class PlaygroundReaderState
+class PlaygroundReaderState
 internal constructor(
     platform: ReaderPlatform,
     private val scope: CoroutineScope,

@@ -15,29 +15,29 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.TooltipBox
-import androidx.compose.material3.TooltipDefaults
-import androidx.compose.material3.PlainTooltip
-import androidx.compose.material3.rememberTooltipState
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,7 +65,12 @@ internal fun PlaygroundNavigation(
         TooltipAction(PlaygroundIcon.Back, "Back", { controller.back() })
     }
     Box {
-        MenuButton(if (readerMode) "GitHub" else "Satteri", expanded, { expanded = true }, icon = if (readerMode) PlaygroundIcon.Github else PlaygroundIcon.Sample)
+        MenuButton(
+            if (readerMode) "GitHub" else "Satteri",
+            expanded,
+            { expanded = true },
+            icon = if (readerMode) PlaygroundIcon.Github else PlaygroundIcon.Sample,
+        )
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
@@ -93,7 +98,7 @@ internal fun PlaygroundNavigation(
                 HorizontalDivider()
                 DropdownMenuItem(
                     text = { Text("Open link / Bookmarks") },
-                leadingIcon = { ActionIcon(PlaygroundIcon.Library) },
+                    leadingIcon = { ActionIcon(PlaygroundIcon.Library) },
                     onClick = {
                         expanded = false
                         controller.libraryView()
@@ -113,7 +118,12 @@ internal fun PlaygroundNavigation(
                                 if (document.bookmarked) "Remove bookmark" else "Bookmark document",
                             )
                         },
-                        leadingIcon = { ActionIcon(if (document.bookmarked) PlaygroundIcon.Bookmarked else PlaygroundIcon.Bookmark) },
+                        leadingIcon = {
+                            ActionIcon(
+                                if (document.bookmarked) PlaygroundIcon.Bookmarked
+                                else PlaygroundIcon.Bookmark,
+                            )
+                        },
                         onClick = {
                             expanded = false
                             controller.bookmark(!document.bookmarked, document.source)
@@ -121,7 +131,7 @@ internal fun PlaygroundNavigation(
                     )
                     DropdownMenuItem(
                         text = { Text("Rename document") },
-                leadingIcon = { ActionIcon(PlaygroundIcon.Rename) },
+                        leadingIcon = { ActionIcon(PlaygroundIcon.Rename) },
                         onClick = {
                             expanded = false
                             rename = document
@@ -134,7 +144,12 @@ internal fun PlaygroundNavigation(
                                 else "Cancel refresh",
                             )
                         },
-                        leadingIcon = { ActionIcon(if (controller.pending == null) PlaygroundIcon.Refresh else PlaygroundIcon.Close) },
+                        leadingIcon = {
+                            ActionIcon(
+                                if (controller.pending == null) PlaygroundIcon.Refresh
+                                else PlaygroundIcon.Close,
+                            )
+                        },
                         onClick = {
                             expanded = false
                             if (controller.pending == null)
@@ -144,7 +159,7 @@ internal fun PlaygroundNavigation(
                     )
                     DropdownMenuItem(
                         text = { Text("Revert local edits") },
-                leadingIcon = { ActionIcon(PlaygroundIcon.Undo) },
+                        leadingIcon = { ActionIcon(PlaygroundIcon.Undo) },
                         enabled = document.draft != null,
                         onClick = {
                             expanded = false
@@ -153,7 +168,7 @@ internal fun PlaygroundNavigation(
                     )
                     DropdownMenuItem(
                         text = { Text("Remove local copy") },
-                leadingIcon = { ActionIcon(PlaygroundIcon.Delete) },
+                        leadingIcon = { ActionIcon(PlaygroundIcon.Delete) },
                         onClick = {
                             expanded = false
                             confirmRemove = document
@@ -224,12 +239,19 @@ internal fun GithubReaderScreen(
     navigation: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val savedDocuments = rememberSaveableStateHolder()
+    val documentUrls = controller.library.documents.map { it.source.url }.toSet()
+    var knownUrls by remember { mutableStateOf(documentUrls) }
+    LaunchedEffect(documentUrls) {
+        (knownUrls - documentUrls).forEach(savedDocuments::removeState)
+        knownUrls = documentUrls
+    }
     val document = controller.library.active
     if (controller.showLibrary || document == null) {
         ReaderLibraryPage(controller, navigation, modifier)
         return
     }
-    key(document.source.url) {
+    savedDocuments.SaveableStateProvider(document.source.url) {
         var original by
             rememberSaveable(document.source.url) { mutableStateOf(document.draft == null) }
         val messages = remember { SnackbarHostState() }

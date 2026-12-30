@@ -58,9 +58,10 @@ kotlin {
             dependencies { implementation(libs.ktor.client.okhttp) }
         }
         named("wasmJsMain") { dependencies { implementation(libs.ktor.client.js) } }
-        matching { it.name == "iosMain" }.configureEach {
-            dependencies { implementation(libs.ktor.client.darwin) }
-        }
+        matching { it.name == "iosMain" }
+            .configureEach {
+                dependencies { implementation(libs.ktor.client.darwin) }
+            }
         named("androidHostTest") {
             dependencies { implementation(libs.junit4) }
         }
@@ -72,7 +73,7 @@ compose.desktop {
         mainClass = "satteri.playground"
         nativeDistributions {
             packageName = "satteri-playground"
-            packageVersion = "0.3.0"
+            packageVersion = "0.4.0"
             linux { iconFile.set(project.file("src/desktopMain/resources/satteri.png")) }
             windows { iconFile.set(project.file("icons/satteri.ico")) }
             macOS { iconFile.set(project.file("icons/satteri.icns")) }

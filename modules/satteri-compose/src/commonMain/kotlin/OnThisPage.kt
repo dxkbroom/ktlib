@@ -14,8 +14,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,16 +40,17 @@ import kotlinx.coroutines.launch
 
 /** Normalized scroll progress. Unmeasured and unscrollable content has no meaningful percentage. */
 internal fun scrollProgress(value: Int, maxValue: Int): Float? =
-    if (maxValue <= 0 || maxValue == Int.MAX_VALUE) null else value.coerceIn(0, maxValue).toFloat() / maxValue
+    if (maxValue <= 0 || maxValue == Int.MAX_VALUE) null
+    else value.coerceIn(0, maxValue).toFloat() / maxValue
 
 /**
- * Compact persistent reading control with actual heading tracking and an anchored outline.
- * Place outside the scrollable document, and apply [HeadingNavigationState.viewport] to its
- * scroll viewport before verticalScroll. [scrollState] must be the same state used by that viewport.
+ * Compact persistent reading control with actual heading tracking and an anchored outline. Place
+ * outside the scrollable document, and apply [HeadingNavigationState.viewport] to its scroll
+ * viewport before verticalScroll. [scrollState] must be the same state used by that viewport.
  * Explicit outline selection triggers [onNavigate] only after successful native relocation.
  */
 @Composable
-public fun OnThisPage(
+fun OnThisPage(
     navigation: HeadingNavigationState,
     scrollState: ScrollState,
     modifier: Modifier = Modifier,
@@ -59,9 +60,10 @@ public fun OnThisPage(
     if (entries.isEmpty()) return
     val scope = rememberCoroutineScope()
     var expanded by remember(navigation) { mutableStateOf(false) }
-    val active = entries.firstOrNull { it.id == navigation.activeHeadingId }
-        ?: entries.firstOrNull { it.id == navigation.selectedId }
-        ?: entries.first()
+    val active =
+        entries.firstOrNull { it.id == navigation.activeHeadingId }
+            ?: entries.firstOrNull { it.id == navigation.selectedId }
+            ?: entries.first()
     val progress = scrollProgress(scrollState.value, scrollState.maxValue)
     val percentage = progress?.let { (it * 100 + 0.5f).toInt() }
     val colors = MaterialTheme.colorScheme
@@ -72,10 +74,12 @@ public fun OnThisPage(
             shape = MaterialTheme.shapes.small,
         ) {
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                Modifier.fillMaxWidth()
+                    .heightIn(min = 48.dp)
                     .clickable(role = Role.Button) { expanded = !expanded }
                     .semantics(mergeDescendants = true) {
-                        contentDescription = "On this page, heading level ${active.depth}, ${active.title}"
+                        contentDescription =
+                            "On this page, heading level ${active.depth}, ${active.title}"
                         stateDescription = buildString {
                             append(if (expanded) "Outline expanded" else "Outline collapsed")
                             percentage?.let { append(", $it percent read") }
@@ -87,10 +91,23 @@ public fun OnThisPage(
             ) {
                 ProgressMark(progress, percentage)
                 Column(Modifier.weight(1f)) {
-                    Text("On this page", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
-                    Text(active.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        "On this page",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.onSurfaceVariant,
+                    )
+                    Text(
+                        active.title,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
                 }
-                Text("H${active.depth}", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+                Text(
+                    "H${active.depth}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.onSurfaceVariant,
+                )
                 OutlineChevron(expanded)
             }
         }
@@ -113,7 +130,11 @@ public fun OnThisPage(
                         )
                     },
                     leadingIcon = {
-                        Text("H${entry.depth}", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+                        Text(
+                            "H${entry.depth}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.onSurfaceVariant,
+                        )
                     },
                     onClick = {
                         expanded = false
@@ -135,12 +156,36 @@ private fun ProgressMark(progress: Float?, percentage: Int?) {
         Canvas(Modifier.size(32.dp)) {
             val stroke = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
             val inset = stroke.width / 2f
-            val arcSize = androidx.compose.ui.geometry.Size(size.width - stroke.width, size.height - stroke.width)
-            drawArc(colors.outlineVariant, -90f, 360f, false, Offset(inset, inset), arcSize, style = stroke)
+            val arcSize =
+                androidx.compose.ui.geometry.Size(
+                    size.width - stroke.width,
+                    size.height - stroke.width,
+                )
+            drawArc(
+                colors.outlineVariant,
+                -90f,
+                360f,
+                false,
+                Offset(inset, inset),
+                arcSize,
+                style = stroke,
+            )
             if (progress != null && progress > 0f)
-                drawArc(colors.primary, -90f, progress * 360f, false, Offset(inset, inset), arcSize, style = stroke)
+                drawArc(
+                    colors.primary,
+                    -90f,
+                    progress * 360f,
+                    false,
+                    Offset(inset, inset),
+                    arcSize,
+                    style = stroke,
+                )
         }
-        Text(percentage?.toString() ?: "–", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+        Text(
+            percentage?.toString() ?: "–",
+            style = MaterialTheme.typography.labelSmall,
+            color = colors.onSurfaceVariant,
+        )
     }
 }
 

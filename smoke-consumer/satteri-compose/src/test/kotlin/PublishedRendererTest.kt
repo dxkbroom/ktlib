@@ -1,15 +1,23 @@
 package io.github.dxkbroom.smoke
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
 import de.infix.testBalloon.framework.core.testSuite
 import io.github.dxkbroom.satteri.MdCode
 import io.github.dxkbroom.satteri.MdInlineCode
 import io.github.dxkbroom.satteri.MdRoot
 import io.github.dxkbroom.satteri.Satteri
+import io.github.dxkbroom.satteri.compose.HeadingOutline
+import io.github.dxkbroom.satteri.compose.OnThisPage
 import io.github.dxkbroom.satteri.compose.SatteriMarkdown
 import io.github.dxkbroom.satteri.compose.SatteriMarkdownDefaults
 import io.github.dxkbroom.satteri.compose.SatteriRenderers
+import io.github.dxkbroom.satteri.compose.rememberHeadingNavigationState
 import kotlin.test.assertNotNull
 
 private val publishedRenderers = SatteriRenderers {
@@ -23,11 +31,20 @@ private val publishedRenderers = SatteriRenderers {
 /** Compiles the public native composable API against Maven artifacts. */
 @Composable
 fun PublishedDocument(root: MdRoot) {
-    SatteriMarkdown(
-        root = root,
-        renderers = publishedRenderers,
-        style = SatteriMarkdownDefaults.style().copy(selectable = true),
-    )
+    val outline = remember(root) { HeadingOutline.from(root) }
+    val navigation = rememberHeadingNavigationState(outline)
+    val scroll = rememberScrollState()
+    Column {
+        OnThisPage(navigation, scroll)
+        Column(Modifier.weight(1f).then(navigation.viewport(scroll)).verticalScroll(scroll)) {
+            SatteriMarkdown(
+                root = root,
+                renderers = publishedRenderers,
+                style = SatteriMarkdownDefaults.style().copy(selectable = true),
+                navigation = navigation,
+            )
+        }
+    }
 }
 
 val PublishedRendererTest by testSuite {

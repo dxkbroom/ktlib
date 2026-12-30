@@ -132,6 +132,6 @@ rustup target add wasm32-unknown-unknown aarch64-linux-android
 ./gradlew :modules:satteri:publishAllPublicationsToSmokeRepository
 ```
 
-Use Maven coordinates `io.github.dxkbroom:satteri:0.2.0` from the local `build/maven-repo`; Compose consumers add `io.github.dxkbroom:satteri-compose:0.2.0` (or project dependencies inside ktlib). Nothing is published externally. The [Rust bridge](rust/README.md) records the upstream ABI and smoke tests. Native binaries and generated WebAssembly source are built automatically, not committed.
+Use Maven coordinates `io.github.dxkbroom:satteri:0.2.0` from the local `build/maven-repo`; Compose consumers add `io.github.dxkbroom:satteri-compose:0.3.0` (or project dependencies inside ktlib). Nothing is published externally. The [Rust bridge](rust/README.md) records the upstream ABI and smoke tests. Native binaries and generated WebAssembly source are built automatically, not committed.
 
 Upstream code is MIT; see the [Sätteri repository license](https://github.com/bruits/satteri/blob/main/LICENSE). The Kotlin adapters in ktlib are MIT as well.

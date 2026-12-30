@@ -63,13 +63,17 @@ val JvmReaderPlatformTest by testSuite {
                         githubSource("https://github.com/dxkbroom/ktlib/blob/main/README.md"),
                     )
                 val repo = requireNotNull(githubSource("https://github.com/dxkbroom/ktlib"))
-                val (a, b) =
+                val (rawResult, repoResult) =
                     withContext(Dispatchers.Default) {
-                        decodeMarkdown(platform.fetch(raw.fetchUrl, MAX_MARKDOWN_BYTES)) to
-                            decodeMarkdown(platform.fetch(repo.fetchUrl, MAX_MARKDOWN_BYTES))
+                        decodeGithubResponse(raw, platform.fetch(raw.fetchUrl, raw.responseLimit)) to
+                            decodeGithubResponse(repo, platform.fetch(repo.fetchUrl, repo.responseLimit))
                     }
-                assertTrue(a.contains("ktlib", ignoreCase = true))
-                assertEquals(a, b)
+                val (resolved, markdown) = repoResult
+                assertTrue(rawResult.second.contains("ktlib", ignoreCase = true))
+                assertEquals(rawResult.second, markdown)
+                assertEquals(repo.url, resolved.url)
+                assertEquals("README.md", resolved.resolvedPath)
+                assertEquals("https://github.com/dxkbroom/ktlib/blob/main/README.md", resolved.resolvedBlobUrl)
             } finally {
                 Files.deleteIfExists(root)
             }

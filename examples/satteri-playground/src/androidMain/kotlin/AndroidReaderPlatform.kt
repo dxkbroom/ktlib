@@ -15,7 +15,7 @@ internal actual fun rememberReaderPlatform(): ReaderPlatform {
 }
 
 /** Create the reader in an Android ViewModel's scope so rotation does not interrupt local saves. */
-public fun createAndroidPlaygroundReaderState(
+fun createAndroidPlaygroundReaderState(
     context: Context,
     scope: CoroutineScope,
 ): PlaygroundReaderState =

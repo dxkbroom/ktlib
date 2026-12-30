@@ -8,11 +8,20 @@ val OnThisPageTest by testSuite {
     test("visible heading is the last placed source-order heading crossing the reading line") {
         val ids = listOf("intro", "nested", "later", "folded")
         assertEquals("intro", activeHeading(ids, mapOf("intro" to 10f, "later" to 100f), 0f))
-        assertEquals("nested", activeHeading(ids, mapOf("intro" to -90f, "nested" to -2f, "later" to 80f), 0f))
-        assertEquals("later", activeHeading(ids, mapOf("intro" to -180f, "nested" to -90f, "later" to 1f), 0f))
+        assertEquals(
+            "nested",
+            activeHeading(ids, mapOf("intro" to -90f, "nested" to -2f, "later" to 80f), 0f),
+        )
+        assertEquals(
+            "later",
+            activeHeading(ids, mapOf("intro" to -180f, "nested" to -90f, "later" to 1f), 0f),
+        )
         assertEquals("nested", activeHeading(ids, mapOf("nested" to 100f, "later" to 140f), 80f))
         assertNull(activeHeading(ids, emptyMap(), 0f))
-        assertEquals("later", activeHeading(ids, mapOf("intro" to -60f, "later" to 20f), 0f, atEnd = true))
+        assertEquals(
+            "later",
+            activeHeading(ids, mapOf("intro" to -60f, "later" to 20f), 0f, atEnd = true),
+        )
     }
 
     test("tracking ignores folded and unplaced headings and handles unknown viewport") {

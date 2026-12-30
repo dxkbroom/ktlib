@@ -8,7 +8,7 @@ import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.HttpHeaders
 import io.ktor.http.contentLength
-import io.ktor.utils.io.readRemaining
+import io.ktor.utils.io.readBuffer
 import kotlinx.coroutines.withTimeout
 import kotlinx.io.readByteArray
 
@@ -29,7 +29,7 @@ internal suspend fun fetchReader(
     createClient: () -> HttpClient,
 ): ReaderHttpResponse {
     requireReaderUrl(url)
-    requireReaderMaxBytes(maxBytes)
+    requireReaderMaxBytes(maxBytes, url)
     val client = createClient()
     try {
         return fetchReader(client, url, maxBytes, nativeHeaders)
@@ -45,24 +45,27 @@ internal suspend fun fetchReader(
     nativeHeaders: Boolean = true,
 ): ReaderHttpResponse {
     requireReaderUrl(url)
-    requireReaderMaxBytes(maxBytes)
+    requireReaderMaxBytes(maxBytes, url)
     return withTimeout(20_000) {
-        client.prepareGet(url) {
-            header(HttpHeaders.Accept, readerAccept(url))
-            if (nativeHeaders) {
-                header(HttpHeaders.AcceptEncoding, "identity")
-                header(HttpHeaders.UserAgent, readerUserAgent)
+        client
+            .prepareGet(url) {
+                header(HttpHeaders.Accept, readerAccept(url))
+                if (nativeHeaders) {
+                    header(HttpHeaders.AcceptEncoding, "identity")
+                    header(HttpHeaders.UserAgent, readerUserAgent)
+                }
             }
-        }.execute { response ->
-            val status = response.status.value
-            require(status in 100..599) { "Invalid GitHub HTTP response status" }
-            val declaredSize = response.contentLength()
-            require(declaredSize == null || declaredSize in 0..maxBytes.toLong()) {
-                "GitHub response exceeds $maxBytes bytes"
+            .execute { response ->
+                val status = response.status.value
+                require(status in 100..599) { "Invalid GitHub HTTP response status" }
+                val declaredSize = response.contentLength()
+                require(declaredSize == null || declaredSize in 0..maxBytes.toLong()) {
+                    "GitHub response exceeds $maxBytes bytes"
+                }
+                val body =
+                    response.bodyAsChannel().readBuffer(maxBytes.toLong() + 1).readByteArray()
+                require(body.size <= maxBytes) { "GitHub response exceeds $maxBytes bytes" }
+                ReaderHttpResponse(status, body)
             }
-            val body = response.bodyAsChannel().readRemaining(maxBytes.toLong() + 1).readByteArray()
-            require(body.size <= maxBytes) { "GitHub response exceeds $maxBytes bytes" }
-            ReaderHttpResponse(status, body)
-        }
     }
 }

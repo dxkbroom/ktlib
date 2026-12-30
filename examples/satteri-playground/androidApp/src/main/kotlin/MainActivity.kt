@@ -16,7 +16,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 
-public class MainActivity : ComponentActivity() {
+class MainActivity : ComponentActivity() {
     private val readerViewModel by
         viewModels<ReaderViewModel> {
             viewModelFactory { initializer { ReaderViewModel(application) } }

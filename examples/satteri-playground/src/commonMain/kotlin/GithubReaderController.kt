@@ -13,9 +13,17 @@ internal data class ReaderRequest(
     val refresh: Boolean = false,
 )
 
-internal data class ReaderAnchorRequest(val id: Long, val fragment: String?)
+internal data class ReaderAnchorRequest(
+    val id: Long,
+    val fragment: String?,
+    val restoreReadingPosition: Boolean = false,
+)
 
-private data class ReaderNavigationEntry(val sourceUrl: String?, val libraryPage: Boolean, val fragment: String?)
+private data class ReaderNavigationEntry(
+    val sourceUrl: String?,
+    val libraryPage: Boolean,
+    val fragment: String?,
+)
 
 /** Serial UI state; a completed request can update only its current generation. */
 internal class GithubReaderController(private val platform: ReaderPlatform) {
@@ -60,15 +68,16 @@ internal class GithubReaderController(private val platform: ReaderPlatform) {
     val canGoBack: Boolean
         get() = pending != null || history.isNotEmpty() || !showLibrary
 
-    private fun currentEntry() = ReaderNavigationEntry(library.activeUrl, showLibrary, currentFragment)
+    private fun currentEntry() =
+        ReaderNavigationEntry(library.activeUrl, showLibrary, currentFragment)
 
     private fun remember(entry: ReaderNavigationEntry) {
         if (history.lastOrNull() != entry) history = (history + entry).takeLast(64)
     }
 
-    private fun requestAnchor(fragment: String?) {
+    private fun requestAnchor(fragment: String?, restoreReadingPosition: Boolean = false) {
         currentFragment = fragment
-        anchorRequest = ReaderAnchorRequest(++nextAnchor, fragment)
+        anchorRequest = ReaderAnchorRequest(++nextAnchor, fragment, restoreReadingPosition)
     }
 
     fun consumeAnchor(request: ReaderAnchorRequest) {
@@ -90,15 +99,21 @@ internal class GithubReaderController(private val platform: ReaderPlatform) {
         while (history.isNotEmpty()) {
             val previous = history.last()
             history = history.dropLast(1)
-            if (!previous.libraryPage && library.documents.none { it.source.url == previous.sourceUrl }) continue
-            val active = previous.sourceUrl?.takeIf { url -> library.documents.any { it.source.url == url } }
+            if (
+                !previous.libraryPage &&
+                    library.documents.none { it.source.url == previous.sourceUrl }
+            )
+                continue
+            val active =
+                previous.sourceUrl?.takeIf { url -> library.documents.any { it.source.url == url } }
+            val restoreReadingPosition = active != library.activeUrl
             if (!update(library.copy(activeUrl = active))) return false
             showLibrary = previous.libraryPage || active == null
             notice = null
             if (showLibrary) {
                 currentFragment = null
                 anchorRequest = null
-            } else requestAnchor(previous.fragment)
+            } else requestAnchor(previous.fragment, restoreReadingPosition)
             return true
         }
         if (!showLibrary) {
@@ -170,13 +185,24 @@ internal class GithubReaderController(private val platform: ReaderPlatform) {
         }
         val source = target.source
         val existing = library.find(source)
-        pending?.takeIf { it.source.url == source.url && it.fragment == target.fragment && it.refresh == refresh }
-            ?.let { return it }
+        pending
+            ?.takeIf {
+                it.source.url == source.url &&
+                    it.fragment == target.fragment &&
+                    it.refresh == refresh
+            }
+            ?.let {
+                return it
+            }
         pending = null
         if (existing != null && !refresh) {
             val previous = currentEntry()
             if (update(library.activate(source))) {
-                if (previous.libraryPage || previous.sourceUrl != source.url || previous.fragment != target.fragment) {
+                if (
+                    previous.libraryPage ||
+                        previous.sourceUrl != source.url ||
+                        previous.fragment != target.fragment
+                ) {
                     remember(previous)
                     showLibrary = false
                     requestAnchor(target.fragment)
@@ -189,10 +215,10 @@ internal class GithubReaderController(private val platform: ReaderPlatform) {
 
     suspend fun fetch(request: ReaderRequest) {
         try {
-            val result = decodeMarkdown(platform.fetch(request.source.fetchUrl, MAX_MARKDOWN_BYTES))
+            val (resolvedSource, result) = decodeGithubResponse(request.source, platform.fetch(request.source.fetchUrl, request.source.responseLimit))
             if (pending != request) return
             val previous = currentEntry()
-            val updated = library.snapshot(request.source, result)
+            val updated = library.snapshot(resolvedSource, result)
             if (update(updated)) {
                 if (previous.libraryPage || previous.sourceUrl != request.source.url) {
                     remember(previous)

@@ -8,6 +8,7 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import io.ktor.utils.io.ByteChannel
+import io.ktor.utils.io.ByteReadChannel
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
@@ -25,19 +26,22 @@ private const val rawUrl = "https://raw.githubusercontent.com/example/repo/main/
 private const val apiUrl = "https://api.github.com/repos/example/repo/readme"
 
 val KtorReaderTransportTest by testSuite {
-    test("Ktor returns an owned byte response and sends public GitHub media type without credentials") {
+    test(
+        "Ktor returns an owned byte response and sends public GitHub media type without credentials",
+    ) {
         val payload = "# Café 🌱\n".encodeToByteArray()
         val expected = payload.copyOf()
         val engine = MockEngine { request ->
             assertEquals(apiUrl, request.url.toString())
-            assertEquals("application/vnd.github.raw+json", request.headers[HttpHeaders.Accept])
+            assertEquals("application/vnd.github+json", request.headers[HttpHeaders.Accept])
             assertNull(request.headers[HttpHeaders.Authorization])
             assertNull(request.headers[HttpHeaders.Cookie])
             respond(payload, HttpStatusCode.OK)
         }
-        val response = fetchReader(apiUrl, payload.size) {
-            HttpClient(engine) { configureReaderHttp() }
-        }
+        val response =
+            fetchReader(apiUrl, payload.size) {
+                HttpClient(engine) { configureReaderHttp() }
+            }
         payload.fill(0)
         assertEquals(200, response.status)
         assertContentEquals(expected, response.body)
@@ -53,9 +57,10 @@ val KtorReaderTransportTest by testSuite {
                 headersOf(HttpHeaders.Location, "https://example.invalid/other"),
             )
         }
-        val response = fetchReader(rawUrl, 16) {
-            HttpClient(engine) { configureReaderHttp() }
-        }
+        val response =
+            fetchReader(rawUrl, 16) {
+                HttpClient(engine) { configureReaderHttp() }
+            }
         assertEquals(302, response.status)
         assertEquals("move", response.body.decodeToString())
         assertEquals(1, engine.requestHistory.size)
@@ -63,9 +68,10 @@ val KtorReaderTransportTest by testSuite {
 
     test("Ktor retains non-success response status and bounded diagnostic bytes") {
         val engine = MockEngine { respond("not found", HttpStatusCode.NotFound) }
-        val response = fetchReader(rawUrl, 16) {
-            HttpClient(engine) { configureReaderHttp() }
-        }
+        val response =
+            fetchReader(rawUrl, 16) {
+                HttpClient(engine) { configureReaderHttp() }
+            }
         assertEquals(404, response.status)
         assertEquals("not found", response.body.decodeToString())
     }
@@ -83,9 +89,10 @@ val KtorReaderTransportTest by testSuite {
         }
         val exact = byteArrayOf(0, 1, -1, 127, -128, 2, 4, 8)
         val within = MockEngine { respond(exact) }
-        val response = fetchReader(rawUrl, exact.size) {
-            HttpClient(within) { configureReaderHttp() }
-        }
+        val response =
+            fetchReader(rawUrl, exact.size) {
+                HttpClient(within) { configureReaderHttp() }
+            }
         assertContentEquals(exact, response.body)
     }
 
@@ -95,9 +102,13 @@ val KtorReaderTransportTest by testSuite {
             created = true
             error("Unexpected Ktor client allocation")
         }
-        assertFails { fetchReader("https://example.invalid/file.md", 20, createClient = createClient) }
+        assertFails {
+            fetchReader("https://example.invalid/file.md", 20, createClient = createClient)
+        }
         assertFails { fetchReader(rawUrl, 0, createClient = createClient) }
-        assertFails { fetchReader(rawUrl, readerMaximumResponseBytes + 1, createClient = createClient) }
+        assertFails {
+            fetchReader(rawUrl, readerMaximumResponseBytes + 1, createClient = createClient)
+        }
         assertFails {
             fetchReader(
                 "https://raw.githubusercontent.com/example/repo/main/%2e%2e/readme.md",
@@ -112,10 +123,14 @@ val KtorReaderTransportTest by testSuite {
         coroutineScope {
             val channel = ByteChannel()
             val started = CompletableDeferred<Unit>()
-            val engine = MockEngine {
-                started.complete(Unit)
-                respond(channel)
-            }
+            val observed =
+                object : ByteReadChannel by channel {
+                    override suspend fun awaitContent(min: Int): Boolean {
+                        started.complete(Unit)
+                        return channel.awaitContent(min)
+                    }
+                }
+            val engine = MockEngine { respond(observed) }
             try {
                 val pending = async {
                     fetchReader(rawUrl, 16) { HttpClient(engine) { configureReaderHttp() } }

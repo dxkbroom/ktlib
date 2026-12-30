@@ -106,3 +106,33 @@ where the required runner exists. `./gradlew :examples:satteri-playground:deskto
 :examples:satteri-playground:testAndroidHostTest` runs the local JVM tests.
 
 See [setup instructions](../../CONTRIBUTING.md) for the shared toolchain.
+
+### Reading and navigation
+
+Follow relative Markdown links directly from a downloaded GitHub document.
+The reader keeps a bounded in-app history; use its Back icon or Android's
+system Back to return to the previous document or fragment. A shared link is
+an entry point, and Back does not leave the app while reader history remains.
+The sticky On this page header is supplied by Satteri Compose, tracks the
+current heading, shows reading progress and opens the outline. Markdown and
+HTML inspector labels are explicitly defined (independent of Android R8
+class-name obfuscation). Editor cursor color and selection use the active
+theme and a controlled TextFieldValue.
+
+HTTP requests now use Ktor's multiplatform client with platform engines
+(OkHttp on desktop and Android, Js on Wasm, Darwin on iOS) and a common
+bounded-response policy. No authentication, broad redirect following, or
+ambient browser credentials are enabled. Local document persistence remains
+platform-owned and independent of networking.
+
+Repository home-page README requests read a bounded GitHub JSON envelope
+(`path`, `html_url`, base64 content). The validated resolved document path is
+stored next to the stable repository bookmark key, so a README in `.github/`
+or `docs/` resolves relative links from its actual directory. The decoded
+Markdown limit is still 192 KiB/96,000 characters; only the README API envelope
+can use up to 320 KiB. A leading slash in a document link is repository-root
+relative on the resolved revision, not an external URL. An ordinary pasted blob
+URL with an unescaped slash-containing branch has an inherently ambiguous
+branch/path boundary; sibling links retain the existing URL path, while
+repo-root relative links use the first ref segment unless authoritative README
+metadata is available.

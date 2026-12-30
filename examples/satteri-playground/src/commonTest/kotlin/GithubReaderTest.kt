@@ -1,6 +1,7 @@
 package io.github.dxkbroom.examples.satteri.playground
 
 import de.infix.testBalloon.framework.core.testSuite
+import kotlin.io.encoding.Base64
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
 import kotlin.test.assertFalse
@@ -13,6 +14,9 @@ import kotlinx.coroutines.coroutineScope
 
 private val sampleUrl = "https://github.com/example/project/blob/main/docs/Guide.md"
 private val nextUrl = "https://github.com/example/project/blob/main/README.md"
+
+private fun readmeEnvelope(markdown: String, htmlUrl: String, path: String): String =
+    """{"type":"file","encoding":"base64","content":"${Base64.encode(markdown.encodeToByteArray())}","html_url":"$htmlUrl","path":"$path"}"""
 
 private class MemoryReaderPlatform : ReaderPlatform {
     var stored: String? = null
@@ -219,7 +223,7 @@ val GithubReaderTest by testSuite {
         reader.restore()
         val root = "https://github.com/example/project"
         val readme = assertNotNull(reader.open(root))
-        platform.respond(readme.source.fetchUrl, "# README")
+        platform.respond(readme.source.fetchUrl, readmeEnvelope("# README", "$root/blob/main/README.md", "README.md"))
         reader.fetch(readme)
         reader.edit("# local README")
         val link = assertNotNull(readme.source.resolveLink("CONTRIBUTING.md#build"))
@@ -229,8 +233,10 @@ val GithubReaderTest by testSuite {
         platform.respond(contributing.source.fetchUrl, "# Contributing")
         reader.fetch(contributing)
         assertEquals("build", reader.anchorRequest?.fragment)
+        assertFalse(reader.anchorRequest?.restoreReadingPosition == true)
         assertEquals(contributing.source.url, reader.library.activeUrl)
         assertTrue(reader.back())
+        assertTrue(reader.anchorRequest?.restoreReadingPosition == true)
         assertEquals(root, reader.library.activeUrl)
         assertEquals("# local README", reader.library.active?.edited)
         assertTrue(reader.back())
@@ -266,7 +272,9 @@ val GithubReaderTest by testSuite {
         assertEquals(1, platform.fetchCount)
     }
 
-    test("Back cancels pending load without committing it and identical warm share reuses request") {
+    test(
+        "Back cancels pending load without committing it and identical warm share reuses request",
+    ) {
         val platform = MemoryReaderPlatform()
         val reader = GithubReaderController(platform)
         reader.restore()
@@ -282,6 +290,24 @@ val GithubReaderTest by testSuite {
         reader.fetch(next)
         assertNull(reader.library.find(next.source))
         assertEquals(sampleUrl, reader.library.activeUrl)
+    }
+    test("README API provenance resolves actual nested path and root-relative revision") {
+        val source = assertNotNull(githubSource("https://github.com/example/project"))
+        val response = ReaderHttpResponse(200, readmeEnvelope("# README", "https://github.com/example/project/blob/main/docs/README.md", "docs/README.md").encodeToByteArray())
+        val (resolved, markdown) = decodeGithubResponse(source, response)
+        assertEquals("# README", markdown)
+        assertEquals(source.url, resolved.url)
+        assertEquals("https://github.com/example/project/blob/main/docs/Guide.md", resolved.resolveLink("Guide.md"))
+        assertEquals("https://github.com/example/project/blob/main/CONTRIBUTING.md", resolved.resolveLink("../CONTRIBUTING.md"))
+        assertEquals("https://github.com/example/project/blob/main/CONTRIBUTING.md", resolved.resolveLink("/CONTRIBUTING.md"))
+        assertNull(resolved.resolveLink("//evil.example/README.md"))
+        val restored = decodeLibrary(encodeLibrary(ReaderLibrary().put(ReaderDocument(resolved, original = markdown), true)))
+        assertEquals(resolved, restored.active?.source)
+        assertFails {
+            decodeGithubResponse(source, ReaderHttpResponse(200, readmeEnvelope("# wrong", "https://github.com/other/project/blob/main/docs/README.md", "docs/README.md").encodeToByteArray()))
+        }
+        val file = assertNotNull(githubSource(sampleUrl))
+        assertEquals("https://github.com/example/project/blob/main/CONTRIBUTING.md", file.resolveLink("/CONTRIBUTING.md"))
     }
 
 }

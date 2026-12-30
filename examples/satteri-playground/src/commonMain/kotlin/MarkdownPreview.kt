@@ -42,10 +42,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.dp
 import io.github.dxkbroom.satteri.*
 import io.github.dxkbroom.satteri.compose.*
@@ -143,7 +143,11 @@ internal enum class PlaygroundView(val label: String) {
 }
 
 /** Width alone cannot decide whether side-by-side content is useful on a short phone. */
-internal data class PlaygroundLayout(val singleToolbar: Boolean, val allowSplit: Boolean) {
+internal data class PlaygroundLayout(
+    val singleToolbar: Boolean,
+    val allowSplit: Boolean,
+    val inlineOutline: Boolean,
+) {
     fun effectiveView(preference: PlaygroundView): PlaygroundView =
         if (allowSplit) preference else preference.single()
 
@@ -152,6 +156,7 @@ internal data class PlaygroundLayout(val singleToolbar: Boolean, val allowSplit:
             PlaygroundLayout(
                 singleToolbar = width >= 620f,
                 allowSplit = width >= 840f && height >= 540f,
+                inlineOutline = width >= 800f && height < 540f,
             )
     }
 }
@@ -213,8 +218,17 @@ internal fun MarkdownWorkspace(
     BoxWithConstraints(modifier) {
         val layout = PlaygroundLayout.forSize(maxWidth.value, maxHeight.value)
         val selected = layout.effectiveView(PlaygroundView.entries[viewIndex])
+        val inlineOutline =
+            selected.preview &&
+                headingNavigation != null &&
+                headingNavigation.outline.entries.isNotEmpty() &&
+                layout.inlineOutline
         LaunchedEffect(anchorRequest, headingNavigation, selected) {
             val request = anchorRequest ?: return@LaunchedEffect
+            if (request.restoreReadingPosition) {
+                onAnchorHandled?.invoke(request)
+                return@LaunchedEffect
+            }
             if (!selected.preview) {
                 viewIndex = PlaygroundView.Preview.ordinal
                 return@LaunchedEffect
@@ -237,7 +251,6 @@ internal fun MarkdownWorkspace(
         val viewControls: @Composable () -> Unit = {
             documentControls()
             ViewSelector(selected, layout.allowSplit) { viewIndex = it.ordinal }
-
         }
         val options: @Composable () -> Unit = {
             PlaygroundOptions(
@@ -266,7 +279,14 @@ internal fun MarkdownWorkspace(
             if (layout.singleToolbar) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     navigation()
-                    Box(Modifier.weight(1f))
+                    if (inlineOutline && headingNavigation != null) {
+                        OnThisPage(
+                            headingNavigation,
+                            previewScroll,
+                            Modifier.weight(1f),
+                            onNavigate,
+                        )
+                    } else Box(Modifier.weight(1f))
                     viewControls()
                     options()
                 }
@@ -325,6 +345,7 @@ internal fun MarkdownWorkspace(
                                     previewScroll,
                                     panel,
                                     onNavigate,
+                                    showOutline = !inlineOutline,
                                 )
                             }
                         } else {
@@ -338,12 +359,13 @@ internal fun MarkdownWorkspace(
     }
 }
 
-private fun PlaygroundView.icon(): PlaygroundIcon = when {
-    split -> PlaygroundIcon.Split
-    editor -> PlaygroundIcon.Edited
-    preview -> PlaygroundIcon.Preview
-    else -> PlaygroundIcon.Tree
-}
+private fun PlaygroundView.icon(): PlaygroundIcon =
+    when {
+        split -> PlaygroundIcon.Split
+        editor -> PlaygroundIcon.Edited
+        preview -> PlaygroundIcon.Preview
+        else -> PlaygroundIcon.Tree
+    }
 
 @Composable
 private fun ViewSelector(
@@ -443,9 +465,10 @@ private fun SourceEditor(
     modifier: Modifier,
     readOnly: Boolean,
 ) {
-    var editor by rememberSaveable(stateSaver = TextFieldValue.Saver) {
-        mutableStateOf(TextFieldValue(source))
-    }
+    var editor by
+        rememberSaveable(stateSaver = TextFieldValue.Saver) {
+            mutableStateOf(TextFieldValue(source))
+        }
     LaunchedEffect(source) {
         if (editor.text != source) {
             val start = editor.selection.start.coerceIn(0, source.length)
@@ -453,8 +476,18 @@ private fun SourceEditor(
             editor = TextFieldValue(source, TextRange(start, end))
         }
     }
+    val displayedEditor =
+        if (editor.text == source) editor
+        else
+            TextFieldValue(
+                source,
+                TextRange(
+                    editor.selection.start.coerceIn(0, source.length),
+                    editor.selection.end.coerceIn(0, source.length),
+                ),
+            )
     OutlinedTextField(
-        value = editor,
+        value = displayedEditor,
         onValueChange = { next ->
             if (readOnly) editor = next.copy(text = source)
             else if (next.text.length <= 96_000) {
@@ -462,7 +495,8 @@ private fun SourceEditor(
                 onChange(next.text)
             }
         },
-        colors = OutlinedTextFieldDefaults.colors(cursorColor = MaterialTheme.colorScheme.onSurface),
+        colors =
+            OutlinedTextFieldDefaults.colors(cursorColor = MaterialTheme.colorScheme.onSurface),
         readOnly = readOnly,
         modifier = modifier,
         textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
@@ -517,6 +551,7 @@ private fun PreviewPane(
     scroll: androidx.compose.foundation.ScrollState,
     modifier: Modifier,
     onNavigate: ((HeadingEntry) -> Unit)?,
+    showOutline: Boolean,
 ) {
     val style = SatteriMarkdownDefaults.style()
     val renderers = remember(custom) { playgroundRenderers(custom) }
@@ -526,19 +561,25 @@ private fun PreviewPane(
         modifier = modifier,
     ) {
         Column(Modifier.fillMaxSize()) {
-            if (navigation.outline.entries.isNotEmpty()) {
+            if (showOutline && navigation.outline.entries.isNotEmpty()) {
                 OnThisPage(navigation, scroll, Modifier.fillMaxWidth(), onNavigate)
             }
-            Column(Modifier.weight(1f).fillMaxWidth().then(navigation.viewport(scroll)).verticalScroll(scroll).padding(12.dp)) {
-            SatteriMarkdown(
-                root = root,
-                modifier = Modifier.fillMaxWidth(),
-                onLinkClick = onLink,
-                renderers = renderers,
-                style = if (custom) style.copy(blockSpacing = 18.dp) else style,
-                navigation = navigation,
-                onNavigate = onNavigate,
-            )
+            Column(
+                Modifier.weight(1f)
+                    .fillMaxWidth()
+                    .then(navigation.viewport(scroll))
+                    .verticalScroll(scroll)
+                    .padding(12.dp),
+            ) {
+                SatteriMarkdown(
+                    root = root,
+                    modifier = Modifier.fillMaxWidth(),
+                    onLinkClick = onLink,
+                    renderers = renderers,
+                    style = if (custom) style.copy(blockSpacing = 18.dp) else style,
+                    navigation = navigation,
+                    onNavigate = onNavigate,
+                )
             }
         }
     }

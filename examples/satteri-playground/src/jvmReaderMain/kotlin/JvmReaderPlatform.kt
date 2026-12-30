@@ -69,15 +69,16 @@ private fun readBounded(stream: InputStream, maxBytes: Int, subject: String): By
     }
 }
 
-internal fun createJvmReaderClient(): HttpClient = HttpClient(OkHttp) {
-    configureReaderHttp()
-    engine {
-        config {
-            followRedirects(false)
-            followSslRedirects(false)
-            cookieJar(CookieJar.NO_COOKIES)
-            authenticator(Authenticator.NONE)
-            proxyAuthenticator(Authenticator.NONE)
+internal fun createJvmReaderClient(): HttpClient =
+    HttpClient(OkHttp) {
+        configureReaderHttp()
+        engine {
+            config {
+                followRedirects(false)
+                followSslRedirects(false)
+                cookieJar(CookieJar.NO_COOKIES)
+                authenticator(Authenticator.NONE)
+                proxyAuthenticator(Authenticator.NONE)
+            }
         }
     }
-}

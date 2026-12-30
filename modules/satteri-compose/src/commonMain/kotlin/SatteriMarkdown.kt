@@ -93,7 +93,7 @@ import io.github.dxkbroom.satteri.isSafeLink
  * than fetching remote resources.
  */
 @Composable
-public fun SatteriMarkdown(
+fun SatteriMarkdown(
     root: MdRoot,
     modifier: Modifier = Modifier,
     onLinkClick: ((String) -> Unit)? = null,
@@ -107,7 +107,8 @@ public fun SatteriMarkdown(
         "Heading navigation must be created from this exact MdRoot"
     }
     val definitions = remember(root) { collectDefinitions(root) }
-    val linkHandler = if (navigation != null) navigation.linkHandler(onLinkClick, onNavigate) else onLinkClick
+    val linkHandler =
+        if (navigation != null) navigation.linkHandler(onLinkClick, onNavigate) else onLinkClick
     val renderer = MarkdownRenderer(definitions, renderers, style, nodeModifier, navigation)
     if (style.selectable) {
         SelectionContainer(modifier) { renderer.Document(root, linkHandler) }
@@ -118,7 +119,7 @@ public fun SatteriMarkdown(
 
 /** Parse once per source/processor change. Use the root overload for shared heading navigation. */
 @Composable
-public fun SatteriMarkdown(
+fun SatteriMarkdown(
     source: String,
     processor: Satteri = Satteri.Default,
     modifier: Modifier = Modifier,
