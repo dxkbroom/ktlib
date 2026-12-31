@@ -48,6 +48,9 @@ IconButton(
 )
 ```
 
+Icon buttons, including feedback and toggle buttons, show their label on keyboard focus or after
+500 ms of hover. Set `tooltip` to a custom string or pass `tooltip = null` to hide it.
+
 Theme default styles and locally supplied styles compose using native Compose Styles. The API requires the Compose
 Foundation experimental opt-in.
 

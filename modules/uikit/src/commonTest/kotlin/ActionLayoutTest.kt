@@ -58,6 +58,34 @@ val ActionLayoutTest by testSuite {
         }
     }
 
+    test("icon tooltips prefer the trailing side and stay within the window") {
+        val position = IconTooltipPosition(10)
+        val window = IntSize(300, 200)
+        val tooltip = IntSize(80, 24)
+        val anchor = IntRect(120, 40, 160, 80)
+        assertEquals(
+            IntOffset(170, 48),
+            position.calculatePosition(anchor, window, LayoutDirection.Ltr, tooltip),
+        )
+        assertEquals(
+            IntOffset(30, 48),
+            position.calculatePosition(anchor, window, LayoutDirection.Rtl, tooltip),
+        )
+        assertEquals(
+            IntOffset(170, 176),
+            position.calculatePosition(
+                IntRect(260, 180, 300, 200),
+                window,
+                LayoutDirection.Ltr,
+                tooltip,
+            ),
+        )
+        assertEquals(
+            IntOffset(0, 90),
+            position.calculatePosition(anchor, window, LayoutDirection.Ltr, IntSize(200, 24)),
+        )
+    }
+
     test("popup opens below when possible and aligns with the anchor end") {
         val position = ActionMenuPosition(4)
         assertEquals(

@@ -115,8 +115,19 @@ fun IconButton(
     enabled: Boolean = true,
     style: IconButtonStyle = IconButtonStyle {},
     feedback: ActionFeedbackState? = null,
+    tooltip: String? = label,
 ) {
-    StyledIconButton(icon, label, onClick, modifier, enabled, style, feedback, checked = null)
+    StyledIconButton(
+        icon,
+        label,
+        onClick,
+        modifier,
+        enabled,
+        style,
+        feedback,
+        checked = null,
+        tooltip = tooltip,
+    )
 }
 
 /**
@@ -132,6 +143,7 @@ fun FeedbackIconButton(
     style: IconButtonStyle = IconButtonStyle {},
     state: ActionFeedbackState = rememberActionFeedbackState(),
     onError: (Throwable) -> Unit = {},
+    tooltip: String? = label,
     action: suspend () -> Unit,
 ) {
     IconButton(
@@ -142,6 +154,7 @@ fun FeedbackIconButton(
         enabled = enabled,
         style = style,
         feedback = state,
+        tooltip = tooltip,
     )
 }
 
@@ -156,6 +169,7 @@ fun ToggleIconButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     style: IconButtonStyle = IconButtonStyle {},
+    tooltip: String? = label,
 ) {
     StyledIconButton(
         if (checked) checkedIcon else icon,
@@ -166,6 +180,7 @@ fun ToggleIconButton(
         style,
         feedback = null,
         checked = checked,
+        tooltip = tooltip,
     )
 }
 
@@ -179,6 +194,7 @@ private fun StyledIconButton(
     style: IconButtonStyle,
     feedback: ActionFeedbackState?,
     checked: Boolean?,
+    tooltip: String?,
 ) {
     require(label.isNotBlank()) { "Icon buttons require an accessible label" }
     val phase = feedback?.phase ?: ActionFeedbackPhase.Idle
@@ -201,7 +217,9 @@ private fun StyledIconButton(
     val resolver = remember(combined, state) { StyleResolver(combined, state) }
     val colors = LocalUIKitTheme.current
     val focus = rememberActionFocus(canInteract)
+    val tooltipState = remember(interaction) { IconTooltipState(interaction) }
     val activate: () -> Unit = {
+        tooltipState.dismiss()
         focus.clearOnPointerActivation()
         onClick()
     }
@@ -257,6 +275,9 @@ private fun StyledIconButton(
             .then(interactionModifier),
         contentAlignment = Alignment.Center,
     ) {
+        if (!tooltip.isNullOrBlank()) {
+            IconTooltip(tooltip, tooltipState)
+        }
         if (feedback != null) {
             SuccessRipple(feedback, colors.success, colors.metrics.touchTarget)
         }
