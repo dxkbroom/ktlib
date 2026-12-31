@@ -57,6 +57,7 @@ spotless {
 
 val publishedModules =
     listOf(
+        ":modules:uikit",
         ":modules:satteri",
         ":modules:satteri-compose",
         ":tooling:detekt-testballoon",
@@ -137,6 +138,9 @@ tasks.register("syntaxLint") {
     group = "verification"
     description = "Run Detekt's syntax-only lint on library, example and lint tooling modules."
     dependsOn(
+        ":modules:uikit:detekt",
+        ":examples:uikit-gallery:detekt",
+        ":examples:uikit-gallery:androidApp:detekt",
         ":modules:satteri:detekt",
         ":modules:satteri-compose:detekt",
         ":examples:satteri-playground:detekt",
@@ -152,6 +156,15 @@ val semanticLint =
         description =
             "Run type-resolved Detekt on main and test JVM, KMP JVM and Android debug compilations; verify custom lint fixture."
         dependsOn(
+            ":modules:uikit:detektMainJvm",
+            ":modules:uikit:detektTestJvm",
+            ":modules:uikit:detektMainAndroid",
+            ":modules:uikit:detektHostTestAndroid",
+            ":examples:uikit-gallery:detektMainDesktop",
+            ":examples:uikit-gallery:detektTestDesktop",
+            ":examples:uikit-gallery:detektMainAndroid",
+            ":examples:uikit-gallery:detektHostTestAndroid",
+            ":examples:uikit-gallery:androidApp:detektDebug",
             ":modules:satteri:detektMainJvm",
             ":modules:satteri:detektTestJvm",
             ":modules:satteri:detektMainAndroid",

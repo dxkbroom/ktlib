@@ -16,8 +16,8 @@ fi
 if [[ ! -f "$ANDROID_HOME/platforms/android-36/package.xml" ]]; then
   packages+=(platforms/android-36)
 fi
-if [[ ! -f "$ANDROID_HOME/platforms/android-37.0/package.xml" ]]; then
-  packages+=(platforms/android-37.0@2)
+if [[ ! -f "$ANDROID_HOME/platforms/android-37.1/package.xml" ]]; then
+  packages+=(platforms/android-37.1@1)
 fi
 if [[ ! -x "$ANDROID_HOME/build-tools/$tools/apksigner" ]]; then
   packages+=("build-tools/$tools")
@@ -33,7 +33,7 @@ if (( ${#packages[@]} )); then
   "$cli" --no-metrics sdk install --sdk="$ANDROID_HOME" "${packages[@]}"
 fi
 test -x "$ANDROID_HOME/platform-tools/adb"
-test -f "$ANDROID_HOME/platforms/android-37.0/android.jar"
+test -f "$ANDROID_HOME/platforms/android-37.1/android.jar"
 test -x "$ANDROID_HOME/build-tools/$tools/apksigner"
 test -x "$ANDROID_HOME/ndk/$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
 if [[ -n "${GITHUB_ENV:-}" ]]; then

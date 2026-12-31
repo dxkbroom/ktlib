@@ -14,7 +14,7 @@ kotlin {
     jvm()
     android {
         namespace = "io.github.dxkbroom.satteri.compose"
-        compileSdk = 36
+        compileSdk { version = release(37) { minorApiLevel = 1 } }
         minSdk = 28
         withHostTestBuilder { sourceSetTreeName = "test" }
     }
@@ -34,6 +34,7 @@ kotlin {
         }
         commonMain.dependencies {
             api(project(":modules:satteri"))
+            implementation(project(":modules:uikit"))
             api(libs.compose.mp.runtime)
             api(libs.compose.mp.ui)
             api(libs.compose.mp.foundation)

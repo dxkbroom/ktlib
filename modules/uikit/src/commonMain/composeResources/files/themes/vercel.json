@@ -1,0 +1,47 @@
+{
+  "id": "vercel",
+  "label": "Vercel inspired",
+  "defaultLight": "light",
+  "defaultDark": "dark",
+  "variants": [
+    {
+      "id": "light",
+      "label": "Light",
+      "appearance": "Light",
+      "palette": {
+        "surface": "#ffffff",
+        "text": "#171717",
+        "accent": "#0070f3",
+        "success": "#137333",
+        "warning": "#9b5800",
+        "danger": "#b3261e"
+      }
+    },
+    {
+      "id": "dark",
+      "label": "Dark",
+      "appearance": "Dark",
+      "palette": {
+        "surface": "#0a0a0a",
+        "text": "#ededed",
+        "accent": "#52a8ff",
+        "success": "#6ccf88",
+        "warning": "#eeb560",
+        "danger": "#f87272"
+      }
+    },
+    {
+      "id": "amoled",
+      "label": "AMOLED",
+      "appearance": "Dark",
+      "palette": {
+        "surface": "#000000",
+        "text": "#ededed",
+        "accent": "#52a8ff",
+        "success": "#6ccf88",
+        "warning": "#eeb560",
+        "danger": "#f87272"
+      }
+    }
+  ]
+}

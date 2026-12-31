@@ -1,0 +1,60 @@
+{
+  "id": "tokyo-night",
+  "label": "Tokyo Night",
+  "defaultLight": "day",
+  "defaultDark": "night",
+  "variants": [
+    {
+      "id": "day",
+      "label": "Day",
+      "appearance": "Light",
+      "palette": {
+        "surface": "#e1e2e7",
+        "text": "#3760bf",
+        "accent": "#2e7de9",
+        "success": "#587539",
+        "warning": "#8c6c3e",
+        "danger": "#f52a65"
+      }
+    },
+    {
+      "id": "night",
+      "label": "Night",
+      "appearance": "Dark",
+      "palette": {
+        "surface": "#1a1b26",
+        "text": "#c0caf5",
+        "accent": "#7aa2f7",
+        "success": "#9ece6a",
+        "warning": "#e0af68",
+        "danger": "#f7768e"
+      }
+    },
+    {
+      "id": "storm",
+      "label": "Storm",
+      "appearance": "Dark",
+      "palette": {
+        "surface": "#24283b",
+        "text": "#c0caf5",
+        "accent": "#7aa2f7",
+        "success": "#9ece6a",
+        "warning": "#e0af68",
+        "danger": "#f7768e"
+      }
+    },
+    {
+      "id": "moon",
+      "label": "Moon",
+      "appearance": "Dark",
+      "palette": {
+        "surface": "#222436",
+        "text": "#c8d3f5",
+        "accent": "#82aaff",
+        "success": "#c3e88d",
+        "warning": "#ffc777",
+        "danger": "#ff757f"
+      }
+    }
+  ]
+}

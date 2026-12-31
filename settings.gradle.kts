@@ -47,10 +47,13 @@ dependencyResolutionManagement {
 rootProject.name = "ktlib"
 
 include(
+    ":modules:uikit",
     ":modules:satteri",
     ":modules:satteri-compose",
     ":examples:satteri-playground",
     ":examples:satteri-playground:androidApp",
+    ":examples:uikit-gallery",
+    ":examples:uikit-gallery:androidApp",
     ":tooling:detekt-testballoon",
     ":tooling:lint-rules",
     ":tooling:lint-fixtures",

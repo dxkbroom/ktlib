@@ -1,0 +1,60 @@
+{
+  "id": "catppuccin",
+  "label": "Catppuccin",
+  "defaultLight": "latte",
+  "defaultDark": "mocha",
+  "variants": [
+    {
+      "id": "latte",
+      "label": "Latte",
+      "appearance": "Light",
+      "palette": {
+        "surface": "#eff1f5",
+        "text": "#4c4f69",
+        "accent": "#1e66f5",
+        "success": "#40a02b",
+        "warning": "#df8e1d",
+        "danger": "#d20f39"
+      }
+    },
+    {
+      "id": "mocha",
+      "label": "Mocha",
+      "appearance": "Dark",
+      "palette": {
+        "surface": "#1e1e2e",
+        "text": "#cdd6f4",
+        "accent": "#89b4fa",
+        "success": "#a6e3a1",
+        "warning": "#f9e2af",
+        "danger": "#f38ba8"
+      }
+    },
+    {
+      "id": "frappe",
+      "label": "Frappé",
+      "appearance": "Dark",
+      "palette": {
+        "surface": "#303446",
+        "text": "#c6d0f5",
+        "accent": "#8caaee",
+        "success": "#a6d189",
+        "warning": "#e5c890",
+        "danger": "#e78284"
+      }
+    },
+    {
+      "id": "macchiato",
+      "label": "Macchiato",
+      "appearance": "Dark",
+      "palette": {
+        "surface": "#24273a",
+        "text": "#cad3f5",
+        "accent": "#8aadf4",
+        "success": "#a6da95",
+        "warning": "#eed49f",
+        "danger": "#ed8796"
+      }
+    }
+  ]
+}

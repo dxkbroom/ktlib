@@ -6,20 +6,23 @@ Kotlin Multiplatform libraries under the Maven group `io.github.dxkbroom`. Licen
 
 | Library | Use it to |
 | --- | --- |
+| [UIKit](modules/uikit/README.md) | Build native Compose UI with semantic themes, typed styles, adaptive navigation and animated action feedback. |
 | [Satteri](modules/satteri/README.md) | Parse Markdown with Sätteri, transform typed Markdown and HTML trees with Kotlin plugins, and produce safe HTML. |
 | [Satteri Compose](modules/satteri-compose/README.md) | Render Markdown or a transformed tree with native Compose components. |
 
 See the [node reference](modules/satteri/docs/node-reference.md) and
 [visitor guide](modules/satteri/docs/visitor-reference.md) for plugin development.
 
-## Try the playground
+## Try the examples
 
 The [Satteri Playground](examples/satteri-playground/README.md) runs on desktop, Android, WebAssembly and iOS. Edit
 Markdown, inspect both syntax trees, and toggle plugins or custom renderers.
 
-With the [development tools](CONTRIBUTING.md) installed, run the desktop app from the repository root.
+The [UIKit Gallery](examples/uikit-gallery/README.md) demonstrates theme families, animated action feedback and adaptive
+navigation. With the [development tools](CONTRIBUTING.md) installed, run either desktop app from the repository root.
 
 ```sh
+./gradlew :examples:uikit-gallery:run
 ./gradlew :examples:satteri-playground:run
 ```
 

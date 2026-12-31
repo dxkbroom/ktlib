@@ -1,0 +1,47 @@
+{
+  "id": "chatgpt",
+  "label": "ChatGPT inspired",
+  "defaultLight": "light",
+  "defaultDark": "dark",
+  "variants": [
+    {
+      "id": "light",
+      "label": "Light",
+      "appearance": "Light",
+      "palette": {
+        "surface": "#ffffff",
+        "text": "#202020",
+        "accent": "#3159d2",
+        "success": "#16784e",
+        "warning": "#925900",
+        "danger": "#b3261e"
+      }
+    },
+    {
+      "id": "dark",
+      "label": "Dark",
+      "appearance": "Dark",
+      "palette": {
+        "surface": "#212121",
+        "text": "#ececec",
+        "accent": "#b3c7ff",
+        "success": "#76c890",
+        "warning": "#e8ad5b",
+        "danger": "#ff8a80"
+      }
+    },
+    {
+      "id": "amoled",
+      "label": "AMOLED",
+      "appearance": "Dark",
+      "palette": {
+        "surface": "#000000",
+        "text": "#ececec",
+        "accent": "#b3c7ff",
+        "success": "#76c890",
+        "warning": "#e8ad5b",
+        "danger": "#ff8a80"
+      }
+    }
+  ]
+}
