@@ -51,6 +51,7 @@ include(
     ":modules:lumis",
     ":modules:lumis-nieve",
     ":modules:code-compose",
+    ":modules:code-explorer",
     ":modules:satteri-code",
     ":examples:code-playground",
     ":examples:code-playground:androidApp",

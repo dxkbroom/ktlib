@@ -21,6 +21,7 @@ UIKIT = ":modules:uikit"
 LUMIS = ":modules:lumis"
 NIEVE = ":modules:lumis-nieve"
 CODE = ":modules:code-compose"
+EXPLORER = ":modules:code-explorer"
 SATTERI_CODE = ":modules:satteri-code"
 CODE_PLAY = ":examples:code-playground"
 CODE_APP = CODE_PLAY + ":androidApp"
@@ -28,9 +29,10 @@ GALLERY = ":examples:uikit-gallery"
 GALLERY_APP = GALLERY + ":androidApp"
 RULES = ":tooling:lint-rules"
 ADAPTER = ":tooling:detekt-testballoon"
-PROJECTS = (CORE, COMPOSE, PLAY, APP, UIKIT, LUMIS, NIEVE, CODE, SATTERI_CODE, CODE_PLAY, CODE_APP, GALLERY, GALLERY_APP, RULES, ADAPTER)
-ANDROID_PROJECTS = (CORE, COMPOSE, PLAY, APP, UIKIT, LUMIS, NIEVE, CODE, SATTERI_CODE, CODE_PLAY, CODE_APP, GALLERY, GALLERY_APP)
+PROJECTS = (CORE, COMPOSE, PLAY, APP, UIKIT, LUMIS, NIEVE, CODE, EXPLORER, SATTERI_CODE, CODE_PLAY, CODE_APP, GALLERY, GALLERY_APP, RULES, ADAPTER)
+ANDROID_PROJECTS = (CORE, COMPOSE, PLAY, APP, UIKIT, LUMIS, NIEVE, CODE, EXPLORER, SATTERI_CODE, CODE_PLAY, CODE_APP, GALLERY, GALLERY_APP)
 FULL_TESTS = (
+    f"{EXPLORER}:jvmTest", f"{EXPLORER}:testAndroidHostTest", f"{EXPLORER}:wasmJsBrowserTest",
     f"{CODE}:jvmTest", f"{CODE}:testAndroidHostTest", f"{CODE}:wasmJsBrowserTest",
     f"{SATTERI_CODE}:jvmTest", f"{SATTERI_CODE}:testAndroidHostTest", f"{SATTERI_CODE}:wasmJsBrowserTest",
     f"{CODE_PLAY}:desktopTest", f"{CODE_PLAY}:testAndroidHostTest", f"{CODE_APP}:testDebugUnitTest",
@@ -139,16 +141,19 @@ def scope(paths):
                 projects.add(APP)
                 android.update((PLAY, APP))
         elif path.startswith("modules/lumis/"):
-            projects.update((LUMIS, NIEVE, CODE, SATTERI_CODE, CODE_PLAY, CODE_APP, PLAY, APP))
-            android.update((LUMIS, NIEVE, CODE, SATTERI_CODE, CODE_PLAY, CODE_APP, PLAY, APP))
+            projects.update((LUMIS, NIEVE, CODE, EXPLORER, SATTERI_CODE, CODE_PLAY, CODE_APP, PLAY, APP))
+            android.update((LUMIS, NIEVE, CODE, EXPLORER, SATTERI_CODE, CODE_PLAY, CODE_APP, PLAY, APP))
             rust = rust or path.startswith("modules/lumis/rust/")
         elif path.startswith("modules/lumis-nieve/"):
             projects.update((NIEVE, CODE_PLAY, CODE_APP))
             android.update((NIEVE, CODE_PLAY, CODE_APP))
             rust = rust or path.startswith(("modules/lumis-nieve/rust/", "modules/lumis-nieve/grammar/", "modules/lumis-nieve/queries/"))
         elif path.startswith("modules/code-compose/"):
-            projects.update((CODE, SATTERI_CODE, CODE_PLAY, CODE_APP, PLAY, APP))
-            android.update((CODE, SATTERI_CODE, CODE_PLAY, CODE_APP, PLAY, APP))
+            projects.update((CODE, EXPLORER, SATTERI_CODE, CODE_PLAY, CODE_APP, PLAY, APP))
+            android.update((CODE, EXPLORER, SATTERI_CODE, CODE_PLAY, CODE_APP, PLAY, APP))
+        elif path.startswith("modules/code-explorer/"):
+            projects.update((EXPLORER, CODE_PLAY, CODE_APP))
+            android.update((EXPLORER, CODE_PLAY, CODE_APP))
         elif path.startswith("modules/satteri-code/"):
             projects.update((SATTERI_CODE, PLAY, APP))
             android.update((SATTERI_CODE, PLAY, APP))
@@ -161,9 +166,9 @@ def scope(paths):
         elif path.startswith("modules/uikit/"):
             projects.add(UIKIT)
             if "/src/" not in path or "Test/" not in path and "/test/" not in path:
-                projects.update((COMPOSE, PLAY, APP, GALLERY, GALLERY_APP, CODE, SATTERI_CODE, CODE_PLAY, CODE_APP))
+                projects.update((COMPOSE, PLAY, APP, GALLERY, GALLERY_APP, CODE, EXPLORER, SATTERI_CODE, CODE_PLAY, CODE_APP))
             if "/android" in path.lower() or "/src/common" in path.lower() or "/src/" not in path:
-                android.update((UIKIT, COMPOSE, PLAY, APP, GALLERY, GALLERY_APP, CODE, SATTERI_CODE, CODE_PLAY, CODE_APP))
+                android.update((UIKIT, COMPOSE, PLAY, APP, GALLERY, GALLERY_APP, CODE, EXPLORER, SATTERI_CODE, CODE_PLAY, CODE_APP))
         elif path.startswith("examples/uikit-gallery/androidApp/"):
             projects.add(GALLERY_APP)
             android.add(GALLERY_APP)
@@ -218,7 +223,7 @@ def project_tasks(projects, android, tooling, lint, test):
                     tasks.append(f"{project}:testAndroidHostTest")
                 if project in (LUMIS, NIEVE):
                     tasks.extend((f"{project}:jsNodeTest", f"{project}:wasmJsNodeTest"))
-                if project in (UIKIT, GALLERY, CODE, SATTERI_CODE, CODE_PLAY):
+                if project in (UIKIT, GALLERY, CODE, EXPLORER, SATTERI_CODE, CODE_PLAY):
                     tasks.append(f"{project}:compileKotlinWasmJs")
     if tooling and test:
         tasks.extend((":tooling:lint-fixtures:verifySemanticLint", ":rust-kmp:test"))

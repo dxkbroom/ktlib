@@ -38,6 +38,7 @@ kotlin {
         commonMain.dependencies {
             implementation(project(":modules:uikit"))
             implementation(project(":modules:code-compose"))
+            implementation(project(":modules:code-explorer"))
             implementation(project(":modules:lumis-nieve"))
             implementation(libs.compose.mp.runtime)
             implementation(libs.compose.mp.foundation)
@@ -52,6 +53,11 @@ kotlin {
         named("androidHostTest") {
             dependencies { implementation(libs.junit4) }
         }
+        for (name in listOf("desktopMain", "androidMain")) {
+            named(name) { dependencies { implementation(libs.ktor.client.okhttp) } }
+        }
+        named("wasmJsMain") { dependencies { implementation(libs.ktor.client.js) } }
+        findByName("iosMain")?.dependencies { implementation(libs.ktor.client.darwin) }
     }
 }
 
