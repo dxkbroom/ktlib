@@ -7,6 +7,7 @@ group = "io.github.dxkbroom.examples"
 
 android {
     namespace = "io.github.dxkbroom.examples.uikit.gallery"
+    ndkVersion = "29.0.14206865"
     compileSdk {
         version = release(37) { minorApiLevel = 1 }
     }
@@ -18,10 +19,21 @@ android {
         versionName = "0.1.0"
     }
     buildTypes {
+        debug {
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+        }
+        create("preview") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".preview"
+            versionNameSuffix = "-preview"
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
         }
     }
     buildFeatures { compose = true }

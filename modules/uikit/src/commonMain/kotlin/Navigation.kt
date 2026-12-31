@@ -35,10 +35,16 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.dialog
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.liveRegion
@@ -512,9 +518,21 @@ fun AdaptiveSidebar(
         if (drawerVisible) {
             val viewportWidth = maxWidth
             val viewportHeight = maxHeight
+            var dismissRequested by remember(open) { mutableStateOf(false) }
+            val requestDismiss: () -> Unit = {
+                if (open && !dismissRequested) {
+                    dismissRequested = true
+                    onOpenChange(false)
+                }
+            }
+            LaunchedEffect(dismissRequested) {
+                if (dismissRequested) {
+                    withFrameNanos { dismissRequested = false }
+                }
+            }
             Popup(
                 alignment = Alignment.TopStart,
-                onDismissRequest = { onOpenChange(false) },
+                onDismissRequest = requestDismiss,
                 properties =
                     PopupProperties(
                         focusable = true,
@@ -529,10 +547,17 @@ fun AdaptiveSidebar(
                     modifier = Modifier.size(viewportWidth, viewportHeight),
                 ) {
                     Box(
-                        Modifier.fillMaxSize().semantics {
-                            dialog()
-                            paneTitle = navigationLabel
-                        },
+                        Modifier.fillMaxSize()
+                            .onPreviewKeyEvent { event ->
+                                if (event.key == Key.Escape) {
+                                    if (event.type == KeyEventType.KeyDown) requestDismiss()
+                                    true
+                                } else false
+                            }
+                            .semantics {
+                                dialog()
+                                paneTitle = navigationLabel
+                            },
                     ) {
                         Box(
                             Modifier.fillMaxSize()
@@ -541,10 +566,11 @@ fun AdaptiveSidebar(
                                     exit = fadeOut(tween(duration)),
                                 )
                                 .background(Color.Black.copy(alpha = 0.38f))
+                                .semantics { contentDescription = dismissLabel }
                                 .clickable(
                                     onClickLabel = dismissLabel,
                                     role = Role.Button,
-                                    onClick = { onOpenChange(false) },
+                                    onClick = requestDismiss,
                                 ),
                         )
                         val focusRequester = remember { FocusRequester() }

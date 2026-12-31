@@ -11,13 +11,14 @@ From the repository root, with the Mise toolchain installed:
 ```sh
 ./gradlew :examples:uikit-gallery:run
 ./gradlew :examples:uikit-gallery:wasmJsBrowserDevelopmentRun
-./gradlew :examples:uikit-gallery:androidApp:assembleDebug
+./gradlew :examples:uikit-gallery:androidApp:assemblePreview
 ```
 
-The Android build requires SDK 37.1 and creates a debug APK under
-`examples/uikit-gallery/androidApp/build/outputs/apk/debug/`. Install with
-`adb install -r` on a device with Android 9 or newer. No release signing key is
-needed for the debug APK.
+The Android build requires SDK 37.1 and creates an optimized, installable preview APK under
+`examples/uikit-gallery/androidApp/build/outputs/apk/preview/`. Install with `adb install -r` on Android 9 or newer.
+The preview is test-signed and uses a separate application ID ending in `.preview`, so it cannot block a later
+permanently signed release. A development build is available via `assembleDebug` and uses `.debug`.
+Relevant pull-request checks also upload the preview APK as an artifact.
 
 Use `:examples:uikit-gallery:createDistributable` for a self-contained desktop
 application. On Linux, `:examples:uikit-gallery:installLinuxDesktop` installs

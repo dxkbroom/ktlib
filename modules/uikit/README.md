@@ -94,7 +94,7 @@ Overlapping transitions settle safely; unsupported captures and reduced-motion p
 ```sh
 ./gradlew :examples:uikit-gallery:run
 ./gradlew :examples:uikit-gallery:wasmJsBrowserDevelopmentWebpack
-./gradlew :examples:uikit-gallery:androidApp:assembleDebug
+./gradlew :examples:uikit-gallery:androidApp:assemblePreview
 ```
 
 See [Gallery](../../examples/uikit-gallery/README.md) for platform instructions and examples.

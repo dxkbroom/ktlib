@@ -84,10 +84,10 @@ jobs:
           mise run quality:affected -- --base "$BASE_SHA" --head "$HEAD_SHA" 2>&1 | tee "$RUNNER_TEMP/affected.log"
           python3 scripts/ci/check_build_log.py "$RUNNER_TEMP/affected.log"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: ${{ hashFiles('examples/uikit-gallery/androidApp/build/outputs/apk/debug/*.apk') != '' }}
+        if: ${{ hashFiles('examples/uikit-gallery/androidApp/build/outputs/apk/preview/*.apk') != '' }}
         with:
-          name: uikit-gallery-debug
-          path: examples/uikit-gallery/androidApp/build/outputs/apk/debug/*.apk
+          name: uikit-gallery-preview
+          path: examples/uikit-gallery/androidApp/build/outputs/apk/preview/*.apk
           if-no-files-found: error
           retention-days: 7
           compression-level: 0
