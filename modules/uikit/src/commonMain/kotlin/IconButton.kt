@@ -200,6 +200,11 @@ private fun StyledIconButton(
         }
     val resolver = remember(combined, state) { StyleResolver(combined, state) }
     val colors = LocalUIKitTheme.current
+    val focus = rememberActionFocus(canInteract)
+    val activate: () -> Unit = {
+        focus.clearOnPointerActivation()
+        onClick()
+    }
     val interactionModifier =
         if (checked == null) {
             Modifier.clickable(
@@ -208,7 +213,7 @@ private fun StyledIconButton(
                 enabled = canInteract,
                 role = Role.Button,
                 onClickLabel = label,
-                onClick = onClick,
+                onClick = activate,
             )
         } else {
             Modifier.toggleable(
@@ -217,7 +222,7 @@ private fun StyledIconButton(
                 indication = null,
                 enabled = canInteract,
                 role = Role.Checkbox,
-                onValueChange = { onClick() },
+                onValueChange = { activate() },
             )
         }
 
@@ -248,6 +253,7 @@ private fun StyledIconButton(
                     }
                 }
             }
+            .then(focus.modifier)
             .then(interactionModifier),
         contentAlignment = Alignment.Center,
     ) {

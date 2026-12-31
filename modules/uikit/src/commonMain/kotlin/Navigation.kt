@@ -277,14 +277,17 @@ fun NavigationRow(
     onClick: () -> Unit,
 ) {
     require(label.isNotBlank())
-    StyledRow(icon, label, selected, enabled, modifier) { interaction ->
+    StyledRow(icon, label, selected, enabled, modifier) { interaction, focus ->
         Modifier.selectable(
             selected = selected,
             interactionSource = interaction,
             indication = null,
             enabled = enabled,
             role = Role.Tab,
-            onClick = onClick,
+            onClick = {
+                focus.clearOnPointerActivation()
+                onClick()
+            },
         )
     }
 }
@@ -308,14 +311,17 @@ fun ToggleRow(
         enabled = enabled,
         modifier = modifier,
         checked = checked,
-    ) { interaction ->
+    ) { interaction, focus ->
         Modifier.toggleable(
             value = checked,
             interactionSource = interaction,
             indication = null,
             enabled = enabled,
             role = Role.Checkbox,
-            onValueChange = onCheckedChange,
+            onValueChange = {
+                focus.clearOnPointerActivation()
+                onCheckedChange(it)
+            },
         )
     }
 }
@@ -338,13 +344,16 @@ fun ActionRow(
         enabled = enabled,
         modifier = modifier,
         feedback = feedback,
-    ) { interaction ->
+    ) { interaction, focus ->
         Modifier.clickable(
             interactionSource = interaction,
             indication = null,
             enabled = enabled && feedback?.busy != true,
             role = Role.Button,
-            onClick = onClick,
+            onClick = {
+                focus.clearOnPointerActivation()
+                onClick()
+            },
         )
     }
 }
@@ -392,7 +401,7 @@ private fun StyledRow(
     modifier: Modifier = Modifier,
     checked: Boolean? = null,
     feedback: ActionFeedbackState? = null,
-    interactionModifier: (MutableInteractionSource) -> Modifier,
+    interactionModifier: (MutableInteractionSource, ActionFocus) -> Modifier,
 ) {
     val colors = LocalUIKitTheme.current
     val interaction = remember { MutableInteractionSource() }
@@ -402,6 +411,7 @@ private fun StyledRow(
             it.isSelected = selected
             if (checked != null) it.isChecked = checked
         }
+    val focus = rememberActionFocus(enabled && feedback?.busy != true)
     val resolver = remember(state) { StyleResolver(RowStyle, state) }
     Row(
         modifier
@@ -430,7 +440,8 @@ private fun StyledRow(
                     else -> Unit
                 }
             }
-            .then(interactionModifier(interaction))
+            .then(focus.modifier)
+            .then(interactionModifier(interaction, focus))
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
