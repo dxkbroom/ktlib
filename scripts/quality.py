@@ -262,9 +262,13 @@ def main():
             return
         projects, android, rust, markdown, tooling = scope(paths)
         gradle(*project_tasks(projects, android, tooling, lint, test))
+        if test and GALLERY_APP in projects:
+            run("python3", "scripts/ci/verify-uikit-apk.py", "examples/uikit-gallery/androidApp/build/outputs/apk/debug/androidApp-debug.apk")
     else:
         rust = markdown = True
         gradle(*(("syntaxLint", "semanticLint") if lint else ()), *(FULL_TESTS if test else ()), *((f"{PLAY}:wasmJsBrowserDevelopmentWebpack", f"{APP}:assembleRelease", f"{GALLERY}:wasmJsBrowserDevelopmentWebpack", f"{GALLERY_APP}:assembleDebug") if args.release else ()))
+        if args.release:
+            run("python3", "scripts/ci/verify-uikit-apk.py", "examples/uikit-gallery/androidApp/build/outputs/apk/debug/androidApp-debug.apk")
     if lint and rust:
         rust_lint()
     if lint and markdown:

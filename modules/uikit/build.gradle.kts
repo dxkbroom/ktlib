@@ -16,6 +16,7 @@ kotlin {
         namespace = "io.github.dxkbroom.uikit"
         compileSdk { version = release(37) { minorApiLevel = 1 } }
         minSdk = 28
+        androidResources.enable = true
         withHostTestBuilder { sourceSetTreeName = "test" }
     }
     wasmJs { browser() }
