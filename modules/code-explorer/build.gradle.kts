@@ -28,7 +28,7 @@ kotlin {
             api(libs.compose.mp.runtime)
             api(libs.compose.mp.ui)
             api(libs.compose.mp.foundation)
-            implementation(project(":modules:uikit"))
+            api(project(":modules:uikit"))
             api(project(":modules:code-compose"))
             api(libs.ktor.client.core)
             implementation(libs.serialization.json)

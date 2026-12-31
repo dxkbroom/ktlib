@@ -50,6 +50,7 @@ import com.composables.icons.lucide.RefreshCw
 import com.composables.icons.lucide.Search
 import com.composables.icons.lucide.X
 import io.github.dxkbroom.code.explorer.CodeExplorer
+import io.github.dxkbroom.code.explorer.EntryDecoration
 import io.github.dxkbroom.code.explorer.FileState
 import io.github.dxkbroom.code.explorer.FolderState
 import io.github.dxkbroom.code.explorer.GitHubSourceTree
@@ -307,7 +308,11 @@ private fun RepositoryExplorer(
                                 state.folder(SourcePath.Root)
                             }
                                 .first { it is FolderState.Ready || it is FolderState.Failed }
-                            if (root is FolderState.Ready) state.open(initialPath)
+                            if (root is FolderState.Ready) {
+                                state.open(initialPath)
+                                if (current.source === FixtureTree)
+                                    state.toggleFolder(SourcePath.of("src"))
+                            }
                         }
                     }
                     CodeExplorer(
@@ -316,6 +321,24 @@ private fun RepositoryExplorer(
                         repositoryName = target.title,
                         lastFile = lastFile,
                         onChooseRepository = chooseRepository,
+                        entryActions = localEntryActions(current.source),
+                        decoration = { entry ->
+                            when {
+                                current.source === FixtureTree &&
+                                    entry.path.value == "src/Example.kt" ->
+                                    EntryDecoration(badge = "Sample", badgeColor = colors.focus)
+                                local != null &&
+                                    entry.path.name in
+                                        setOf(
+                                            ".gradle",
+                                            ".kotlin",
+                                            "build",
+                                            "node_modules",
+                                            "target",
+                                        ) -> EntryDecoration(labelColor = colors.muted)
+                                else -> EntryDecoration()
+                            }
+                        },
                     )
                 }
         }

@@ -1,13 +1,22 @@
 package io.github.dxkbroom.examples.code.playground
 
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalClipboard
+import com.composables.icons.lucide.*
 import io.github.dxkbroom.code.explorer.LocalSourceTree
+import io.github.dxkbroom.code.explorer.SourcePath
 import io.github.dxkbroom.code.explorer.SourceProblem
 import io.github.dxkbroom.code.explorer.SourceResult
 import io.github.dxkbroom.code.explorer.SourceTree
+import io.github.dxkbroom.uikit.Action
+import io.github.dxkbroom.uikit.plainTextClipEntry
+import io.github.dxkbroom.uikit.rememberActionFeedbackState
+import java.awt.Desktop
 import java.io.File
 import java.io.IOException
 import java.nio.file.InvalidPathException
 import java.nio.file.Paths
+import java.util.concurrent.TimeUnit
 import javax.swing.JFileChooser
 import javax.swing.SwingUtilities
 import kotlinx.coroutines.Dispatchers
@@ -210,3 +219,91 @@ private val PortalPickerScript =
     sys.stdout.write(selected)
     """
         .trimIndent()
+
+@Composable
+internal actual fun localEntryActions(source: SourceTree): (List<SourcePath>) -> List<Action> {
+    if (source !is LocalSourceTree) return { emptyList() }
+    val clipboard = LocalClipboard.current
+    val copy = rememberActionFeedbackState()
+    val reveal = rememberActionFeedbackState()
+    suspend fun resolve(path: SourcePath): File {
+        val result = source.localPath(path)
+        check(result is SourceResult.Ok) { "Local entry is no longer available" }
+        return result.value.toFile()
+    }
+    return { paths ->
+        buildList {
+            if (paths.size == 1)
+                add(
+                    Action.OneShot(
+                        "reveal",
+                        "Reveal in file manager",
+                        Lucide.FolderSearch,
+                        reveal,
+                        {
+                            revealInFileManager(resolve(paths.single()))
+                        },
+                    ),
+                )
+            add(
+                Action.OneShot(
+                    "absolute",
+                    if (paths.size == 1) "Copy absolute path" else "Copy absolute paths",
+                    Lucide.Copy,
+                    copy,
+                    {
+                        val text = paths.map { resolve(it).absolutePath }.joinToString("\n")
+                        clipboard.setClipEntry(plainTextClipEntry(text))
+                    },
+                ),
+            )
+        }
+    }
+}
+
+internal fun revealCommand(os: String, file: File): List<String> =
+    when {
+        os.startsWith("Mac", true) -> listOf("open", "-R", file.absolutePath)
+        os.startsWith("Windows", true) -> listOf("explorer.exe", "/select,", file.absolutePath)
+        else ->
+            listOf(
+                "gdbus",
+                "call",
+                "--session",
+                "--dest",
+                "org.freedesktop.FileManager1",
+                "--object-path",
+                "/org/freedesktop/FileManager1",
+                "--method",
+                "org.freedesktop.FileManager1.ShowItems",
+                "['${file.toPath().toUri().toASCIIString().replace("'","%27")}']",
+                "",
+            )
+    }
+
+private suspend fun revealInFileManager(file: File) =
+    withContext(Dispatchers.IO) {
+        val os = System.getProperty("os.name")
+        val selected =
+            try {
+                val process =
+                    ProcessBuilder(revealCommand(os, file))
+                        .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                        .redirectError(ProcessBuilder.Redirect.DISCARD)
+                        .start()
+                if (os.startsWith("Windows", true)) true
+                else if (process.waitFor(5, TimeUnit.SECONDS)) process.exitValue() == 0
+                else {
+                    process.destroy()
+                    false
+                }
+            } catch (_: IOException) {
+                false
+            }
+        if (!selected) {
+            val desktop = Desktop.getDesktop()
+            if (desktop.isSupported(Desktop.Action.BROWSE_FILE_DIR))
+                desktop.browseFileDirectory(file)
+            else desktop.open(file.parentFile)
+        }
+    }

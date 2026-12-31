@@ -20,6 +20,16 @@ private constructor(
     private val base: Path,
     override val root: SourceEntry.Directory,
 ) : SourceTree {
+    /** Resolve a supported entry for a host action, rechecking the approved root at invocation. */
+    suspend fun localPath(path: SourcePath): SourceResult<Path> = disk {
+        val candidate = base.resolve(path.value).normalize()
+        if (!candidate.startsWith(base))
+            return@disk SourceResult.Unavailable(SourceProblem.Forbidden)
+        if (entry(base, path) is SourceEntry.Unsupported)
+            return@disk SourceResult.Unavailable(SourceProblem.Forbidden)
+        SourceResult.Ok(candidate)
+    }
+
     override suspend fun stat(path: SourcePath): SourceResult<SourceEntry> = disk {
         SourceResult.Ok(entry(base, path))
     }

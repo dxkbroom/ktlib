@@ -13,6 +13,10 @@ val LocalSourceTreeTest by testSuite {
             repeat(129) { Files.createFile(root.resolve("file$it")) }
             Files.createFile(root.resolve("z"))
             val tree = LocalSourceTree.open(root).unwrap()
+            assertEquals(
+                root.toRealPath().resolve("z"),
+                tree.localPath(SourcePath.of("z")).unwrap(),
+            )
             val result = tree.locate(tree.root, SourcePath.of("z")).unwrap()
             assertEquals(128, result.cursor?.offset)
             assertEquals(result.page, tree.list(tree.root, result.cursor).unwrap())

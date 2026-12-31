@@ -37,7 +37,6 @@ import com.composables.icons.lucide.BookOpen
 import com.composables.icons.lucide.ChevronLeft
 import com.composables.icons.lucide.ChevronRight
 import com.composables.icons.lucide.FileCode
-import com.composables.icons.lucide.FileExclamationPoint
 import com.composables.icons.lucide.Folder
 import com.composables.icons.lucide.FolderOpen
 import com.composables.icons.lucide.FolderTree
@@ -47,11 +46,13 @@ import com.composables.icons.lucide.RefreshCw
 import io.github.dxkbroom.code.compose.CodeFile
 import io.github.dxkbroom.code.compose.LocalSyntaxHighlighter
 import io.github.dxkbroom.code.compose.SourceFile
+import io.github.dxkbroom.uikit.Action
 import io.github.dxkbroom.uikit.ActionRow
 import io.github.dxkbroom.uikit.AdaptiveSidebar
 import io.github.dxkbroom.uikit.IconButton
 import io.github.dxkbroom.uikit.LocalUIKitTheme
-import io.github.dxkbroom.uikit.NavigationRow
+import io.github.dxkbroom.uikit.TreeSelectionMode
+import io.github.dxkbroom.uikit.TreeState
 
 /** GitHub-like source navigation with a composition-owned controller. */
 @Composable
@@ -70,8 +71,11 @@ fun CodeExplorer(
     repositoryName: String? = null,
     lastFile: SourcePath? = null,
     onChooseRepository: (() -> Unit)? = null,
+    decoration: (SourceEntry) -> EntryDecoration = { EntryDecoration() },
+    entryActions: (List<SourcePath>) -> List<Action> = { emptyList() },
 ) {
     val colors = LocalUIKitTheme.current
+    val tree = remember(state) { TreeState(TreeSelectionMode.Multiple) }
     LaunchedEffect(state) { state.start() }
     BoxWithConstraints(modifier.fillMaxSize()) {
         val mobile = maxWidth < colors.metrics.panelBreakpoint
@@ -85,6 +89,10 @@ fun CodeExplorer(
             sidebar = {
                 FolderBrowser(
                     state,
+                    tree,
+                    !mobile,
+                    decoration,
+                    entryActions,
                     onFile = { file ->
                         state.open(file.path)
                         if (mobile) filesOpen = false
@@ -98,7 +106,15 @@ fun CodeExplorer(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Label("Code explorer", Modifier.weight(1f))
-                    IconButton(Lucide.RefreshCw, "Refresh source", state::refresh)
+                    if (!filesOpen)
+                        IconButton(
+                            Lucide.RefreshCw,
+                            "Refresh source",
+                            {
+                                tree.clearSelection()
+                                state.refresh()
+                            },
+                        )
                     IconButton(
                         Lucide.FolderTree,
                         if (filesOpen) "Hide files" else "Show files",
@@ -243,129 +259,6 @@ private fun RepositoryHome(
     }
 }
 
-private sealed interface TreeRow {
-    val depth: Int
-    val key: String
-
-    data class Entry(val entry: SourceEntry, override val depth: Int) : TreeRow {
-        override val key = "entry:${entry.id.value}"
-    }
-
-    data class Loading(val path: SourcePath, override val depth: Int) : TreeRow {
-        override val key = "loading:${path.value}"
-    }
-
-    data class Error(val path: SourcePath, val problem: SourceProblem, override val depth: Int) :
-        TreeRow {
-        override val key = "error:${path.value}"
-    }
-
-    data class Paging(val path: SourcePath, val ready: FolderState.Ready, override val depth: Int) :
-        TreeRow {
-        override val key = "paging:${path.value}"
-    }
-}
-
-private fun folderRows(state: CodeExplorerState): List<TreeRow> = buildList {
-    fun visit(path: SourcePath, depth: Int) {
-        when (val folder = state.folder(path)) {
-            FolderState.Loading -> add(TreeRow.Loading(path, depth))
-            is FolderState.Failed -> add(TreeRow.Error(path, folder.problem, depth))
-            is FolderState.Ready -> {
-                if (folder.cursor != null || folder.page.next != null)
-                    add(TreeRow.Paging(path, folder, depth))
-                for (entry in folder.page.entries) {
-                    add(TreeRow.Entry(entry, depth))
-                    if (entry is SourceEntry.Directory) visit(entry.path, depth + 1)
-                }
-            }
-            null -> Unit
-        }
-    }
-    visit(SourcePath.Root, 0)
-}
-
-@Composable
-private fun FolderBrowser(state: CodeExplorerState, onFile: (SourceEntry.File) -> Unit) {
-    val colors = LocalUIKitTheme.current
-    val rows = folderRows(state)
-    val selected =
-        when (val file = state.fileState) {
-            is FileState.Ready -> file.file.path
-            is FileState.Loading -> file.path
-            is FileState.Failed -> file.path
-            FileState.Empty -> null
-        }
-    Column(Modifier.fillMaxSize()) {
-        Label("Files", Modifier.padding(12.dp), strong = true)
-        if (rows.isEmpty()) Label("No files", Modifier.padding(12.dp))
-        LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
-            items(rows, key = { it.key }) { row ->
-                val indent = Modifier.padding(start = (minOf(row.depth, 8) * 10).dp)
-                when (row) {
-                    is TreeRow.Entry -> {
-                        when (val entry = row.entry) {
-                            is SourceEntry.Directory ->
-                                NavigationRow(
-                                    if (state.folder(entry.path) != null) Lucide.FolderOpen
-                                    else Lucide.Folder,
-                                    entry.path.name,
-                                    modifier = indent,
-                                    onClick = { state.toggleFolder(entry.path) },
-                                )
-                            is SourceEntry.File ->
-                                NavigationRow(
-                                    Lucide.FileCode,
-                                    entry.path.name,
-                                    selected = selected == entry.path,
-                                    modifier = indent,
-                                    onClick = { onFile(entry) },
-                                )
-                            is SourceEntry.Unsupported ->
-                                NavigationRow(
-                                    Lucide.FileExclamationPoint,
-                                    "${entry.path.name} · ${entry.kind.name}",
-                                    enabled = false,
-                                    modifier = indent,
-                                    onClick = {},
-                                )
-                        }
-                    }
-                    is TreeRow.Loading -> Label("Loading…", indent.padding(12.dp))
-                    is TreeRow.Error ->
-                        ActionRow(
-                            Lucide.RefreshCw,
-                            row.problem.description(),
-                            { state.retryFolder(row.path) },
-                            modifier = indent,
-                        )
-                    is TreeRow.Paging ->
-                        Row(indent.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(
-                                Lucide.ChevronLeft,
-                                "Previous folder page",
-                                { state.previousFolderPage(row.path) },
-                                enabled = row.ready.cursor != null,
-                            )
-                            val start = (row.ready.cursor?.offset ?: 0) + 1
-                            BasicText(
-                                "$start–${start + row.ready.page.entries.size - 1}",
-                                Modifier.weight(1f),
-                                style = colors.typography.small.copy(color = colors.muted),
-                            )
-                            IconButton(
-                                Lucide.ChevronRight,
-                                "Next folder page",
-                                { state.nextFolderPage(row.path) },
-                                enabled = row.ready.page.next != null,
-                            )
-                        }
-                }
-            }
-        }
-    }
-}
-
 @Composable
 private fun FileWindow(state: CodeExplorerState, view: FileState.Ready, modifier: Modifier) {
     val extension = view.file.path.name.substringAfterLast('.', "").lowercase()
@@ -471,7 +364,7 @@ private fun WindowToolbar(state: CodeExplorerState, view: FileState.Ready) {
 }
 
 @Composable
-private fun Label(text: String, modifier: Modifier = Modifier, strong: Boolean = false) {
+internal fun Label(text: String, modifier: Modifier = Modifier, strong: Boolean = false) {
     val colors = LocalUIKitTheme.current
     BasicText(
         text,
@@ -492,7 +385,7 @@ private fun CenterLabel(text: String, modifier: Modifier = Modifier) {
     }
 }
 
-private fun SourceProblem.description(): String =
+internal fun SourceProblem.description(): String =
     when (this) {
         SourceProblem.Missing -> "Source was not found"
         SourceProblem.Changed -> "Source changed; reload to use the new version"
