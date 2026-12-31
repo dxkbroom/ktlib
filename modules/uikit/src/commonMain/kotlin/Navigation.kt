@@ -255,6 +255,9 @@ private val RowBorder = stylePropertyOf("uikit.navigationRow.border") { Color.Tr
 
 private val RowStyle = CommonStyle {
     val colors = LocalUIKitTheme.currentValue
+    // Transparent anchors retain the target hue so state fades do not pass through black.
+    RowBackground.provide(colors.hover.copy(alpha = 0f))
+    RowBorder.provide(colors.focus.copy(alpha = 0f))
     animate {
         selected { RowBackground.provide(colors.selection) }
         checked { RowBackground.provide(colors.selection) }

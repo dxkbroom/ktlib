@@ -82,9 +82,12 @@ private fun IconButtonStyle.toCommonStyle(): CommonStyle = CommonStyle {
 }
 
 private val DefaultIconButtonStyle = IconButtonStyle {
+    iconSize(colors.metrics.iconSize)
+    radius(colors.metrics.cornerRadius)
+    // Transparent anchors retain the target hue so state fades do not pass through black.
+    background(colors.hover.copy(alpha = 0f))
+    focusBorder(colors.focus.copy(alpha = 0f))
     animate {
-        iconSize(colors.metrics.iconSize)
-        radius(colors.metrics.cornerRadius)
         hovered { background(colors.hover) }
         pressed { background(colors.press) }
         focused { focusBorder(colors.focus) }
