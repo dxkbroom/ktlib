@@ -7,7 +7,7 @@ private val engine by lazy { initialize(parserBase64, queryBase64) }
 
 internal actual suspend fun request(operation: String, language: String, source: String): String {
     require(operation == "highlight" && language == "nieve")
-    return captures(engine.await(), source).toString()
+    return captures(engine.await(), source)
 }
 
 @Suppress("UNUSED_PARAMETER")
