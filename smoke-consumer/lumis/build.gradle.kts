@@ -1,6 +1,5 @@
 plugins {
     kotlin("jvm") version "2.5.0"
-    id("org.jetbrains.kotlin.plugin.compose") version "2.5.0"
     id("de.infix.testBalloon") version "1.2.1"
 }
 
