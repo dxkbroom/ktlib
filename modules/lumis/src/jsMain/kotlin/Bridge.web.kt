@@ -3,7 +3,10 @@ package io.github.dxkbroom.lumis
 import kotlin.js.Promise
 import kotlinx.coroutines.await
 
-@JsModule("@lumis-sh/lumis") private external fun createHighlighter(): Promise<dynamic>
+private fun createHighlighter(): Promise<dynamic> =
+    js(
+        """import("@lumis-sh/lumis").then(function(module) { return module.createHighlighter(); })""",
+    )
 
 private val highlighter by lazy { createHighlighter() }
 
