@@ -3,7 +3,7 @@
 ## Setup
 
 Run `mise install` for the tools in [mise.toml](mise.toml). Use the checked-in Gradle wrapper. Install Android SDK
-Platform 36 and 37 (the Satteri Playground reader requires 37 for the OkHttp Android engine) and set `ANDROID_HOME` or
+Platforms 36 and 37.1 (Compose Multiplatform 1.13 requires 37.1) and set `ANDROID_HOME` or
 an untracked `sdk.dir` in `local.properties`. Set `ANDROID_NDK_HOME` to your installed NDK directory for Android
 packaging. See the [parser prerequisites](modules/satteri/README.md) and [Rust build plugin](tooling/rust-kmp/README.md)
 for native targets.
@@ -58,6 +58,7 @@ dependencies.
 ./gradlew -p smoke-consumer test
 ./gradlew -p smoke-consumer/satteri test
 ./gradlew -p smoke-consumer/satteri-compose test
+./gradlew -p smoke-consumer/uikit test
 ./gradlew -p tooling/rust-kmp publishAllPublicationsToSmokeRepository
 ./gradlew -p smoke-consumer/rust-plugin desktopJar
 ```

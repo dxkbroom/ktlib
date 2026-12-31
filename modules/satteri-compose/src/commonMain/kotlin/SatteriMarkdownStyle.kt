@@ -7,6 +7,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.dxkbroom.uikit.LocalUIKitTheme
+import io.github.dxkbroom.uikit.LocalUIKitThemeProvided
 
 /** Native document presentation tokens; colors and typography are explicit, spacing uses dp. */
 data class SatteriMarkdownStyle(
@@ -42,10 +44,15 @@ object SatteriMarkdownDefaults {
     fun style(): SatteriMarkdownStyle {
         val typography = MaterialTheme.typography
         val color = MaterialTheme.colorScheme
+        val uikit = if (LocalUIKitThemeProvided.current) LocalUIKitTheme.current else null
         return SatteriMarkdownStyle(
-            body = typography.bodyLarge,
-            smallBody = typography.bodyMedium,
-            label = typography.labelLarge,
+            body =
+                uikit?.let { typography.bodyLarge.copy(color = it.text) } ?: typography.bodyLarge,
+            smallBody =
+                uikit?.let { typography.bodyMedium.copy(color = it.text) } ?: typography.bodyMedium,
+            label =
+                uikit?.let { typography.labelLarge.copy(color = it.muted) }
+                    ?: typography.labelLarge,
             headings =
                 listOf(
                         typography.headlineLarge,
@@ -55,11 +62,13 @@ object SatteriMarkdownDefaults {
                         typography.titleMedium,
                         typography.titleSmall,
                     )
-                    .map { it.copy(fontWeight = FontWeight.SemiBold) },
-            linkColor = color.primary,
-            panelColor = color.surfaceVariant,
-            panelContentColor = color.onSurfaceVariant,
-            inlineCodeBackground = color.surfaceVariant,
+                    .map {
+                        it.copy(fontWeight = FontWeight.SemiBold, color = uikit?.text ?: it.color)
+                    },
+            linkColor = uikit?.focus ?: color.primary,
+            panelColor = uikit?.raised ?: color.surfaceVariant,
+            panelContentColor = uikit?.text ?: color.onSurfaceVariant,
+            inlineCodeBackground = uikit?.hover ?: color.surfaceVariant,
         )
     }
 }

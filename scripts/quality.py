@@ -15,15 +15,22 @@ CORE = ":modules:satteri"
 COMPOSE = ":modules:satteri-compose"
 PLAY = ":examples:satteri-playground"
 APP = PLAY + ":androidApp"
+UIKIT = ":modules:uikit"
+GALLERY = ":examples:uikit-gallery"
+GALLERY_APP = GALLERY + ":androidApp"
 RULES = ":tooling:lint-rules"
 ADAPTER = ":tooling:detekt-testballoon"
-PROJECTS = (CORE, COMPOSE, PLAY, APP, RULES, ADAPTER)
+PROJECTS = (CORE, COMPOSE, PLAY, APP, UIKIT, GALLERY, GALLERY_APP, RULES, ADAPTER)
+ANDROID_PROJECTS = (CORE, COMPOSE, PLAY, APP, UIKIT, GALLERY, GALLERY_APP)
 FULL_TESTS = (
     f"{CORE}:jvmTest", f"{CORE}:jsNodeTest", f"{CORE}:wasmJsNodeTest",
     f"{CORE}:linuxX64Test", f"{CORE}:testAndroidHostTest", f"{COMPOSE}:jvmTest",
     f"{COMPOSE}:testAndroidHostTest", f"{COMPOSE}:wasmJsBrowserTest", f"{PLAY}:desktopTest",
     f"{PLAY}:testAndroidHostTest", f"{PLAY}:wasmJsBrowserTest", f"{APP}:testDebugUnitTest",
-    f"{RULES}:test", f"{ADAPTER}:test", ":tooling:lint-fixtures:verifySemanticLint", ":rust-kmp:test",
+    f"{UIKIT}:jvmTest", f"{UIKIT}:testAndroidHostTest", f"{UIKIT}:wasmJsBrowserTest",
+    f"{GALLERY}:desktopTest", f"{GALLERY}:testAndroidHostTest", f"{GALLERY}:wasmJsBrowserTest",
+    f"{GALLERY_APP}:testDebugUnitTest", f"{RULES}:test", f"{ADAPTER}:test",
+    ":tooling:lint-fixtures:verifySemanticLint", ":rust-kmp:test",
 )
 
 
@@ -118,19 +125,33 @@ def scope(paths):
             if "/android" in path.lower() or "/src/common" in path.lower() or "/src/" not in path:
                 projects.add(APP)
                 android.update((PLAY, APP))
+        elif path.startswith("modules/uikit/"):
+            projects.add(UIKIT)
+            if "/src/" not in path or "Test/" not in path and "/test/" not in path:
+                projects.update((COMPOSE, PLAY, APP, GALLERY, GALLERY_APP))
+            if "/android" in path.lower() or "/src/common" in path.lower() or "/src/" not in path:
+                android.update((UIKIT, COMPOSE, PLAY, APP, GALLERY, GALLERY_APP))
+        elif path.startswith("examples/uikit-gallery/androidApp/"):
+            projects.add(GALLERY_APP)
+            android.add(GALLERY_APP)
+        elif path.startswith("examples/uikit-gallery/"):
+            projects.add(GALLERY)
+            if "/android" in path.lower() or "/src/common" in path.lower() or "/src/" not in path:
+                projects.add(GALLERY_APP)
+                android.update((GALLERY, GALLERY_APP))
         elif path.startswith(("tooling/", "config/detekt/", "smoke-consumer/")):
             projects.update(PROJECTS)
-            android.update((CORE, COMPOSE, PLAY, APP))
+            android.update(ANDROID_PROJECTS)
             tooling = True
         elif path.startswith((".github/", "scripts/", "gradle/", "config/")) or path in {"mise.toml", "tasks.toml", "hk.pkl", "gradlew", "gradle.properties", "build.gradle.kts", "settings.gradle.kts"}:
             projects.update(PROJECTS)
-            android.update((CORE, COMPOSE, PLAY, APP))
+            android.update(ANDROID_PROJECTS)
             rust = markdown = tooling = True
         elif path == "LICENSE" or path.startswith("docs/"):
             continue
         else:
             projects.update(PROJECTS)
-            android.update((CORE, COMPOSE, PLAY, APP))
+            android.update(ANDROID_PROJECTS)
             rust = tooling = True
     return projects, android, rust, markdown, tooling
 
@@ -142,24 +163,28 @@ def project_tasks(projects, android, tooling, lint, test):
             continue
         if lint:
             tasks.append(f"{project}:detekt")
-            if project == APP:
+            if project in (APP, GALLERY_APP):
                 tasks.append(f"{project}:detektDebug")
             elif project in (RULES, ADAPTER):
                 tasks.extend((f"{project}:detektMain", f"{project}:detektTest"))
             else:
-                suffix = "Desktop" if project == PLAY else "Jvm"
+                suffix = "Desktop" if project in (PLAY, GALLERY) else "Jvm"
                 tasks.extend((f"{project}:detektMain{suffix}", f"{project}:detektTest{suffix}"))
                 if project in android:
                     tasks.extend((f"{project}:detektMainAndroid", f"{project}:detektHostTestAndroid"))
         if test:
-            if project == APP:
+            if project in (APP, GALLERY_APP):
                 tasks.append(f"{project}:testDebugUnitTest")
+                if project == GALLERY_APP:
+                    tasks.append(f"{project}:assemblePreview")
             elif project in (RULES, ADAPTER):
                 tasks.append(f"{project}:test")
             else:
-                tasks.append(f"{project}:{'desktopTest' if project == PLAY else 'jvmTest'}")
+                tasks.append(f"{project}:{'desktopTest' if project in (PLAY, GALLERY) else 'jvmTest'}")
                 if project in android:
                     tasks.append(f"{project}:testAndroidHostTest")
+                if project in (UIKIT, GALLERY):
+                    tasks.append(f"{project}:compileKotlinWasmJs")
     if tooling and test:
         tasks.extend((":tooling:lint-fixtures:verifySemanticLint", ":rust-kmp:test"))
     return tasks
@@ -237,9 +262,13 @@ def main():
             return
         projects, android, rust, markdown, tooling = scope(paths)
         gradle(*project_tasks(projects, android, tooling, lint, test))
+        if test and GALLERY_APP in projects:
+            run("python3", "scripts/ci/verify-uikit-apk.py", "examples/uikit-gallery/androidApp/build/outputs/apk/preview/androidApp-preview.apk")
     else:
         rust = markdown = True
-        gradle(*(("syntaxLint", "semanticLint") if lint else ()), *(FULL_TESTS if test else ()), *((f"{PLAY}:wasmJsBrowserDevelopmentWebpack", f"{APP}:assembleRelease") if args.release else ()))
+        gradle(*(("syntaxLint", "semanticLint") if lint else ()), *(FULL_TESTS if test else ()), *((f"{PLAY}:wasmJsBrowserDevelopmentWebpack", f"{APP}:assembleRelease", f"{GALLERY}:wasmJsBrowserDevelopmentWebpack", f"{GALLERY_APP}:assemblePreview") if args.release else ()))
+        if args.release:
+            run("python3", "scripts/ci/verify-uikit-apk.py", "examples/uikit-gallery/androidApp/build/outputs/apk/preview/androidApp-preview.apk")
     if lint and rust:
         rust_lint()
     if lint and markdown:

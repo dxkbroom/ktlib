@@ -1,0 +1,34 @@
+{
+  "id": "opencode",
+  "label": "OpenCode",
+  "defaultLight": "light",
+  "defaultDark": "dark",
+  "variants": [
+    {
+      "id": "light",
+      "label": "Light",
+      "appearance": "Light",
+      "palette": {
+        "surface": "#ffffff",
+        "text": "#1a1a1a",
+        "accent": "#3b7dd8",
+        "success": "#3d9a57",
+        "warning": "#d68c27",
+        "danger": "#d1383d"
+      }
+    },
+    {
+      "id": "dark",
+      "label": "Dark",
+      "appearance": "Dark",
+      "palette": {
+        "surface": "#0a0a0a",
+        "text": "#eeeeee",
+        "accent": "#fab283",
+        "success": "#7fd88f",
+        "warning": "#f5a742",
+        "danger": "#e06c75"
+      }
+    }
+  ]
+}

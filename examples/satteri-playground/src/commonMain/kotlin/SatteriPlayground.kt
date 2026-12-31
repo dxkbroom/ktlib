@@ -13,13 +13,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -29,6 +28,15 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import io.github.dxkbroom.uikit.Appearance
+import io.github.dxkbroom.uikit.ThemeCatalog
+import io.github.dxkbroom.uikit.ThemeMode
+import io.github.dxkbroom.uikit.ThemeTransitionHost
+import io.github.dxkbroom.uikit.UIKitDefaults
+import io.github.dxkbroom.uikit.UIKitTheme
+import io.github.dxkbroom.uikit.loadBuiltinThemes
+import io.github.dxkbroom.uikit.rememberThemeTransitionState
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 
 /** One shared UI: Android, desktop JVM and browser use the same composable. */
@@ -39,59 +47,91 @@ fun SatteriPlayground(
     onSharedUrlConsumed: () -> Unit = {},
     backHandler: @Composable (Boolean, () -> Unit) -> Unit = { _, _ -> },
 ) {
-    val colors = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()
-    MaterialTheme(colorScheme = colors) {
-        Surface(modifier = Modifier.fillMaxSize()) {
-            val state = readerState
-            val controller = state.controller
-            var preferredReaderMode by rememberSaveable { mutableStateOf<Boolean?>(null) }
-            val readerMode = preferredReaderMode ?: false
-            backHandler(readerMode && controller.canGoBack) { controller.back() }
-            var preferredLibraryPage by rememberSaveable { mutableStateOf<Boolean?>(null) }
-            val pages = rememberSaveableStateHolder()
-            LaunchedEffect(state) { state.start(preferredLibraryPage) }
-            LaunchedEffect(controller.ready) {
-                if (controller.ready) {
-                    if (preferredReaderMode == null)
-                        preferredReaderMode = controller.library.active != null
-                    snapshotFlow { controller.showLibrary }.collect { preferredLibraryPage = it }
+    var preferredAppearance by rememberSaveable { mutableStateOf(ThemeMode.System.name) }
+    val mode = ThemeMode.valueOf(preferredAppearance)
+    val appearance = appearanceFor(mode, isSystemInDarkTheme())
+    val catalog by
+        produceState<ThemeCatalog?>(null) {
+            value =
+                try {
+                    loadBuiltinThemes()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    null
                 }
-            }
-            LaunchedEffect(sharedUrl, controller.ready) {
-                if (sharedUrl != null && controller.ready) {
-                    preferredReaderMode = true
-                    val source = githubSource(sharedUrl)
-                    val request = controller.open(sharedUrl)
-                    if (request != null) snapshotFlow { controller.pending }.first { it != request }
-                    if (
-                        source != null &&
-                            controller.storageAvailable &&
-                            controller.library.find(source) != null
-                    ) {
-                        snapshotFlow {
-                            controller.lastPersisted?.find(source) != null ||
-                                controller.storageError != null
+        }
+    val tokens =
+        remember(catalog, appearance) {
+            catalog?.default("chatgpt")?.resolve(appearance)
+                ?: if (appearance == Appearance.Dark) UIKitDefaults.dark else UIKitDefaults.light
+        }
+    val colors = remember(tokens, appearance) { playgroundColorScheme(tokens, appearance) }
+    val transition = rememberThemeTransitionState()
+    UIKitTheme(tokens) {
+        MaterialTheme(colorScheme = colors) {
+            ThemeTransitionHost(transition) {
+                Surface(modifier = Modifier.fillMaxSize()) {
+                    val state = readerState
+                    val controller = state.controller
+                    var preferredReaderMode by rememberSaveable { mutableStateOf<Boolean?>(null) }
+                    val readerMode = preferredReaderMode ?: false
+                    backHandler(readerMode && controller.canGoBack) { controller.back() }
+                    var preferredLibraryPage by rememberSaveable { mutableStateOf<Boolean?>(null) }
+                    val pages = rememberSaveableStateHolder()
+                    LaunchedEffect(state) { state.start(preferredLibraryPage) }
+                    LaunchedEffect(controller.ready) {
+                        if (controller.ready) {
+                            if (preferredReaderMode == null)
+                                preferredReaderMode = controller.library.active != null
+                            snapshotFlow { controller.showLibrary }
+                                .collect { preferredLibraryPage = it }
                         }
-                            .first { it }
                     }
-                    onSharedUrlConsumed()
+                    LaunchedEffect(sharedUrl, controller.ready) {
+                        if (sharedUrl != null && controller.ready) {
+                            preferredReaderMode = true
+                            val source = githubSource(sharedUrl)
+                            val request = controller.open(sharedUrl)
+                            if (request != null)
+                                snapshotFlow { controller.pending }.first { it != request }
+                            if (
+                                source != null &&
+                                    controller.storageAvailable &&
+                                    controller.library.find(source) != null
+                            ) {
+                                snapshotFlow {
+                                    controller.lastPersisted?.find(source) != null ||
+                                        controller.storageError != null
+                                }
+                                    .first { it }
+                            }
+                            onSharedUrlConsumed()
+                        }
+                    }
+                    val navigation: @Composable () -> Unit = {
+                        PlaygroundNavigation(
+                            readerMode,
+                            controller,
+                            { preferredReaderMode = false },
+                            { preferredReaderMode = true },
+                            appearance,
+                            mode,
+                            { next -> transition.change { preferredAppearance = next.name } },
+                        )
+                    }
+                    val modifier =
+                        Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 8.dp)
+                    if (readerMode) {
+                        pages.SaveableStateProvider("github") {
+                            GithubReaderScreen(controller, navigation, modifier)
+                        }
+                    } else {
+                        pages.SaveableStateProvider("sample") {
+                            MarkdownPreview(navigation, modifier)
+                        }
+                    }
                 }
-            }
-            val navigation: @Composable () -> Unit = {
-                PlaygroundNavigation(
-                    readerMode,
-                    controller,
-                    { preferredReaderMode = false },
-                    { preferredReaderMode = true },
-                )
-            }
-            val modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 8.dp)
-            if (readerMode) {
-                pages.SaveableStateProvider("github") {
-                    GithubReaderScreen(controller, navigation, modifier)
-                }
-            } else {
-                pages.SaveableStateProvider("sample") { MarkdownPreview(navigation, modifier) }
             }
         }
     }

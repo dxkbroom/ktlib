@@ -11,7 +11,7 @@ kotlin {
     jvm("desktop")
     android {
         namespace = "io.github.dxkbroom.examples.satteri.playground.shared"
-        compileSdk = 37
+        compileSdk { version = release(37) { minorApiLevel = 1 } }
         minSdk = 28
         withHostTestBuilder { sourceSetTreeName = "test" }
     }
@@ -33,6 +33,7 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             implementation(project(":modules:satteri-compose"))
+            implementation(project(":modules:uikit"))
             implementation(libs.compose.mp.runtime)
             implementation(libs.coroutines.core)
             implementation(libs.ktor.client.core)
@@ -49,7 +50,7 @@ kotlin {
         named("desktopMain") {
             kotlin.srcDir("src/jvmReaderMain/kotlin")
             dependencies {
-                implementation(compose.desktop.currentOs)
+                implementation(libs.compose.mp.ui)
                 implementation(libs.ktor.client.okhttp)
             }
         }

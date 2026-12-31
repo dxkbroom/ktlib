@@ -7,7 +7,7 @@ group = "io.github.dxkbroom.examples"
 
 android {
     namespace = "io.github.dxkbroom.examples.satteri.playground"
-    compileSdk = 37
+    compileSdk { version = release(37) { minorApiLevel = 1 } }
     ndkVersion = "29.0.14206865"
     defaultConfig {
         applicationId = "io.github.dxkbroom.examples.satteri.playground"

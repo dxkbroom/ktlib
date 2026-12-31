@@ -57,6 +57,7 @@ spotless {
 
 val publishedModules =
     listOf(
+        ":modules:uikit",
         ":modules:satteri",
         ":modules:satteri-compose",
         ":tooling:detekt-testballoon",
@@ -84,6 +85,12 @@ subprojects {
         }
         tasks.withType<dev.detekt.gradle.Detekt>().configureEach {
             exclude { element -> element.file.invariantSeparatorsPath.contains("/build/") }
+            // Detekt 2.0 alpha flattens expect/actual into one analysis module.
+            // Compile and syntax-lint every clipboard adapter; typed lint resolves the
+            // compiled declaration and analyzes the rest of UIKit without false errors.
+            if (project.path == ":modules:uikit" && name != "detekt") {
+                exclude { element -> element.file.name.startsWith("PlainTextClipboard") }
+            }
         }
         // The rules module analyzes its own source against the main-rule JAR only.
         // runtimeElements is built by jar/compileKotlin, never the rule module's check/test tasks.
@@ -137,6 +144,9 @@ tasks.register("syntaxLint") {
     group = "verification"
     description = "Run Detekt's syntax-only lint on library, example and lint tooling modules."
     dependsOn(
+        ":modules:uikit:detekt",
+        ":examples:uikit-gallery:detekt",
+        ":examples:uikit-gallery:androidApp:detekt",
         ":modules:satteri:detekt",
         ":modules:satteri-compose:detekt",
         ":examples:satteri-playground:detekt",
@@ -152,6 +162,15 @@ val semanticLint =
         description =
             "Run type-resolved Detekt on main and test JVM, KMP JVM and Android debug compilations; verify custom lint fixture."
         dependsOn(
+            ":modules:uikit:detektMainJvm",
+            ":modules:uikit:detektTestJvm",
+            ":modules:uikit:detektMainAndroid",
+            ":modules:uikit:detektHostTestAndroid",
+            ":examples:uikit-gallery:detektMainDesktop",
+            ":examples:uikit-gallery:detektTestDesktop",
+            ":examples:uikit-gallery:detektMainAndroid",
+            ":examples:uikit-gallery:detektHostTestAndroid",
+            ":examples:uikit-gallery:androidApp:detektDebug",
             ":modules:satteri:detektMainJvm",
             ":modules:satteri:detektTestJvm",
             ":modules:satteri:detektMainAndroid",

@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -22,8 +21,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -52,6 +49,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.dxkbroom.satteri.SourcePosition
+import io.github.dxkbroom.uikit.IconButton
 import kotlinx.coroutines.launch
 
 /**
@@ -222,18 +220,15 @@ private fun AstTreeRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (row.hasChildren) {
-            IconButton(
-                onClick = onToggle,
-                modifier =
-                    Modifier.size(48.dp).semantics {
-                        stateDescription = if (expanded) "Expanded" else "Collapsed"
-                    },
-            ) {
-                Icon(
-                    if (expanded) SatteriIcons.collapse else SatteriIcons.expand,
-                    contentDescription =
-                        if (expanded) "Collapse ${row.label}" else "Expand ${row.label}",
-                    modifier = Modifier.size(18.dp),
+            WithUIKitControls {
+                IconButton(
+                    icon = if (expanded) SatteriIcons.collapse else SatteriIcons.expand,
+                    label = if (expanded) "Collapse ${row.label}" else "Expand ${row.label}",
+                    onClick = onToggle,
+                    modifier =
+                        Modifier.semantics {
+                            stateDescription = if (expanded) "Expanded" else "Collapsed"
+                        },
                 )
             }
         } else Spacer(Modifier.width(48.dp))

@@ -1,0 +1,100 @@
+# UIKit
+
+UIKit is ktlib's native Compose Multiplatform design system. Components own their semantics and visual defaults; Compose
+Styles supplies state resolution and animation. Nothing in UIKit knows about application routes, persistence, Markdown
+or source trees.
+
+## Themes
+
+The built-in catalog is loaded asynchronously from packaged JSON resources, without blocking or global I/O. Consumers
+pick a family and the appropriate light/dark variants. Catppuccin has Latte plus Frappé, Macchiato and Mocha, Tokyo
+Night has Day, Night, Storm and Moon, and Gruvbox offers independent light and dark contrast.
+
+```kotlin
+val catalog = loadBuiltinThemes()
+val theme = catalog.catppuccin(dark = CatppuccinDark.Mocha)
+```
+
+```kotlin
+UIKitTheme(theme = theme, mode = ThemeMode.System) {
+    App()
+}
+```
+
+Use `LocalUIKitTheme.current` for resolved semantic tokens. Data-driven themes can supply palette seeds and semantic
+overrides; components never look up raw palette names. The included gallery demonstrates light/dark pairs, AMOLED
+variants where supported and swatch previews.
+
+Palette references: [OpenCode](https://github.com/anomalyco/opencode/tree/dev/packages/ui/src/theme/themes),
+[Catppuccin](https://github.com/catppuccin/catppuccin/blob/main/docs/specs.md),
+[Tokyo Night](https://github.com/folke/tokyonight.nvim), and [Gruvbox](https://github.com/morhetz/gruvbox).
+ChatGPT- and Vercel-inspired palettes are UIKit interpretations, not official themes.
+
+## Native Styles
+
+UIKit exposes component-specific styles based on Compose Foundation's experimental `CustomStyle`, rather than
+implementing another style engine or mirroring Material APIs. Use `Modifier` for layout and interaction, style for
+component visual properties, and theme for defaults and semantic tokens.
+
+```kotlin
+IconButton(
+    icon = Lucide.Copy,
+    label = "Copy code",
+    onClick = ::copy,
+    style = IconButtonStyle {
+        iconSize(18.dp)
+        hovered { background(colors.hover) }
+    },
+)
+```
+
+Theme default styles and locally supplied styles compose using native Compose Styles. The API requires the Compose
+Foundation experimental opt-in.
+
+## Action feedback
+
+Keep transient action state separate from the view showing it. This makes feedback work even when an action moves
+between a toolbar and an overflow menu.
+
+```kotlin
+val feedback = rememberActionFeedbackState()
+IconButton(
+    icon = Lucide.Copy,
+    label = "Copy",
+    onClick = { feedback.execute { copyToClipboard() } },
+    feedback = feedback,
+)
+```
+
+Normal completion displays the success glyph and then resets; failure displays an error, and cancellation resets without
+pretending success. Pending work prevents duplicate activation. For a persistent boolean, use `ToggleIconButton`
+instead; bookmarks stay selected until the user toggles them off.
+
+`ActionBar` arranges pinned, prioritized and overflow-only actions according to available width. It owns presentation,
+not application operations or navigation history. `AdaptiveSidebar` renders a collapsible left pane on desktop and a
+right drawer on narrow screens.
+
+## Theme motion
+
+```kotlin
+val transition = rememberThemeTransitionState()
+UIKitTheme(theme, mode) {
+    ThemeTransitionHost(transition) {
+        App()
+    }
+}
+```
+
+From a handler, call `transition.change { mode = ThemeMode.Dark }`. The transition captures the outgoing rendered UI
+on demand and reveals the updated palette from the pointer location. The application composition and state stay alive.
+Overlapping transitions settle safely; unsupported captures and reduced-motion preferences can skip the effect.
+
+## Run the gallery
+
+```sh
+./gradlew :examples:uikit-gallery:run
+./gradlew :examples:uikit-gallery:wasmJsBrowserDevelopmentWebpack
+./gradlew :examples:uikit-gallery:androidApp:assemblePreview
+```
+
+See [Gallery](../../examples/uikit-gallery/README.md) for platform instructions and examples.
