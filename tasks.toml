@@ -1,81 +1,64 @@
 [fmt]
-enable_tools = ["java", "rust", "rumdl"]
 description = "Format Kotlin/Gradle, owned Rust and Markdown in place"
 depends = ["fmt:kotlin", "fmt:rust", "fmt:markdown"]
 
 ["fmt:kotlin"]
 description = "Apply canonical Spotless/ktfmt (optional paths for staged formatting)"
-enable_tools = ["java"]
 run = "python3 scripts/quality.py format kotlin"
 
 ["fmt:rust"]
 description = "Apply rustfmt to the owned bridge (optional staged Rust paths)"
-enable_tools = ["rust"]
 run = "python3 scripts/quality.py format rust"
 
 ["fmt:markdown"]
 description = "Format Markdown (optional staged paths)"
-enable_tools = ["rumdl"]
 run = "python3 scripts/quality.py format markdown"
 
 ["fmt:check"]
-enable_tools = ["java", "rust", "rumdl"]
 description = "Check canonical formatting without changing files"
 depends = ["fmt:check:kotlin", "fmt:check:rust", "fmt:check:markdown"]
 
 ["fmt:check:kotlin"]
-enable_tools = ["java"]
 run = "python3 scripts/quality.py check kotlin"
 
 ["fmt:check:rust"]
-enable_tools = ["rust"]
 run = "python3 scripts/quality.py check rust"
 
 ["fmt:check:markdown"]
-enable_tools = ["rumdl"]
 run = "python3 scripts/quality.py check markdown"
 
 [lint]
 description = "Full real Detekt, Clippy and Markdown lint"
-enable_tools = ["java", "node", "rust", "rumdl"]
 run = "python3 scripts/quality.py lint"
 
 ["lint:markdown"]
 description = "Lint Markdown only (optional staged paths)"
-enable_tools = ["rumdl"]
 run = "python3 scripts/quality.py lint markdown"
 
 ["lint:affected"]
 description = "Real affected-project lint only, no test tasks"
-enable_tools = ["java", "node", "rust", "rumdl"]
 run = "python3 scripts/quality.py lint --affected"
 
 [test]
 description = "Run all maintained host and cross-platform tests (excluding Apple targets)"
-enable_tools = ["java", "node", "rust", "rumdl"]
 run = "python3 scripts/quality.py test"
 
 ["test:affected"]
 description = "Run relevant host TestBalloon, Rust and JNI tests"
-enable_tools = ["java", "node", "rust", "rumdl"]
 run = "python3 scripts/quality.py test --affected"
 
 ["quality:affected"]
 description = "PR lint and relevant host tests for a git range (one Gradle invocation)"
-enable_tools = ["java", "node", "rust", "rumdl"]
 run = "python3 scripts/quality.py pr --affected"
 
 ["quality:full"]
 description = "Full lint, tests and unsigned release artifact (CI or manual release)"
-enable_tools = ["java", "node", "rust", "rumdl"]
 run = "python3 scripts/quality.py pr --release"
 
 ["hooks:install"]
 description = "Install HK pre-commit, commit-msg and pre-push hooks"
-enable_tools = ["hk"]
 run = "hk install --mise"
 
 ["release:contracts"]
 description = "Verify release trust contracts, shell/Python and workflow syntax"
-enable_tools = ["actionlint"]
 run = "scripts/ci/release-check.sh"
