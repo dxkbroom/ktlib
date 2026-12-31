@@ -14,6 +14,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -277,7 +280,7 @@ private fun FileWindow(state: CodeExplorerState, view: FileState.Ready, modifier
 private fun WindowToolbar(state: CodeExplorerState, view: FileState.Ready) {
     val colors = LocalUIKitTheme.current
     var jumping by remember(view.file.id) { mutableStateOf(false) }
-    var input by remember(view.file.id) { mutableStateOf("") }
+    val input = remember(view.file.id) { TextFieldState() }
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             IconButton(
@@ -310,17 +313,23 @@ private fun WindowToolbar(state: CodeExplorerState, view: FileState.Ready) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                val offset = input.toLongOrNull()?.takeIf { it in 0..view.file.sizeBytes }
+                val offset =
+                    input.text.toString().toLongOrNull()?.takeIf { it in 0..view.file.sizeBytes }
                 BasicTextField(
-                    value = input,
-                    onValueChange = { input = it.filter(Char::isDigit).take(19) },
+                    state = input,
+                    inputTransformation =
+                        InputTransformation {
+                            if (length > 19 || asCharSequence().any { it !in '0'..'9' }) {
+                                revertAllChanges()
+                            }
+                        },
                     modifier =
                         Modifier.weight(1f).border(1.dp, colors.border).padding(10.dp).semantics {
                             contentDescription = "Byte offset"
                         },
                     textStyle = colors.typography.body.copy(color = colors.text),
                     cursorBrush = SolidColor(colors.focus),
-                    singleLine = true,
+                    lineLimits = TextFieldLineLimits.SingleLine,
                 )
                 IconButton(
                     Lucide.ChevronRight,

@@ -14,7 +14,11 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.withContext
 
-internal fun <T> SourceResult<T>.unwrap(): T = (this as SourceResult.Ok<T>).value
+internal fun <T> SourceResult<T>.unwrap(): T =
+    when (this) {
+        is SourceResult.Ok -> value
+        is SourceResult.Unavailable -> kotlin.test.fail("Source operation failed: $problem")
+    }
 
 val SourceTreeTest by testSuite {
     test("paths distinguish root from a path and reject traversal, separators and empty segments") {

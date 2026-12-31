@@ -13,6 +13,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -347,35 +351,42 @@ private fun RepositoryPicker(
 @Composable
 private fun CustomRepositoryForm(onOpen: (ExplorerTarget.Repository) -> Unit) {
     val colors = LocalUIKitTheme.current
-    var repository by remember { mutableStateOf("") }
-    var ref by remember { mutableStateOf("main") }
+    val repository = rememberTextFieldState()
+    val ref = rememberTextFieldState(initialText = "main")
+    val reference = ref.text.toString()
     val normalized =
-        repository.trim().removePrefix("https://github.com/").trimEnd('/').removeSuffix(".git")
+        repository.text
+            .toString()
+            .trim()
+            .removePrefix("https://github.com/")
+            .trimEnd('/')
+            .removeSuffix(".git")
     val parts = normalized.split('/')
     val validRepository =
         parts.size == 2 &&
             parts[0].matches(Regex("[A-Za-z0-9-]+")) &&
             parts[1].matches(Regex("[A-Za-z0-9_.-]+")) &&
             parts[1] !in setOf(".", "..")
-    val validRef = ref.isNotBlank() && ref.trim() !in setOf(".", "..") && '\u0000' !in ref
+    val validRef =
+        reference.isNotBlank() && reference.trim() !in setOf(".", "..") && '\u0000' !in reference
     Column(Modifier.padding(8.dp)) {
         BasicText(
             "GitHub owner/repository",
             style = colors.typography.small.copy(color = colors.muted),
         )
-        RepositoryField(repository, { repository = it.take(180) }, "GitHub owner/repository")
+        RepositoryField(repository, 180, "GitHub owner/repository")
         BasicText(
             "Branch, tag or commit",
             Modifier.padding(top = 8.dp),
             style = colors.typography.small.copy(color = colors.muted),
         )
-        RepositoryField(ref, { ref = it.take(200) }, "Branch, tag or commit")
+        RepositoryField(ref, 200, "Branch, tag or commit")
         ActionRow(
             Lucide.Github,
             "Open repository",
             {
                 if (validRepository && validRef) {
-                    onOpen(ExplorerTarget.Repository(parts[0], parts[1], ref.trim()))
+                    onOpen(ExplorerTarget.Repository(parts[0], parts[1], reference.trim()))
                 }
             },
             enabled = validRepository && validRef,
@@ -384,11 +395,14 @@ private fun CustomRepositoryForm(onOpen: (ExplorerTarget.Repository) -> Unit) {
 }
 
 @Composable
-private fun RepositoryField(value: String, onValueChange: (String) -> Unit, label: String) {
+private fun RepositoryField(state: TextFieldState, limit: Int, label: String) {
     val colors = LocalUIKitTheme.current
     BasicTextField(
-        value,
-        onValueChange,
+        state = state,
+        inputTransformation =
+            InputTransformation {
+                if (length > limit) revertAllChanges()
+            },
         modifier =
             Modifier.fillMaxWidth()
                 .padding(top = 4.dp)
@@ -397,7 +411,7 @@ private fun RepositoryField(value: String, onValueChange: (String) -> Unit, labe
                 .semantics { contentDescription = label },
         textStyle = colors.typography.body.copy(color = colors.text),
         cursorBrush = SolidColor(colors.focus),
-        singleLine = true,
+        lineLimits = TextFieldLineLimits.SingleLine,
     )
 }
 

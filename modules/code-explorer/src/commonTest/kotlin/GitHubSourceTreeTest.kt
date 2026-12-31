@@ -11,6 +11,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private val commitId = "1".repeat(40)
 private val rootId = "2".repeat(40)
@@ -59,48 +61,60 @@ private fun githubMock(
 
 val GitHubSourceTreeTest by testSuite {
     test("pins branch and fetches only opened directories and requested ranges") {
-        githubMock(HttpStatusCode.PartialContent).use { client ->
-            val tree = GitHubSourceTree.open(client, "Owner", "Repo", "feature/test").unwrap()
-            val engine = client.engine as MockEngine
-            assertEquals(1, engine.requestHistory.size)
-            assertEquals(commitId, tree.commit.value)
-            val root = tree.list(tree.root).unwrap()
-            assertEquals(2, engine.requestHistory.size)
-            val directory = assertIs<SourceEntry.Directory>(root.entries.single())
-            val file = assertIs<SourceEntry.File>(tree.list(directory).unwrap().entries.single())
-            assertEquals(3, engine.requestHistory.size)
-            assertEquals(1_992_970L, file.sizeBytes)
-            val page = tree.read(file, ByteRange(1_000_000, 3)).unwrap()
-            assertEquals("abc", page.bytes.decodeToString())
-            assertEquals(4, engine.requestHistory.size)
+        withContext(Dispatchers.Default) {
+            githubMock(HttpStatusCode.PartialContent).use { client ->
+                val tree = GitHubSourceTree.open(client, "Owner", "Repo", "feature/test").unwrap()
+                val engine = client.engine as MockEngine
+                assertEquals(1, engine.requestHistory.size)
+                assertEquals(commitId, tree.commit.value)
+                val root = tree.list(tree.root).unwrap()
+                assertEquals(2, engine.requestHistory.size)
+                val directory = assertIs<SourceEntry.Directory>(root.entries.single())
+                val file =
+                    assertIs<SourceEntry.File>(tree.list(directory).unwrap().entries.single())
+                assertEquals(3, engine.requestHistory.size)
+                assertEquals(1_992_970L, file.sizeBytes)
+                val page = tree.read(file, ByteRange(1_000_000, 3)).unwrap()
+                assertEquals("abc", page.bytes.decodeToString())
+                assertEquals(4, engine.requestHistory.size)
+            }
         }
     }
 
     test("does not reinterpret a full response as a nonzero requested range") {
-        githubMock(HttpStatusCode.OK).use { client ->
-            val tree = GitHubSourceTree.open(client, "Owner", "Repo", "main").unwrap()
-            val file = assertIs<SourceEntry.File>(tree.stat(SourcePath.of("src/large.rs")).unwrap())
-            val failure =
-                assertIs<SourceResult.Unavailable>(tree.read(file, ByteRange(1_000_000, 3)))
-            assertEquals(SourceProblem.RangeUnsupported, failure.problem)
+        withContext(Dispatchers.Default) {
+            githubMock(HttpStatusCode.OK).use { client ->
+                val tree = GitHubSourceTree.open(client, "Owner", "Repo", "main").unwrap()
+                val file =
+                    assertIs<SourceEntry.File>(tree.stat(SourcePath.of("src/large.rs")).unwrap())
+                val failure =
+                    assertIs<SourceResult.Unavailable>(tree.read(file, ByteRange(1_000_000, 3)))
+                assertEquals(SourceProblem.RangeUnsupported, failure.problem)
+            }
         }
     }
 
     test("browser mode tolerates a CORS-hidden header but strict mode requires it") {
-        for (verification in RangeVerification.entries) {
-            githubMock(HttpStatusCode.PartialContent, rangeHeader = null).use { client ->
-                val tree =
-                    GitHubSourceTree.open(client, "Owner", "Repo", "main", verification).unwrap()
-                val file =
-                    assertIs<SourceEntry.File>(tree.stat(SourcePath.of("src/large.rs")).unwrap())
-                val response = tree.read(file, ByteRange(1_000_000, 3))
-                when (verification) {
-                    RangeVerification.Strict ->
-                        assertEquals(
-                            SourceProblem.RangeUnsupported,
-                            assertIs<SourceResult.Unavailable>(response).problem,
+        withContext(Dispatchers.Default) {
+            for (verification in RangeVerification.entries) {
+                githubMock(HttpStatusCode.PartialContent, rangeHeader = null).use { client ->
+                    val tree =
+                        GitHubSourceTree.open(client, "Owner", "Repo", "main", verification)
+                            .unwrap()
+                    val file =
+                        assertIs<SourceEntry.File>(
+                            tree.stat(SourcePath.of("src/large.rs")).unwrap(),
                         )
-                    RangeVerification.BrowserCors -> assertEquals(3, response.unwrap().bytes.size)
+                    val response = tree.read(file, ByteRange(1_000_000, 3))
+                    when (verification) {
+                        RangeVerification.Strict ->
+                            assertEquals(
+                                SourceProblem.RangeUnsupported,
+                                assertIs<SourceResult.Unavailable>(response).problem,
+                            )
+                        RangeVerification.BrowserCors ->
+                            assertEquals(3, response.unwrap().bytes.size)
+                    }
                 }
             }
         }
