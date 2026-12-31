@@ -3,14 +3,14 @@
 package io.github.dxkbroom.uikit
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
@@ -562,15 +562,22 @@ fun AdaptiveSidebar(
                                 paneTitle = navigationLabel
                             },
                     ) {
+                        val backdropAlpha by
+                            transition.animateFloat(
+                                transitionSpec = { tween(duration) },
+                                label = "Sidebar backdrop",
+                            ) { state ->
+                                if (state == EnterExitState.Visible) 0.38f else 0f
+                            }
                         Box(
                             Modifier.fillMaxSize()
-                                .animateEnterExit(
-                                    enter = fadeIn(tween(duration)),
-                                    exit = fadeOut(tween(duration)),
-                                )
-                                .background(Color.Black.copy(alpha = 0.38f))
+                                .background(Color.Black.copy(alpha = backdropAlpha))
                                 .semantics { contentDescription = dismissLabel }
                                 .clickable(
+                                    // A full-screen press indication darkens the backdrop on
+                                    // dismissal.
+                                    interactionSource = null,
+                                    indication = null,
                                     onClickLabel = dismissLabel,
                                     role = Role.Button,
                                     onClick = requestDismiss,
