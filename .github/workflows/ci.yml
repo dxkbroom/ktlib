@@ -91,6 +91,14 @@ jobs:
           if-no-files-found: error
           retention-days: 7
           compression-level: 0
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ hashFiles('examples/code-playground/androidApp/build/outputs/apk/preview/*.apk') != '' }}
+        with:
+          name: code-playground-preview
+          path: examples/code-playground/androidApp/build/outputs/apk/preview/*.apk
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
 
   full:
     if: github.event_name == 'workflow_dispatch' && inputs.mode == 'full'
