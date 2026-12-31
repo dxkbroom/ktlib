@@ -47,6 +47,28 @@ val CodeDocumentTest by testSuite {
         assertEquals(1, line.spanStyles.last().end)
         assertEquals(Color.Red, line.spanStyles.last().item.color)
     }
+    test("keeps the surface out of token spans so selection stays visible") {
+        val range = TextRange(0, 2)
+        val tokens =
+            listOf(
+                SyntaxToken(TextRange(0, 1), "example", "keyword"),
+                SyntaxToken(TextRange(1, 2), "example", "error"),
+            )
+        val document = CodeDocument(HighlightedSource("ab", "example", tokens))
+        val theme =
+            SyntaxTheme(
+                "test",
+                "dark",
+                mapOf(
+                    "normal" to SyntaxStyle(background = "#202030"),
+                    "keyword" to SyntaxStyle(bold = true),
+                    "error" to SyntaxStyle(background = "#ff0000"),
+                ),
+            )
+        val text = annotated(document, theme, range, tokens, DecorationIndex(document, emptyList()))
+        assertEquals(Color.Unspecified, text.spanStyles[0].item.background)
+        assertEquals(Color.Red, text.spanStyles[1].item.background)
+    }
     test("indexes distant lines and resolves scope-only gutter placements") {
         val source = List(50_000) { "line $it" }.joinToString("\n")
         val document = CodeDocument(plainText(source))
