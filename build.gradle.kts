@@ -85,6 +85,12 @@ subprojects {
         }
         tasks.withType<dev.detekt.gradle.Detekt>().configureEach {
             exclude { element -> element.file.invariantSeparatorsPath.contains("/build/") }
+            // Detekt 2.0 alpha flattens expect/actual into one analysis module.
+            // Compile and syntax-lint every clipboard adapter; typed lint resolves the
+            // compiled declaration and analyzes the rest of UIKit without false errors.
+            if (project.path == ":modules:uikit" && name != "detekt") {
+                exclude { element -> element.file.name.startsWith("PlainTextClipboard") }
+            }
         }
         // The rules module analyzes its own source against the main-rule JAR only.
         // runtimeElements is built by jar/compileKotlin, never the rule module's check/test tasks.
