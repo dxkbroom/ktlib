@@ -21,6 +21,24 @@ internal fun <T> SourceResult<T>.unwrap(): T =
     }
 
 val SourceTreeTest by testSuite {
+    test("root shortcuts prioritize the readme and avoid duplicating the resume action") {
+        val source =
+            MemorySourceTree(
+                "sample",
+                listOf("README.md", "Cargo.toml", "docs/index.md", "src/lib.rs", ".hidden")
+                    .associate { SourcePath.of(it) to byteArrayOf() },
+                SourceRevision("one"),
+            )
+        val entries = source.list(source.root).unwrap().entries
+        val readme = SourcePath.of("README.md")
+        assertEquals(
+            listOf("README.md", "Cargo.toml", "docs", "src"),
+            rootShortcuts(entries, null, false).map { it.path.name },
+        )
+        assertEquals(listOf(readme), rootShortcuts(entries, null, true).map { it.path })
+        assertEquals(emptyList(), rootShortcuts(entries, readme, true))
+    }
+
     test("paths distinguish root from a path and reject traversal, separators and empty segments") {
         assertEquals(SourcePath.Root, SourcePath.of("src").parent)
         assertEquals("src/a.kt", SourcePath.of("src").child("a.kt").value)

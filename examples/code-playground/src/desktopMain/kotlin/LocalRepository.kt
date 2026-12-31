@@ -13,7 +13,14 @@ import javax.swing.SwingUtilities
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-internal actual val localRepositoryPickerAvailable: Boolean = true
+internal actual val recentProjectStore: RecentProjectStore? =
+    DesktopRecentProjects(
+        Paths.get(
+            System.getProperty("user.home"),
+            ".code-playground",
+            "recent-projects.properties",
+        ),
+    )
 
 private var lastLocalDirectory: String? = null
 

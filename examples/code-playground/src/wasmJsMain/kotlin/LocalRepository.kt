@@ -4,7 +4,7 @@ import io.github.dxkbroom.code.explorer.SourceProblem
 import io.github.dxkbroom.code.explorer.SourceResult
 import io.github.dxkbroom.code.explorer.SourceTree
 
-internal actual val localRepositoryPickerAvailable: Boolean = false
+internal actual val recentProjectStore: RecentProjectStore? = null
 
 internal actual suspend fun pickLocalRepositoryDirectory(): String? = null
 

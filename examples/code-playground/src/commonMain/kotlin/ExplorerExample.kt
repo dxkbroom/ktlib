@@ -8,8 +8,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
@@ -17,9 +19,11 @@ import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -44,7 +48,9 @@ import com.composables.icons.lucide.Github
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.RefreshCw
 import com.composables.icons.lucide.Search
+import com.composables.icons.lucide.X
 import io.github.dxkbroom.code.explorer.CodeExplorer
+import io.github.dxkbroom.code.explorer.FileState
 import io.github.dxkbroom.code.explorer.FolderState
 import io.github.dxkbroom.code.explorer.GitHubSourceTree
 import io.github.dxkbroom.code.explorer.MemorySourceTree
@@ -58,6 +64,7 @@ import io.github.dxkbroom.uikit.ActionRow
 import io.github.dxkbroom.uikit.IconButton
 import io.github.dxkbroom.uikit.LocalUIKitTheme
 import io.ktor.client.HttpClient
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -166,10 +173,24 @@ private val FixtureTree =
 @Composable
 fun rememberExplorerExample(): PlaygroundExample {
     val client = remember { createExplorerHttpClient() }
+    val history = remember { mutableStateOf<List<RecentProject>?>(null) }
+    LaunchedEffect(history) {
+        val store = recentProjectStore ?: return@LaunchedEffect
+        history.value = store.load()
+        var saved = history.value
+        snapshotFlow { history.value }
+            .filterNotNull()
+            .collect {
+                if (it != saved) {
+                    store.save(it)
+                    saved = it
+                }
+            }
+    }
     DisposableEffect(client) { onDispose { client.close() } }
     return remember(client) {
         PlaygroundExample("explorer", "Code explorer", Lucide.FolderTree) {
-            RepositoryExplorer(client)
+            RepositoryExplorer(client, history)
         }
     }
 }
@@ -183,10 +204,16 @@ private sealed interface ExplorerLoad {
 }
 
 @Composable
-private fun RepositoryExplorer(client: HttpClient) {
+private fun RepositoryExplorer(
+    client: HttpClient,
+    history: MutableState<List<RecentProject>?>,
+) {
+    val recent by history
     val colors = LocalUIKitTheme.current
     var target by remember { mutableStateOf<ExplorerTarget>(ExplorerTarget.Fixture) }
     var reload by remember { mutableStateOf(0) }
+    var pickerOpen by remember { mutableStateOf(false) }
+    val chooseRepository = { pickerOpen = true }
     val load =
         key(target, reload) {
             produceState<ExplorerLoad>(
@@ -227,6 +254,10 @@ private fun RepositoryExplorer(client: HttpClient) {
         RepositoryPicker(
             target,
             commit = (load as? ExplorerLoad.Ready)?.commit,
+            open = pickerOpen,
+            onOpenChange = { pickerOpen = it },
+            recent = recent,
+            onRemove = { path -> history.value = recent.orEmpty().filterNot { it.path == path } },
             onSelect = { next ->
                 if (next == target) reload++ else target = next
             },
@@ -246,10 +277,28 @@ private fun RepositoryExplorer(client: HttpClient) {
                         style = colors.typography.body.copy(color = colors.text),
                     )
                     ActionRow(Lucide.RefreshCw, "Retry repository", { reload++ })
+                    ActionRow(Lucide.FolderOpen, "Choose another repository", chooseRepository)
                 }
             is ExplorerLoad.Ready ->
                 key(current.source) {
                     val state = rememberCodeExplorerState(current.source)
+                    val local = target as? ExplorerTarget.Local
+                    var lastFile by remember { mutableStateOf<SourcePath?>(null) }
+                    LaunchedEffect(state, recent != null) {
+                        if (local == null || recent == null) return@LaunchedEffect
+                        val saved = recent.orEmpty().firstOrNull { it.path == local.path }
+                        val valid = saved?.availableFile(current.source)
+                        lastFile = valid
+                        history.value = recent.orEmpty().promote(RecentProject(local.path, valid))
+                        snapshotFlow { (state.fileState as? FileState.Ready)?.file?.path }
+                            .filterNotNull()
+                            .collect { path ->
+                                if (recent.orEmpty().any { it.path == local.path }) {
+                                    history.value =
+                                        recent.orEmpty().promote(RecentProject(local.path, path))
+                                }
+                            }
+                    }
                     val initialPath = target.initialPath
                     LaunchedEffect(state, initialPath) {
                         state.start()
@@ -261,7 +310,13 @@ private fun RepositoryExplorer(client: HttpClient) {
                             if (root is FolderState.Ready) state.open(initialPath)
                         }
                     }
-                    CodeExplorer(state, Modifier.weight(1f))
+                    CodeExplorer(
+                        state,
+                        Modifier.weight(1f),
+                        repositoryName = target.title,
+                        lastFile = lastFile,
+                        onChooseRepository = chooseRepository,
+                    )
                 }
         }
     }
@@ -271,11 +326,14 @@ private fun RepositoryExplorer(client: HttpClient) {
 private fun RepositoryPicker(
     target: ExplorerTarget,
     commit: SourceRevision?,
+    open: Boolean,
+    onOpenChange: (Boolean) -> Unit,
+    recent: List<RecentProject>?,
+    onRemove: (String) -> Unit,
     onSelect: (ExplorerTarget) -> Unit,
 ) {
     val colors = LocalUIKitTheme.current
     val scope = rememberCoroutineScope()
-    var open by remember { mutableStateOf(false) }
     var custom by remember { mutableStateOf(false) }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val menuWidth = minOf(360.dp, maxWidth - 16.dp).coerceAtLeast(160.dp)
@@ -309,18 +367,19 @@ private fun RepositoryPicker(
                 }
             }
             Box {
-                IconButton(Lucide.ChevronDown, "Choose repository", { open = !open })
+                IconButton(Lucide.ChevronDown, "Choose repository", { onOpenChange(!open) })
                 if (open) {
                     Popup(
                         alignment = Alignment.TopEnd,
                         onDismissRequest = {
-                            open = false
+                            onOpenChange(false)
                             custom = false
                         },
                         properties = PopupProperties(focusable = true),
                     ) {
                         Column(
                             Modifier.width(menuWidth)
+                                .heightIn(max = 440.dp)
                                 .background(
                                     colors.raised,
                                     RoundedCornerShape(colors.metrics.cornerRadius),
@@ -330,23 +389,55 @@ private fun RepositoryPicker(
                                     colors.border,
                                     RoundedCornerShape(colors.metrics.cornerRadius),
                                 )
-                                .padding(6.dp),
+                                .padding(6.dp)
+                                .verticalScroll(rememberScrollState()),
                         ) {
                             if (!custom) {
-                                ActionRow(
-                                    Lucide.FolderTree,
-                                    "Sample repository",
-                                    {
-                                        onSelect(ExplorerTarget.Fixture)
-                                        open = false
-                                    },
-                                )
-                                if (localRepositoryPickerAvailable) {
+                                if (recent != null) {
+                                    if (recent.isNotEmpty()) {
+                                        BasicText(
+                                            "Recent projects",
+                                            Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                            style =
+                                                colors.typography.small.copy(color = colors.muted),
+                                        )
+                                    }
+                                    recent.forEach { project ->
+                                        val local = ExplorerTarget.Local(project.path)
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            ActionRow(
+                                                Lucide.FolderOpen,
+                                                local.title,
+                                                {
+                                                    onSelect(local)
+                                                    onOpenChange(false)
+                                                },
+                                                modifier = Modifier.weight(1f),
+                                            )
+                                            IconButton(
+                                                Lucide.X,
+                                                "Remove ${local.title} from recent projects",
+                                                { onRemove(project.path) },
+                                            )
+                                        }
+                                        BasicText(
+                                            project.path,
+                                            Modifier.padding(
+                                                start = 48.dp,
+                                                end = 12.dp,
+                                                bottom = 6.dp,
+                                            ),
+                                            style =
+                                                colors.typography.small.copy(color = colors.muted),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
                                     ActionRow(
                                         Lucide.FolderOpen,
                                         "Open local repository…",
                                         {
-                                            open = false
+                                            onOpenChange(false)
                                             scope.launch {
                                                 val directory = pickLocalRepositoryDirectory()
                                                 if (directory != null) {
@@ -356,6 +447,14 @@ private fun RepositoryPicker(
                                         },
                                     )
                                 }
+                                ActionRow(
+                                    Lucide.FolderTree,
+                                    "Sample repository",
+                                    {
+                                        onSelect(ExplorerTarget.Fixture)
+                                        onOpenChange(false)
+                                    },
+                                )
                                 ExplorerPresets.forEach { preset ->
                                     ActionRow(
                                         Lucide.Github,
@@ -364,7 +463,7 @@ private fun RepositoryPicker(
                                         else preset.title,
                                         {
                                             onSelect(preset)
-                                            open = false
+                                            onOpenChange(false)
                                         },
                                     )
                                 }
@@ -377,7 +476,7 @@ private fun RepositoryPicker(
                                 CustomRepositoryForm(
                                     onOpen = { repository ->
                                         onSelect(repository)
-                                        open = false
+                                        onOpenChange(false)
                                         custom = false
                                     },
                                 )

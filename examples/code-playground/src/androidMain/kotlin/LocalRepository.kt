@@ -7,7 +7,7 @@ import io.github.dxkbroom.code.explorer.SourceTree
 import java.nio.file.InvalidPathException
 import java.nio.file.Paths
 
-internal actual val localRepositoryPickerAvailable: Boolean = false
+internal actual val recentProjectStore: RecentProjectStore? = null
 
 internal actual suspend fun pickLocalRepositoryDirectory(): String? = null
 

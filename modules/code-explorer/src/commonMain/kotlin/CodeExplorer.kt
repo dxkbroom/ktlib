@@ -7,9 +7,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.BasicText
@@ -31,6 +33,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.composables.icons.lucide.BookOpen
 import com.composables.icons.lucide.ChevronLeft
 import com.composables.icons.lucide.ChevronRight
 import com.composables.icons.lucide.FileCode
@@ -64,6 +67,9 @@ fun CodeExplorer(
 fun CodeExplorer(
     state: CodeExplorerState,
     modifier: Modifier = Modifier,
+    repositoryName: String? = null,
+    lastFile: SourcePath? = null,
+    onChooseRepository: (() -> Unit)? = null,
 ) {
     val colors = LocalUIKitTheme.current
     LaunchedEffect(state) { state.start() }
@@ -100,7 +106,16 @@ fun CodeExplorer(
                     )
                 }
                 when (val view = state.fileState) {
-                    FileState.Empty -> CenterLabel("Choose a file from Files.", Modifier.weight(1f))
+                    FileState.Empty ->
+                        RepositoryHome(
+                            state,
+                            repositoryName,
+                            lastFile,
+                            filesOpen,
+                            onBrowse = { filesOpen = true },
+                            onChooseRepository = onChooseRepository,
+                            modifier = Modifier.weight(1f),
+                        )
                     is FileState.Loading ->
                         CenterLabel("Loading ${view.path.name}…", Modifier.weight(1f))
                     is FileState.Failed -> {
@@ -114,6 +129,114 @@ fun CodeExplorer(
                         }
                     }
                     is FileState.Ready -> FileWindow(state, view, Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+internal fun rootShortcuts(
+    entries: List<SourceEntry>,
+    lastFile: SourcePath?,
+    treeVisible: Boolean,
+): List<SourceEntry> {
+    val readme =
+        entries.filterIsInstance<SourceEntry.File>().firstOrNull {
+            it.path.name.equals("README.md", ignoreCase = true)
+        }
+    val shortcuts = listOfNotNull(readme).filter { it.path != lastFile }
+    if (treeVisible) return shortcuts
+    val others = entries.filter {
+        it.path != lastFile &&
+            it != readme &&
+            it !is SourceEntry.Unsupported &&
+            !it.path.name.startsWith('.')
+    }
+    val files = others.filterIsInstance<SourceEntry.File>()
+    val folders = others.filterIsInstance<SourceEntry.Directory>()
+    val fileCount = maxOf(2 - shortcuts.size, 4 - shortcuts.size - folders.size)
+    return (shortcuts + files.take(fileCount) + folders).take(4)
+}
+
+@Composable
+private fun RepositoryHome(
+    state: CodeExplorerState,
+    name: String?,
+    lastFile: SourcePath?,
+    filesOpen: Boolean,
+    onBrowse: () -> Unit,
+    onChooseRepository: (() -> Unit)?,
+    modifier: Modifier,
+) {
+    val root = state.folder(SourcePath.Root)
+    val entries = (root as? FolderState.Ready)?.page?.entries.orEmpty()
+    val empty =
+        root is FolderState.Ready &&
+            entries.isEmpty() &&
+            root.page.next == null &&
+            root.cursor == null
+    val shortcuts =
+        remember(entries, lastFile, filesOpen) { rootShortcuts(entries, lastFile, filesOpen) }
+    Box(modifier.fillMaxWidth().padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
+        LazyColumn(
+            Modifier.widthIn(max = 360.dp).fillMaxWidth().fillMaxHeight(),
+            verticalArrangement = Arrangement.Center,
+        ) {
+            item {
+                val title =
+                    when {
+                        empty -> name?.let { "No files in $it" } ?: "No files"
+                        else -> name ?: "Files"
+                    }
+                Label(title, Modifier.padding(horizontal = 12.dp, vertical = 8.dp), strong = true)
+            }
+            when {
+                root is FolderState.Failed ->
+                    item {
+                        ActionRow(
+                            Lucide.RefreshCw,
+                            root.problem.description(),
+                            { state.retryFolder(SourcePath.Root) },
+                        )
+                    }
+                root !is FolderState.Ready ->
+                    item { Label("Loading files…", Modifier.padding(12.dp)) }
+                empty ->
+                    if (onChooseRepository != null)
+                        item {
+                            ActionRow(
+                                Lucide.FolderOpen,
+                                "Choose another repository",
+                                onChooseRepository,
+                            )
+                        }
+                else -> {
+                    if (lastFile != null)
+                        item {
+                            ActionRow(
+                                Lucide.BookOpen,
+                                "Continue reading ${lastFile.name}",
+                                { state.open(lastFile) },
+                            )
+                        }
+                    items(shortcuts, key = { it.path.value }) { entry ->
+                        val directory = entry is SourceEntry.Directory
+                        ActionRow(
+                            if (directory) Lucide.Folder else Lucide.FileCode,
+                            entry.path.name,
+                            {
+                                if (directory) {
+                                    if (state.folder(entry.path) == null)
+                                        state.toggleFolder(entry.path)
+                                    onBrowse()
+                                } else state.open(entry.path)
+                            },
+                        )
+                    }
+                    if (!filesOpen)
+                        item {
+                            ActionRow(Lucide.FolderTree, "Browse all files", onBrowse)
+                        }
                 }
             }
         }
