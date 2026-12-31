@@ -145,13 +145,16 @@ fun ActionBar(
     actions: List<Action>,
     modifier: Modifier = Modifier,
     overflowLabel: String = "More actions",
+    compact: Boolean = false,
 ) {
     require(overflowLabel.isNotBlank())
     var open by remember { mutableStateOf(false) }
     val colors = LocalUIKitTheme.current
+    val size = if (compact) 30.dp else colors.metrics.touchTarget
+    val button = Modifier.size(size)
+    val buttonStyle = IconButtonStyle { if (compact) iconSize(16.dp) }
     BoxWithConstraints(modifier) {
-        val layout =
-            arrangeActions(actions, (maxWidth.value / colors.metrics.touchTarget.value).toInt())
+        val layout = arrangeActions(actions, (maxWidth.value / size.value).toInt())
         LaunchedEffect(layout.overflow.isEmpty()) {
             if (layout.overflow.isEmpty()) open = false
         }
@@ -164,6 +167,8 @@ fun ActionBar(
                                 action.icon,
                                 action.label,
                                 action.onClick,
+                                modifier = button,
+                                style = buttonStyle,
                                 enabled = action.enabled,
                                 feedback = action.feedback,
                             )
@@ -171,6 +176,8 @@ fun ActionBar(
                             FeedbackIconButton(
                                 icon = action.icon,
                                 label = action.label,
+                                modifier = button,
+                                style = buttonStyle,
                                 enabled = action.enabled,
                                 state = action.state,
                                 action = action.action,
@@ -183,6 +190,8 @@ fun ActionBar(
                                 action.icon,
                                 action.checkedIcon,
                                 action.label,
+                                modifier = button,
+                                style = buttonStyle,
                                 enabled = action.enabled,
                             )
                     }
@@ -190,32 +199,73 @@ fun ActionBar(
             }
             if (layout.overflow.isNotEmpty()) {
                 Box {
-                    IconButton(Lucide.Ellipsis, overflowLabel, { open = true })
-                    if (open) {
-                        val gap = with(LocalDensity.current) { 4.dp.roundToPx() }
-                        val position = remember(gap) { ActionMenuPosition(gap) }
-                        Popup(
-                            popupPositionProvider = position,
-                            onDismissRequest = { open = false },
-                            properties = PopupProperties(focusable = true),
-                        ) {
-                            val shape = RoundedCornerShape(colors.metrics.cornerRadius + 4.dp)
-                            Column(
-                                Modifier.width(240.dp)
-                                    .heightIn(max = 360.dp)
-                                    .background(colors.raised, shape)
-                                    .border(1.dp, colors.border, shape)
-                                    .padding(6.dp)
-                                    .verticalScroll(rememberScrollState()),
-                            ) {
-                                layout.overflow.forEach { action ->
-                                    key(action.id) {
-                                        ActionMenuRow(action) { open = false }
-                                    }
-                                }
-                            }
-                        }
-                    }
+                    IconButton(
+                        Lucide.Ellipsis,
+                        overflowLabel,
+                        { open = true },
+                        modifier = button,
+                        style = buttonStyle,
+                    )
+                    if (open) ContextMenu(layout.overflow) { open = false }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun PanelHeader(
+    title: String,
+    actions: List<Action>,
+    modifier: Modifier = Modifier,
+    compact: Boolean = false,
+) {
+    val colors = LocalUIKitTheme.current
+    Row(
+        modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        BasicText(
+            title,
+            Modifier.weight(1f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            style =
+                colors.typography.body.copy(
+                    color = colors.text,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                ),
+        )
+        ActionBar(
+            actions,
+            Modifier.widthIn(max = if (compact) 150.dp else 192.dp),
+            compact = compact,
+        )
+    }
+}
+
+@Composable
+fun ContextMenu(actions: List<Action>, onDismiss: () -> Unit) {
+    val colors = LocalUIKitTheme.current
+    val gap = with(LocalDensity.current) { 4.dp.roundToPx() }
+    val position = remember(gap) { ActionMenuPosition(gap) }
+    Popup(
+        popupPositionProvider = position,
+        onDismissRequest = onDismiss,
+        properties = PopupProperties(focusable = true),
+    ) {
+        val shape = RoundedCornerShape(colors.metrics.cornerRadius + 4.dp)
+        Column(
+            Modifier.width(240.dp)
+                .heightIn(max = 360.dp)
+                .background(colors.raised, shape)
+                .border(1.dp, colors.border, shape)
+                .padding(6.dp)
+                .verticalScroll(rememberScrollState()),
+        ) {
+            actions.forEach { action ->
+                key(action.id) {
+                    ActionMenuRow(action, onDismiss)
                 }
             }
         }
