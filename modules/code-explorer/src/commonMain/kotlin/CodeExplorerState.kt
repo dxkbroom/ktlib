@@ -63,6 +63,22 @@ class CodeExplorerState(val source: SourceTree, private val scope: CoroutineScop
     private val folderEntries = mutableStateMapOf<SourcePath, FolderState>()
     private val folderJobs = mutableMapOf<SourcePath, Job>()
     private val windows = linkedMapOf<WindowKey, FileState.Ready>()
+    private var locateJob: Job? = null
+    var locating by mutableStateOf(false)
+        private set
+
+    var locateProblem by mutableStateOf<SourceProblem?>(null)
+        private set
+
+    val activePath: SourcePath?
+        get() =
+            when (val file = fileState) {
+                is FileState.Ready -> file.file.path
+                is FileState.Loading -> file.path
+                is FileState.Failed -> file.path
+                FileState.Empty -> null
+            }
+
     private var fileJob: Job? = null
     private var fileGeneration = 0L
     private var history by mutableStateOf<List<Long>>(emptyList())
@@ -75,26 +91,87 @@ class CodeExplorerState(val source: SourceTree, private val scope: CoroutineScop
         if (folderEntries[SourcePath.Root] == null) loadFolder(SourcePath.Root)
     }
 
+    private fun cancelLocate() {
+        locateJob?.cancel()
+        locating = false
+        locateProblem = null
+    }
+
+    fun collapseAll() {
+        cancelLocate()
+        descendants(SourcePath.Root).forEach(::collapse)
+    }
+
+    /**
+     * Only change directory pages. The active reader, byte window and navigation history survive.
+     */
+    fun locateOpenFile(onLocated: (SourcePath) -> Unit) {
+        cancelLocate()
+        val target = activePath ?: return
+        locating = true
+        locateJob = scope.launch {
+            val chain =
+                generateSequence(target) { it.parent }
+                    .takeWhile { it != SourcePath.Root }
+                    .toList()
+                    .asReversed()
+            val result = safeSource {
+                for (child in chain) {
+                    currentCoroutineContext().ensureActive()
+                    val path = checkNotNull(child.parent)
+                    val current = folderEntries[path] as? FolderState.Ready
+                    if (current?.page?.entries?.any { it.path == child } == true) continue
+                    if (path !in folderEntries && folderEntries.size >= MaximumOpenFolders)
+                        return@safeSource SourceResult.Unavailable(SourceProblem.TooLarge)
+                    val directory =
+                        when (val entry = source.stat(path)) {
+                            is SourceResult.Unavailable -> return@safeSource entry
+                            is SourceResult.Ok ->
+                                entry.value as? SourceEntry.Directory
+                                    ?: return@safeSource SourceResult.Unavailable(
+                                        SourceProblem.NotDirectory,
+                                    )
+                        }
+                    when (val located = source.locate(directory, child)) {
+                        is SourceResult.Unavailable -> return@safeSource located
+                        is SourceResult.Ok -> {
+                            currentCoroutineContext().ensureActive()
+                            collapse(path)
+                            folderEntries[path] =
+                                FolderState.Ready(
+                                    directory,
+                                    located.value.page,
+                                    located.value.cursor,
+                                )
+                        }
+                    }
+                }
+                SourceResult.Ok(target)
+            }
+            currentCoroutineContext().ensureActive()
+            locating = false
+            when (result) {
+                is SourceResult.Ok -> onLocated(result.value)
+                is SourceResult.Unavailable -> locateProblem = result.problem
+            }
+        }
+    }
+
     fun toggleFolder(path: SourcePath) {
+        cancelLocate()
         require(path != SourcePath.Root)
         if (folderEntries[path] != null) collapse(path)
         else if (folderEntries.size < MaximumOpenFolders) loadFolder(path)
     }
 
     fun refresh() {
+        cancelLocate()
         folderJobs.values.forEach { it.cancel() }
         folderJobs.clear()
         folderEntries.clear()
         windows.clear()
         start()
-        val path =
-            when (val current = fileState) {
-                is FileState.Ready -> current.file.path
-                is FileState.Loading -> current.path
-                is FileState.Failed -> current.path
-                FileState.Empty -> null
-            }
-        if (path != null) open(path)
+        activePath?.let(::open)
     }
 
     fun retryFolder(path: SourcePath) = loadFolder(path)
@@ -126,6 +203,7 @@ class CodeExplorerState(val source: SourceTree, private val scope: CoroutineScop
     }
 
     private fun loadFolder(path: SourcePath, cursor: DirectoryCursor? = null) {
+        cancelLocate()
         folderJobs.remove(path)?.cancel()
         descendants(path).forEach(::collapse)
         folderEntries[path] = FolderState.Loading
@@ -157,6 +235,7 @@ class CodeExplorerState(val source: SourceTree, private val scope: CoroutineScop
     }
 
     fun open(path: SourcePath) {
+        cancelLocate()
         history = emptyList()
         beginFile(path, 0)
     }

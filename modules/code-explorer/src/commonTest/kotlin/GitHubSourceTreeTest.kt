@@ -72,6 +72,14 @@ val GitHubSourceTreeTest by testSuite {
                 val directory = assertIs<SourceEntry.Directory>(root.entries.single())
                 val file =
                     assertIs<SourceEntry.File>(tree.list(directory).unwrap().entries.single())
+                assertEquals(
+                    "https://github.com/owner/repo/tree/$commitId/src",
+                    tree.permalink(directory),
+                )
+                assertEquals(
+                    "https://github.com/owner/repo/blob/$commitId/src/a%20b%23.kt",
+                    tree.permalink(file.copy(path = SourcePath.of("src/a b#.kt"))),
+                )
                 assertEquals(3, engine.requestHistory.size)
                 assertEquals(1_992_970L, file.sizeBytes)
                 val page = tree.read(file, ByteRange(1_000_000, 3)).unwrap()

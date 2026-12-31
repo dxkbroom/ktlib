@@ -27,7 +27,22 @@ private constructor(
     override suspend fun list(
         directory: SourceEntry.Directory,
         cursor: DirectoryCursor?,
-    ): SourceResult<DirectoryPage> = disk {
+    ): SourceResult<DirectoryPage> =
+        when (val result = listing(directory, cursor, null)) {
+            is SourceResult.Unavailable -> result
+            is SourceResult.Ok -> SourceResult.Ok(result.value.page)
+        }
+
+    override suspend fun locate(
+        directory: SourceEntry.Directory,
+        child: SourcePath,
+    ): SourceResult<LocatedPage> = listing(directory, null, child)
+
+    private suspend fun listing(
+        directory: SourceEntry.Directory,
+        cursor: DirectoryCursor?,
+        child: SourcePath?,
+    ): SourceResult<LocatedPage> = disk {
         val actual = entry(base, directory.path)
         if (actual !is SourceEntry.Directory)
             return@disk SourceResult.Unavailable(SourceProblem.NotDirectory)
@@ -52,7 +67,24 @@ private constructor(
         }
         if (entry(base, directory.path) != actual)
             return@disk SourceResult.Unavailable(SourceProblem.Changed)
-        directoryPage(actual, entries.sortedWith(sourceEntryOrder), cursor)
+        entries.sortWith(sourceEntryOrder)
+        val start =
+            if (child == null) cursor
+            else {
+                val index = entries.indexOfFirst { it.path == child }
+                if (index < 0) return@disk SourceResult.Unavailable(SourceProblem.Missing)
+                if (index < DirectoryPageSize) null
+                else
+                    DirectoryCursor(
+                        actual.id,
+                        actual.revision,
+                        index / DirectoryPageSize * DirectoryPageSize,
+                    )
+            }
+        when (val result = directoryPage(actual, entries, start)) {
+            is SourceResult.Unavailable -> result
+            is SourceResult.Ok -> SourceResult.Ok(LocatedPage(result.value, start))
+        }
     }
 
     override suspend fun read(file: SourceEntry.File, range: ByteRange): SourceResult<BytePage> =

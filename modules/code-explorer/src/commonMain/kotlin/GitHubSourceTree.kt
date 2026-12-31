@@ -56,6 +56,12 @@ private constructor(
     tree: SourceRevision,
     private val verification: RangeVerification,
 ) : SourceTree {
+    fun permalink(entry: SourceEntry): String {
+        val type = if (entry is SourceEntry.Directory) "tree" else "blob"
+        val path = entry.path.value.split('/').joinToString("/") { it.encodeURLPathPart() }
+        return "https://github.com/$owner/$repository/$type/${commit.value}/$path"
+    }
+
     private val apiBase = "https://api.github.com/repos/$owner/$repository"
     private val rawBase = "https://raw.githubusercontent.com/$owner/$repository/${commit.value}"
     private val directoryLock = Mutex()

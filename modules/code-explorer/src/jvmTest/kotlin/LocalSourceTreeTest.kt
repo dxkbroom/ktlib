@@ -7,6 +7,20 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 
 val LocalSourceTreeTest by testSuite {
+    test("locate resolves a later page with a valid back cursor") {
+        val root = Files.createTempDirectory("code-locate")
+        try {
+            repeat(129) { Files.createFile(root.resolve("file$it")) }
+            Files.createFile(root.resolve("z"))
+            val tree = LocalSourceTree.open(root).unwrap()
+            val result = tree.locate(tree.root, SourcePath.of("z")).unwrap()
+            assertEquals(128, result.cursor?.offset)
+            assertEquals(result.page, tree.list(tree.root, result.cursor).unwrap())
+        } finally {
+            root.toFile().deleteRecursively()
+        }
+    }
+
     test("filesystem reads from an arbitrary byte offset without loading the whole file") {
         val root = Files.createTempDirectory("code-explorer")
         try {
