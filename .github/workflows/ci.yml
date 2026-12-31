@@ -71,7 +71,7 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             ${{ runner.temp }}/ktlib-pr-cargo
-          key: ktlib-pr-rust-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('mise.toml', 'modules/satteri/rust/Cargo.lock', 'smoke-consumer/rust-plugin/rust/Cargo.lock') }}-v2
+          key: ktlib-pr-rust-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('mise.toml', 'modules/satteri/rust/Cargo.lock', 'modules/lumis/rust/Cargo.lock', 'smoke-consumer/rust-plugin/rust/Cargo.lock') }}-v2
       - name: Prepare Android host checks
         run: scripts/ci/setup-android.sh
       - name: Real affected lint and host tests

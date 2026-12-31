@@ -48,6 +48,7 @@ rootProject.name = "ktlib"
 
 include(
     ":modules:uikit",
+    ":modules:lumis",
     ":modules:satteri",
     ":modules:satteri-compose",
     ":examples:satteri-playground",
