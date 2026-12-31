@@ -11,6 +11,10 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -18,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -108,7 +113,7 @@ private fun ReviewSurface(
     val scroll = rememberLazyListState()
     val files = (state.files as? ReviewLoad.Ready)?.value.orEmpty()
     var filesOpen by rememberSaveable { mutableStateOf(false) }
-    var search by rememberSaveable { mutableStateOf("") }
+    val search = rememberTextFieldState()
     var jump by remember { mutableStateOf<DiffFileId?>(null) }
     var active by remember { mutableStateOf<DiffFileId?>(null) }
     val collapsed = remember { mutableStateMapOf<String, Boolean>() }
@@ -147,7 +152,6 @@ private fun ReviewSurface(
                         state,
                         active,
                         search,
-                        { search = it },
                         collapsed,
                         { jump = it },
                         Modifier.weight(1f),
@@ -237,7 +241,6 @@ private fun ReviewSurface(
                         state,
                         active,
                         search,
-                        { search = it },
                         collapsed,
                         {
                             jump = it
@@ -815,29 +818,40 @@ private fun FilesTree(
     files: List<DiffFileSummary>,
     state: DiffReviewState,
     active: DiffFileId?,
-    search: String,
-    onSearch: (String) -> Unit,
+    search: TextFieldState,
     collapsed: MutableMap<String, Boolean>,
     onFile: (DiffFileId) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val tokens = LocalUIKitTheme.current
-    val rows = reviewTree(files, search, collapsed.keys.filter { collapsed[it] == true }.toSet())
+    val rows =
+        reviewTree(
+            files,
+            search.text.toString(),
+            collapsed.keys.filter { collapsed[it] == true }.toSet(),
+        )
     Column(modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
         BasicTextField(
-            search,
-            onValueChange = onSearch,
-            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-            singleLine = true,
+            state = search,
+            inputTransformation =
+                InputTransformation {
+                    if (length > 4096) revertAllChanges()
+                },
+            modifier =
+                Modifier.fillMaxWidth().padding(vertical = 8.dp).semantics {
+                    contentDescription = "Find changed files"
+                },
+            lineLimits = TextFieldLineLimits.SingleLine,
             textStyle = tokens.typography.body.copy(color = tokens.text),
-            decorationBox = { inner ->
+            cursorBrush = SolidColor(tokens.focus),
+            decorator = { inner ->
                 Box(
                     Modifier.fillMaxWidth()
                         .background(tokens.surface, RoundedCornerShape(8.dp))
                         .border(1.dp, tokens.border, RoundedCornerShape(8.dp))
                         .padding(10.dp),
                 ) {
-                    if (search.isEmpty())
+                    if (search.text.isEmpty())
                         BasicText(
                             "Find changed files",
                             style = tokens.typography.body.copy(color = tokens.muted),
