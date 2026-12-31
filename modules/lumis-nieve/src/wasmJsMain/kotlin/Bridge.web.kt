@@ -18,15 +18,19 @@ internal actual suspend fun request(operation: String, language: String, source:
 private fun initialize(parser: String, query: String): Promise<JsAny> =
     js(
         """(
-      async function() {
-        const runtime = await import("web-tree-sitter");
-        await runtime.Parser.init();
-        const bytes = Uint8Array.from(atob(parser), (c) => c.charCodeAt(0));
-        const grammar = await runtime.Language.load(bytes);
-        const p = new runtime.Parser();
-        p.setLanguage(grammar);
-        const q = new runtime.Query(grammar, new TextDecoder().decode(Uint8Array.from(atob(query), (c) => c.charCodeAt(0))));
-        return { parser: p, query: q };
+      function() {
+        return import("web-tree-sitter").then(function(runtime) {
+          return runtime.Parser.init().then(function() {
+            var bytes = Uint8Array.from(atob(parser), function(c) { return c.charCodeAt(0); });
+            return runtime.Language.load(bytes).then(function(grammar) {
+              var p = new runtime.Parser();
+              p.setLanguage(grammar);
+              var queryBytes = Uint8Array.from(atob(query), function(c) { return c.charCodeAt(0); });
+              var q = new runtime.Query(grammar, new TextDecoder().decode(queryBytes));
+              return { parser: p, query: q };
+            });
+          });
+        });
       }
     )()""",
     )
@@ -36,9 +40,9 @@ private fun captures(engine: JsAny, source: String): JsString =
     js(
         """(
       function() {
-        const tree = engine.parser.parse(source);
+        var tree = engine.parser.parse(source);
         try {
-          const spans = engine.query.captures(tree.rootNode).map((capture) => [capture.node.startIndex, capture.node.endIndex, capture.name]);
+          var spans = engine.query.captures(tree.rootNode).map(function(capture) { return [capture.node.startIndex, capture.node.endIndex, capture.name]; });
           return JSON.stringify({ captures: true, value: spans });
         } finally { tree.delete(); }
       }
