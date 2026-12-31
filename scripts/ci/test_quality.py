@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from quality import APP, COMPOSE, CORE, PLAY, PROJECTS, project_tasks, scope
+from quality import APP, COMPOSE, CORE, PLAY, PROJECTS, SATTERI_CODE, project_tasks, scope
 
 
 class AffectedQualityTest(unittest.TestCase):
@@ -14,7 +14,7 @@ class AffectedQualityTest(unittest.TestCase):
 
     def test_core_production_change_includes_dependent_android_and_host_checks(self):
         projects, android, rust, _, tooling = scope(["modules/satteri/src/commonMain/kotlin/Node.kt"])
-        self.assertEqual(projects, {CORE, COMPOSE, PLAY, APP})
+        self.assertEqual(projects, {CORE, COMPOSE, SATTERI_CODE, PLAY, APP})
         self.assertFalse(rust)
         lint = project_tasks(projects, android, tooling, True, False)
         self.assertIn(f"{CORE}:detektMainJvm", lint)
@@ -29,7 +29,7 @@ class AffectedQualityTest(unittest.TestCase):
     def test_rust_changes_include_bridge_and_dependent_host_checks(self):
         projects, android, rust, _, _ = scope(["modules/satteri/rust/src/lib.rs"])
         self.assertTrue(rust)
-        self.assertEqual(projects, {CORE, COMPOSE, PLAY, APP})
+        self.assertEqual(projects, {CORE, COMPOSE, SATTERI_CODE, PLAY, APP})
         self.assertEqual(android, projects)
 
     def test_shared_gradle_config_conservatively_checks_all(self):
