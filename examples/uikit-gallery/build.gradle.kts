@@ -42,6 +42,7 @@ kotlin {
             implementation(libs.compose.mp.ui)
             implementation(libs.icons.lucide)
             implementation(libs.coroutines.core)
+            implementation(libs.serialization.json)
         }
         commonTest.dependencies {
             implementation(kotlin("test"))
