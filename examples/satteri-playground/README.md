@@ -8,7 +8,10 @@ live Markdown document.
 The playground opens in Preview. Use the view menu for the Markdown editor,
 MDAST and HAST inspectors, or a split view on larger screens. Outline jumps
 to headings. Options lets you toggle plugins and custom renderers, check parse
-status, or reset the document.
+status, or reset the document. Switch light/dark appearance or follow the system
+from the Satteri/GitHub menu; the shared UIKit theme transition preserves the
+current document and editor state. Literal fenced code has an accessible copy
+action with UIKit's operation feedback.
 
 ## GitHub reader
 

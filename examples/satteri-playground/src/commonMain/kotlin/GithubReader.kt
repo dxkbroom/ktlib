@@ -17,7 +17,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -47,6 +46,10 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.github.dxkbroom.uikit.Appearance
+import io.github.dxkbroom.uikit.IconButton
+import io.github.dxkbroom.uikit.ThemeMode
+import io.github.dxkbroom.uikit.ToggleRow
 import kotlinx.coroutines.launch
 
 /** Navigation is a single menu, including current-document actions only when pertinent. */
@@ -56,6 +59,9 @@ internal fun PlaygroundNavigation(
     controller: GithubReaderController,
     onSample: () -> Unit,
     onReader: () -> Unit,
+    appearance: Appearance,
+    mode: ThemeMode,
+    onAppearanceChange: (ThemeMode) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
     var rename by remember { mutableStateOf<ReaderDocument?>(null) }
@@ -113,22 +119,12 @@ internal fun PlaygroundNavigation(
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    DropdownMenuItem(
-                        text = {
-                            Text(
-                                if (document.bookmarked) "Remove bookmark" else "Bookmark document",
-                            )
-                        },
-                        leadingIcon = {
-                            ActionIcon(
-                                if (document.bookmarked) PlaygroundIcon.Bookmarked
-                                else PlaygroundIcon.Bookmark,
-                            )
-                        },
-                        onClick = {
-                            expanded = false
-                            controller.bookmark(!document.bookmarked, document.source)
-                        },
+                    ToggleRow(
+                        checked = document.bookmarked,
+                        onCheckedChange = { controller.bookmark(it, document.source) },
+                        icon = PlaygroundIcon.Bookmark.vector,
+                        checkedIcon = PlaygroundIcon.Bookmarked.vector,
+                        label = "Bookmark document",
                     )
                     DropdownMenuItem(
                         text = { Text("Rename document") },
@@ -160,7 +156,9 @@ internal fun PlaygroundNavigation(
                     )
                     DropdownMenuItem(
                         text = { Text("Revert local edits") },
-                        leadingIcon = { ActionIcon(PlaygroundIcon.Undo) },
+                        leadingIcon = {
+                            ActionIcon(PlaygroundIcon.Undo, enabled = document.draft != null)
+                        },
                         enabled = document.draft != null,
                         onClick = {
                             expanded = false
@@ -176,6 +174,34 @@ internal fun PlaygroundNavigation(
                         },
                     )
                 }
+            }
+            HorizontalDivider()
+            DropdownMenuItem(
+                text = {
+                    Text(if (appearance == Appearance.Dark) "Switch to light" else "Switch to dark")
+                },
+                leadingIcon = {
+                    ActionIcon(
+                        if (appearance == Appearance.Dark) PlaygroundIcon.ThemeLight
+                        else PlaygroundIcon.ThemeDark,
+                    )
+                },
+                onClick = {
+                    expanded = false
+                    onAppearanceChange(
+                        if (appearance == Appearance.Dark) ThemeMode.Light else ThemeMode.Dark,
+                    )
+                },
+            )
+            if (mode != ThemeMode.System) {
+                DropdownMenuItem(
+                    text = { Text("Follow system appearance") },
+                    leadingIcon = { ActionIcon(PlaygroundIcon.ThemeSystem) },
+                    onClick = {
+                        expanded = false
+                        onAppearanceChange(ThemeMode.System)
+                    },
+                )
             }
         }
     }
@@ -509,6 +535,6 @@ private fun TooltipAction(icon: PlaygroundIcon, label: String, action: () -> Uni
         tooltip = { PlainTooltip { Text(label) } },
         state = rememberTooltipState(),
     ) {
-        IconButton(onClick = action) { ActionIcon(icon, description = label) }
+        IconButton(icon = icon.vector, label = label, onClick = action)
     }
 }

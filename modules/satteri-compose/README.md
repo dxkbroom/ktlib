@@ -85,10 +85,11 @@ The built-in link policy is not a sandbox for custom Kotlin renderers.
 `SatteriMarkdownStyle` supplies six heading text styles, body/small/label styles,
 link and panel colors, inline-code background, spacing, table column minimum,
 and text selection. Start from `SatteriMarkdownDefaults.style()` inside your
-Material3 theme, then copy the desired tokens. Wide tables have their own
-horizontal scroll; text remains selectable by default. Code fences remain
-literal by default, with `block<MdCode>` the extension point for syntax highlighting,
-file labels or copy actions. No bundled highlighter or editor is required.
+Material3 theme or a [UIKit theme](../uikit/README.md), then copy the desired
+tokens. Wide tables have their own horizontal scroll; text remains selectable
+by default. Code fences remain literal by default, with a language label and
+shared UIKit copy feedback. Use `block<MdCode>` to supply your own syntax
+highlighter or fence presentation. No bundled highlighter or editor is required.
 
 ## Headings, navigation and Obsidian callouts
 
@@ -174,9 +175,8 @@ The optional `onNavigate` callback on the header and renderer receives a
 in-document fragment). Programmatic `navigation.navigateTo(id)` does not emit
 that callback, so a navigation controller can restore history without pushing
 a duplicate history entry. Heading depth and progress are exposed through
-accessibility semantics. Callouts use a compact Material icon for each type
-and retain their accessible title and folding state. The icon paths are
-adapted from Google Material Icons under the included Apache-2.0 license.
+accessibility semantics. Callouts use a compact Lucide icon for each type
+and retain their accessible title and folding state.
 
 ## Interactive AST inspection
 

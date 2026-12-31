@@ -17,9 +17,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -35,10 +38,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.BaselineShift
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.em
+import com.composables.icons.lucide.Copy
+import com.composables.icons.lucide.Lucide
 import io.github.dxkbroom.satteri.MdBlock
 import io.github.dxkbroom.satteri.MdBlockQuote
 import io.github.dxkbroom.satteri.MdBreak
@@ -82,6 +88,8 @@ import io.github.dxkbroom.satteri.MdToml
 import io.github.dxkbroom.satteri.MdYaml
 import io.github.dxkbroom.satteri.Satteri
 import io.github.dxkbroom.satteri.isSafeLink
+import io.github.dxkbroom.uikit.FeedbackIconButton
+import io.github.dxkbroom.uikit.plainTextClipEntry
 
 /**
  * Displays an already parsed and transformed MDAST document as native Compose UI.
@@ -282,7 +290,7 @@ private class MarkdownRenderer(
                 }
             }
             is MdTable -> MarkdownTable(block, onLinkClick)
-            is MdCode -> LiteralBlock(block.value)
+            is MdCode -> CodeFence(block)
             is MdRawHtml -> LiteralBlock(block.value)
             is MdThematicBreak -> HorizontalDivider()
             is MdYaml -> LabeledBlock("YAML metadata") { LiteralBlock(block.value) }
@@ -428,6 +436,52 @@ private class MarkdownRenderer(
                         onLinkClick,
                     )
                 }
+            }
+        }
+    }
+
+    @Composable
+    private fun CodeFence(block: MdCode) {
+        Surface(
+            color = style.panelColor,
+            contentColor = style.panelContentColor,
+            shape = MaterialTheme.shapes.small,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(Modifier.fillMaxWidth()) {
+                Row(
+                    Modifier.fillMaxWidth().padding(start = style.panelPadding),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        block.language?.takeIf { it.isNotBlank() } ?: "Code",
+                        modifier = Modifier.weight(1f),
+                        style = style.label,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    key(block.value) {
+                        WithUIKitControls {
+                            val clipboard = LocalClipboard.current
+                            FeedbackIconButton(
+                                icon = Lucide.Copy,
+                                label = "Copy code",
+                            ) {
+                                clipboard.setClipEntry(plainTextClipEntry(block.value))
+                            }
+                        }
+                    }
+                }
+                Text(
+                    block.value,
+                    modifier =
+                        Modifier.padding(
+                            start = style.panelPadding,
+                            end = style.panelPadding,
+                            bottom = style.panelPadding,
+                        ),
+                    style = style.smallBody.copy(fontFamily = FontFamily.Monospace),
+                )
             }
         }
     }
