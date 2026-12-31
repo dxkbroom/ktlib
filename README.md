@@ -7,6 +7,7 @@ Kotlin Multiplatform libraries under the Maven group `io.github.dxkbroom`. Licen
 | Library | Use it to |
 | --- | --- |
 | [Lumis](modules/lumis/README.md) | Highlight source code using native Tree-sitter tokens and separate syntax themes. |
+| [Lumis Nieve](modules/lumis-nieve/README.md) | Opt in to the official Nieve grammar on native and web runtimes. |
 | [UIKit](modules/uikit/README.md) | Build native Compose UI with semantic themes, typed styles, adaptive navigation and animated action feedback. |
 | [Satteri](modules/satteri/README.md) | Parse Markdown with Sätteri, transform typed Markdown and HTML trees with Kotlin plugins, and produce safe HTML. |
 | [Satteri Compose](modules/satteri-compose/README.md) | Render Markdown or a transformed tree with native Compose components. |
