@@ -51,7 +51,13 @@ import io.github.dxkbroom.lumis.SyntaxTheme
 import io.github.dxkbroom.uikit.FeedbackIconButton
 import io.github.dxkbroom.uikit.IconButton
 import io.github.dxkbroom.uikit.LocalUIKitTheme
+import io.github.dxkbroom.uikit.TreeItem
+import io.github.dxkbroom.uikit.TreeModel
+import io.github.dxkbroom.uikit.TreeRow as FileTreeRow
+import io.github.dxkbroom.uikit.TreeSelectionMode
+import io.github.dxkbroom.uikit.TreeView
 import io.github.dxkbroom.uikit.plainTextClipEntry
+import io.github.dxkbroom.uikit.rememberTreeState
 
 /** Continuous multi-file review, with a docked changed-file tree on wide screens. */
 @Composable
@@ -116,7 +122,7 @@ private fun ReviewSurface(
     val search = rememberTextFieldState()
     var jump by remember { mutableStateOf<DiffFileId?>(null) }
     var active by remember { mutableStateOf<DiffFileId?>(null) }
-    val collapsed = remember { mutableStateMapOf<String, Boolean>() }
+    val collapsed = remember(state) { mutableStateMapOf<String, Boolean>() }
 
     BoxWithConstraints(modifier.fillMaxSize().background(tokens.surface)) {
         val mobile = maxWidth < tokens.metrics.panelBreakpoint
@@ -153,6 +159,7 @@ private fun ReviewSurface(
                         active,
                         search,
                         collapsed,
+                        !mobile,
                         { jump = it },
                         Modifier.weight(1f),
                     )
@@ -242,6 +249,7 @@ private fun ReviewSurface(
                         active,
                         search,
                         collapsed,
+                        !mobile,
                         {
                             jump = it
                             filesOpen = false
@@ -820,16 +828,38 @@ private fun FilesTree(
     active: DiffFileId?,
     search: TextFieldState,
     collapsed: MutableMap<String, Boolean>,
+    compact: Boolean,
     onFile: (DiffFileId) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val tokens = LocalUIKitTheme.current
-    val rows =
-        reviewTree(
-            files,
-            search.text.toString(),
-            collapsed.keys.filter { collapsed[it] == true }.toSet(),
-        )
+    val query = search.text.toString()
+    val filtered = remember(query) { mutableStateMapOf<String, Boolean>() }
+    val folders = if (query.isBlank()) collapsed else filtered
+    val tree = rememberTreeState(TreeSelectionMode.None)
+    val model =
+        remember(files, query, folders.toMap()) {
+            val rows =
+                reviewTree(
+                    files,
+                    query,
+                    collapsed.filterValues { it }.keys,
+                    filtered.filterValues { it }.keys,
+                )
+            TreeModel(
+                rows.map { row ->
+                    TreeItem(
+                        row.key,
+                        row,
+                        row.label,
+                        row.depth,
+                        expanded = (row as? TreeRow.Directory)?.let { !it.collapsed },
+                    )
+                },
+            ) { row ->
+                if (row is TreeRow.Directory) folders[row.path] = !row.collapsed
+            }
+        }
     Column(modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
         BasicTextField(
             state = search,
@@ -860,85 +890,46 @@ private fun FilesTree(
                 }
             },
         )
-        LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
-            items(rows.size, key = { index -> rows[index].key }) { index ->
-                when (val row = rows[index]) {
-                    is TreeRow.Directory -> {
-                        Row(
-                            Modifier.fillMaxWidth()
-                                .heightIn(min = 40.dp)
-                                .clickable(
-                                    role = Role.Button,
-                                    onClickLabel = "Toggle folder ${row.label}",
-                                ) {
-                                    collapsed[row.path] = !(collapsed[row.path] ?: false)
-                                }
-                                .padding(start = (row.depth * 12).dp, end = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Image(
-                                if (row.collapsed) Lucide.ChevronRight else Lucide.ChevronDown,
-                                null,
-                                Modifier.size(14.dp),
-                                colorFilter = ColorFilter.tint(tokens.muted),
-                            )
-                            Image(
-                                Lucide.Folder,
-                                null,
-                                Modifier.size(16.dp),
-                                colorFilter = ColorFilter.tint(tokens.muted),
-                            )
-                            BasicText(
-                                row.label,
-                                Modifier.weight(1f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                style = tokens.typography.small.copy(color = tokens.text),
-                            )
+        TreeView(
+            model,
+            Modifier.fillMaxWidth().weight(1f),
+            tree,
+            compact,
+            onActivate = { row ->
+                if (row is TreeRow.File) onFile(row.file.id)
+            },
+        ) { row ->
+            when (row) {
+                is TreeRow.Directory ->
+                    FileTreeRow(if (expanded) Lucide.FolderOpen else Lucide.Folder, row.label)
+                is TreeRow.File -> {
+                    val file =
+                        (state.file(row.file.id) as? ReviewLoad.Ready)?.value?.document?.summary
+                            ?: row.file
+                    val (indicator, tint) =
+                        when (file.change) {
+                            is FileChange.Added -> "+" to tokens.success
+                            is FileChange.Deleted -> "−" to tokens.danger
+                            is FileChange.Renamed -> "→" to tokens.focus
+                            is FileChange.Modified -> "●" to tokens.warning
                         }
-                    }
-                    is TreeRow.File -> {
-                        val file =
-                            (state.file(row.file.id) as? ReviewLoad.Ready)?.value?.document?.summary
-                                ?: row.file
-                        val indicator =
-                            when (file.change) {
-                                is FileChange.Added -> "+" to tokens.success
-                                is FileChange.Deleted -> "−" to tokens.danger
-                                is FileChange.Renamed -> "→" to tokens.focus
-                                is FileChange.Modified -> "●" to tokens.warning
-                            }
-                        Row(
-                            Modifier.fillMaxWidth()
-                                .heightIn(min = 44.dp)
-                                .background(
-                                    if (row.file.id == active) tokens.selection
-                                    else tokens.surface.copy(alpha = 0f),
-                                    RoundedCornerShape(6.dp),
-                                )
-                                .clickable(
-                                    role = Role.Button,
-                                    onClickLabel = file.change.displayPath,
-                                ) {
-                                    onFile(file.id)
-                                }
-                                .padding(start = (row.depth * 12 + 20).dp, end = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            BasicText(
-                                indicator.first,
-                                style = tokens.typography.code.copy(color = indicator.second),
-                            )
-                            BasicText(
-                                row.label,
-                                Modifier.weight(1f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                style = tokens.typography.small.copy(color = tokens.text),
-                            )
-                        }
+                    FileTreeRow(
+                        Lucide.FileCode,
+                        row.label,
+                        active = file.id == active,
+                        modifier =
+                            Modifier.semantics {
+                                contentDescription = file.change.displayPath
+                                selected = file.id == active
+                            },
+                    ) {
+                        BasicText(
+                            indicator,
+                            Modifier.clearAndSetSemantics {
+                                contentDescription = changeLabel(file.change)
+                            },
+                            style = tokens.typography.code.copy(color = tint),
+                        )
                     }
                 }
             }
@@ -978,6 +969,7 @@ internal fun reviewTree(
     files: List<DiffFileSummary>,
     query: String,
     collapsed: Set<String>,
+    searchCollapsed: Set<String> = emptySet(),
 ): List<TreeRow> {
     val root = DirectoryNode()
     val filtered = files.filter { file ->
@@ -997,7 +989,7 @@ internal fun reviewTree(
         fun visit(node: DirectoryNode, path: String, depth: Int) {
             for ((name, directory) in node.directories) {
                 val directoryPath = if (path.isEmpty()) name else "$path/$name"
-                val closed = query.isBlank() && directoryPath in collapsed
+                val closed = directoryPath in (if (query.isBlank()) collapsed else searchCollapsed)
                 add(TreeRow.Directory(directoryPath, name, depth, closed))
                 if (!closed) visit(directory, directoryPath, depth + 1)
             }

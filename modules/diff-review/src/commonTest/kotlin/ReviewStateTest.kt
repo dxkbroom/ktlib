@@ -98,6 +98,7 @@ val ReviewStateTest by testSuite {
         assertTrue(assertIs<TreeRow.Directory>(collapsed.single()).collapsed)
         val found = reviewTree(files, "old/b", setOf("src"))
         assertEquals(2, found.size)
+        assertEquals(1, reviewTree(files, "old/b", emptySet(), setOf("src")).size)
         assertEquals(DiffFileId("two"), assertIs<TreeRow.File>(found.last()).file.id)
     }
 }
