@@ -3,7 +3,8 @@
 A dedicated example of the read-only Code Compose library, not a code editor.
 The example uses real Lumis syntax tokens, UIKit navigation and animated theme
 changes. Try the code surfaces, four decoration placements, virtual 50,000-line
-source and the official light/dark syntax themes.
+source and the official light/dark syntax themes. The desktop Code explorer can
+also open a local directory through its repository menu.
 
 - Desktop: `./gradlew :examples:code-playground:run`
 - Web: `./gradlew :examples:code-playground:wasmJsBrowserDevelopmentRun`

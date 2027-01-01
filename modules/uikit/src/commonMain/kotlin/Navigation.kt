@@ -3,14 +3,14 @@
 package io.github.dxkbroom.uikit
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
@@ -253,8 +253,11 @@ internal class ActionMenuPosition(private val gap: Int) : PopupPositionProvider 
 private val RowBackground = stylePropertyOf("uikit.navigationRow.background") { Color.Transparent }
 private val RowBorder = stylePropertyOf("uikit.navigationRow.border") { Color.Transparent }
 
+/** Transparent anchors retain the target hue so state fades do not pass through black. */
 private val RowStyle = CommonStyle {
     val colors = LocalUIKitTheme.currentValue
+    RowBackground.provide(colors.hover.copy(alpha = 0f))
+    RowBorder.provide(colors.focus.copy(alpha = 0f))
     animate {
         selected { RowBackground.provide(colors.selection) }
         checked { RowBackground.provide(colors.selection) }
@@ -274,14 +277,17 @@ fun NavigationRow(
     onClick: () -> Unit,
 ) {
     require(label.isNotBlank())
-    StyledRow(icon, label, selected, enabled, modifier) { interaction ->
+    StyledRow(icon, label, selected, enabled, modifier) { interaction, focus ->
         Modifier.selectable(
             selected = selected,
             interactionSource = interaction,
             indication = null,
             enabled = enabled,
             role = Role.Tab,
-            onClick = onClick,
+            onClick = {
+                focus.clearOnPointerActivation()
+                onClick()
+            },
         )
     }
 }
@@ -305,14 +311,17 @@ fun ToggleRow(
         enabled = enabled,
         modifier = modifier,
         checked = checked,
-    ) { interaction ->
+    ) { interaction, focus ->
         Modifier.toggleable(
             value = checked,
             interactionSource = interaction,
             indication = null,
             enabled = enabled,
             role = Role.Checkbox,
-            onValueChange = onCheckedChange,
+            onValueChange = {
+                focus.clearOnPointerActivation()
+                onCheckedChange(it)
+            },
         )
     }
 }
@@ -335,13 +344,16 @@ fun ActionRow(
         enabled = enabled,
         modifier = modifier,
         feedback = feedback,
-    ) { interaction ->
+    ) { interaction, focus ->
         Modifier.clickable(
             interactionSource = interaction,
             indication = null,
             enabled = enabled && feedback?.busy != true,
             role = Role.Button,
-            onClick = onClick,
+            onClick = {
+                focus.clearOnPointerActivation()
+                onClick()
+            },
         )
     }
 }
@@ -389,7 +401,7 @@ private fun StyledRow(
     modifier: Modifier = Modifier,
     checked: Boolean? = null,
     feedback: ActionFeedbackState? = null,
-    interactionModifier: (MutableInteractionSource) -> Modifier,
+    interactionModifier: (MutableInteractionSource, ActionFocus) -> Modifier,
 ) {
     val colors = LocalUIKitTheme.current
     val interaction = remember { MutableInteractionSource() }
@@ -399,6 +411,7 @@ private fun StyledRow(
             it.isSelected = selected
             if (checked != null) it.isChecked = checked
         }
+    val focus = rememberActionFocus(enabled && feedback?.busy != true)
     val resolver = remember(state) { StyleResolver(RowStyle, state) }
     Row(
         modifier
@@ -427,7 +440,8 @@ private fun StyledRow(
                     else -> Unit
                 }
             }
-            .then(interactionModifier(interaction))
+            .then(focus.modifier)
+            .then(interactionModifier(interaction, focus))
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -452,7 +466,8 @@ private fun StyledRow(
 /**
  * A controlled adaptive shell, not a router. Main content stays composed when the window crosses
  * the breakpoint. A full-size focusable popup provides the modal mobile drawer while desktop layout
- * smoothly releases the sidebar's width as it collapses.
+ * smoothly releases the sidebar's width as it collapses. The backdrop omits press feedback to avoid
+ * darkening the full screen on dismissal.
  */
 @Composable
 fun AdaptiveSidebar(
@@ -559,15 +574,20 @@ fun AdaptiveSidebar(
                                 paneTitle = navigationLabel
                             },
                     ) {
+                        val backdropAlpha by
+                            transition.animateFloat(
+                                transitionSpec = { tween(duration) },
+                                label = "Sidebar backdrop",
+                            ) { state ->
+                                if (state == EnterExitState.Visible) 0.38f else 0f
+                            }
                         Box(
                             Modifier.fillMaxSize()
-                                .animateEnterExit(
-                                    enter = fadeIn(tween(duration)),
-                                    exit = fadeOut(tween(duration)),
-                                )
-                                .background(Color.Black.copy(alpha = 0.38f))
+                                .background(Color.Black.copy(alpha = backdropAlpha))
                                 .semantics { contentDescription = dismissLabel }
                                 .clickable(
+                                    interactionSource = null,
+                                    indication = null,
                                     onClickLabel = dismissLabel,
                                     role = Role.Button,
                                     onClick = requestDismiss,

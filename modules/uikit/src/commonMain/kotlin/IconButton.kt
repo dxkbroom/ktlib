@@ -81,10 +81,13 @@ private fun IconButtonStyle.toCommonStyle(): CommonStyle = CommonStyle {
     with(this@toCommonStyle) { scope.applyStyle() }
 }
 
+/** Transparent anchors retain the target hue so state fades do not pass through black. */
 private val DefaultIconButtonStyle = IconButtonStyle {
+    iconSize(colors.metrics.iconSize)
+    radius(colors.metrics.cornerRadius)
+    background(colors.hover.copy(alpha = 0f))
+    focusBorder(colors.focus.copy(alpha = 0f))
     animate {
-        iconSize(colors.metrics.iconSize)
-        radius(colors.metrics.cornerRadius)
         hovered { background(colors.hover) }
         pressed { background(colors.press) }
         focused { focusBorder(colors.focus) }
@@ -112,8 +115,19 @@ fun IconButton(
     enabled: Boolean = true,
     style: IconButtonStyle = IconButtonStyle {},
     feedback: ActionFeedbackState? = null,
+    tooltip: String? = label,
 ) {
-    StyledIconButton(icon, label, onClick, modifier, enabled, style, feedback, checked = null)
+    StyledIconButton(
+        icon,
+        label,
+        onClick,
+        modifier,
+        enabled,
+        style,
+        feedback,
+        checked = null,
+        tooltip = tooltip,
+    )
 }
 
 /**
@@ -129,6 +143,7 @@ fun FeedbackIconButton(
     style: IconButtonStyle = IconButtonStyle {},
     state: ActionFeedbackState = rememberActionFeedbackState(),
     onError: (Throwable) -> Unit = {},
+    tooltip: String? = label,
     action: suspend () -> Unit,
 ) {
     IconButton(
@@ -139,6 +154,7 @@ fun FeedbackIconButton(
         enabled = enabled,
         style = style,
         feedback = state,
+        tooltip = tooltip,
     )
 }
 
@@ -153,6 +169,7 @@ fun ToggleIconButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     style: IconButtonStyle = IconButtonStyle {},
+    tooltip: String? = label,
 ) {
     StyledIconButton(
         if (checked) checkedIcon else icon,
@@ -163,6 +180,7 @@ fun ToggleIconButton(
         style,
         feedback = null,
         checked = checked,
+        tooltip = tooltip,
     )
 }
 
@@ -176,6 +194,7 @@ private fun StyledIconButton(
     style: IconButtonStyle,
     feedback: ActionFeedbackState?,
     checked: Boolean?,
+    tooltip: String?,
 ) {
     require(label.isNotBlank()) { "Icon buttons require an accessible label" }
     val phase = feedback?.phase ?: ActionFeedbackPhase.Idle
@@ -197,6 +216,13 @@ private fun StyledIconButton(
         }
     val resolver = remember(combined, state) { StyleResolver(combined, state) }
     val colors = LocalUIKitTheme.current
+    val focus = rememberActionFocus(canInteract)
+    val tooltipState = remember(interaction) { IconTooltipState(interaction) }
+    val activate: () -> Unit = {
+        tooltipState.dismiss()
+        focus.clearOnPointerActivation()
+        onClick()
+    }
     val interactionModifier =
         if (checked == null) {
             Modifier.clickable(
@@ -205,7 +231,7 @@ private fun StyledIconButton(
                 enabled = canInteract,
                 role = Role.Button,
                 onClickLabel = label,
-                onClick = onClick,
+                onClick = activate,
             )
         } else {
             Modifier.toggleable(
@@ -214,7 +240,7 @@ private fun StyledIconButton(
                 indication = null,
                 enabled = canInteract,
                 role = Role.Checkbox,
-                onValueChange = { onClick() },
+                onValueChange = { activate() },
             )
         }
 
@@ -245,9 +271,13 @@ private fun StyledIconButton(
                     }
                 }
             }
+            .then(focus.modifier)
             .then(interactionModifier),
         contentAlignment = Alignment.Center,
     ) {
+        if (!tooltip.isNullOrBlank()) {
+            IconTooltip(tooltip, tooltipState)
+        }
         if (feedback != null) {
             SuccessRipple(feedback, colors.success, colors.metrics.touchTarget)
         }

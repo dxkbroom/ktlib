@@ -25,6 +25,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -37,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import com.composables.icons.lucide.ChevronDown
+import com.composables.icons.lucide.FolderOpen
 import com.composables.icons.lucide.FolderTree
 import com.composables.icons.lucide.Github
 import com.composables.icons.lucide.Lucide
@@ -57,6 +59,7 @@ import io.github.dxkbroom.uikit.IconButton
 import io.github.dxkbroom.uikit.LocalUIKitTheme
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 private sealed interface ExplorerTarget {
     val title: String
@@ -74,6 +77,14 @@ private sealed interface ExplorerTarget {
         override val initialPath: SourcePath? = null,
     ) : ExplorerTarget {
         override val title = "$owner/$repository"
+    }
+
+    data class Local(val path: String) : ExplorerTarget {
+        override val title =
+            path.trimEnd('/', '\\').substringAfterLast('/').substringAfterLast('\\').ifEmpty {
+                path
+            }
+        override val initialPath = null
     }
 }
 
@@ -202,6 +213,12 @@ private fun RepositoryExplorer(client: HttpClient) {
                                     is SourceResult.Unavailable ->
                                         ExplorerLoad.Failed(opened.problem)
                                 }
+                            is ExplorerTarget.Local ->
+                                when (val opened = openLocalRepositoryTree(current.path)) {
+                                    is SourceResult.Ok -> ExplorerLoad.Ready(opened.value, null)
+                                    is SourceResult.Unavailable ->
+                                        ExplorerLoad.Failed(opened.problem)
+                                }
                         }
                 }
                 .value
@@ -225,7 +242,7 @@ private fun RepositoryExplorer(client: HttpClient) {
             is ExplorerLoad.Failed ->
                 Column(Modifier.fillMaxWidth().padding(12.dp)) {
                     BasicText(
-                        problemLabel(current.problem),
+                        problemLabel(current.problem, target),
                         style = colors.typography.body.copy(color = colors.text),
                     )
                     ActionRow(Lucide.RefreshCw, "Retry repository", { reload++ })
@@ -257,6 +274,7 @@ private fun RepositoryPicker(
     onSelect: (ExplorerTarget) -> Unit,
 ) {
     val colors = LocalUIKitTheme.current
+    val scope = rememberCoroutineScope()
     var open by remember { mutableStateOf(false) }
     var custom by remember { mutableStateOf(false) }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -272,13 +290,22 @@ private fun RepositoryPicker(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (target is ExplorerTarget.Repository) {
-                    BasicText(
-                        commit?.value?.take(12)?.let { "Commit $it" } ?: target.ref,
-                        style = colors.typography.small.copy(color = colors.muted),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                when (target) {
+                    is ExplorerTarget.Repository ->
+                        BasicText(
+                            commit?.value?.take(12)?.let { "Commit $it" } ?: target.ref,
+                            style = colors.typography.small.copy(color = colors.muted),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    is ExplorerTarget.Local ->
+                        BasicText(
+                            target.path,
+                            style = colors.typography.small.copy(color = colors.muted),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    ExplorerTarget.Fixture -> Unit
                 }
             }
             Box {
@@ -314,6 +341,21 @@ private fun RepositoryPicker(
                                         open = false
                                     },
                                 )
+                                if (localRepositoryPickerAvailable) {
+                                    ActionRow(
+                                        Lucide.FolderOpen,
+                                        "Open local repository…",
+                                        {
+                                            open = false
+                                            scope.launch {
+                                                val directory = pickLocalRepositoryDirectory()
+                                                if (directory != null) {
+                                                    onSelect(ExplorerTarget.Local(directory))
+                                                }
+                                            }
+                                        },
+                                    )
+                                }
                                 ExplorerPresets.forEach { preset ->
                                     ActionRow(
                                         Lucide.Github,
@@ -415,11 +457,22 @@ private fun RepositoryField(state: TextFieldState, limit: Int, label: String) {
     )
 }
 
-private fun problemLabel(problem: SourceProblem) =
-    when (problem) {
-        SourceProblem.Missing -> "Repository or ref not found. Check that it is public."
-        SourceProblem.Forbidden -> "GitHub refused the request. Public API rate limits may apply."
-        SourceProblem.RateLimited -> "GitHub API rate limit reached."
-        is SourceProblem.Transport -> problem.message
-        else -> "Unable to open this repository: $problem"
+private fun problemLabel(problem: SourceProblem, target: ExplorerTarget) =
+    if (target is ExplorerTarget.Local) {
+        when (problem) {
+            SourceProblem.Missing -> "Local directory not found."
+            SourceProblem.Forbidden -> "Permission denied while reading this directory."
+            SourceProblem.NotDirectory -> "That path is not a directory."
+            is SourceProblem.Transport -> problem.message
+            else -> "Unable to open this local directory: $problem"
+        }
+    } else {
+        when (problem) {
+            SourceProblem.Missing -> "Repository or ref not found. Check that it is public."
+            SourceProblem.Forbidden ->
+                "GitHub refused the request. Public API rate limits may apply."
+            SourceProblem.RateLimited -> "GitHub API rate limit reached."
+            is SourceProblem.Transport -> problem.message
+            else -> "Unable to open this repository: $problem"
+        }
     }

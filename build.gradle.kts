@@ -102,7 +102,10 @@ subprojects {
                 }
             }
             if (project.path == ":examples:code-playground" && name != "detekt") {
-                exclude { element -> element.file.name == "ExplorerHttpClient.kt" }
+                exclude { element ->
+                    element.file.name == "ExplorerHttpClient.kt" ||
+                        element.file.name == "LocalRepository.kt"
+                }
             }
             if (project.path == ":modules:uikit" && name != "detekt") {
                 exclude { element -> element.file.name.startsWith("PlainTextClipboard") }

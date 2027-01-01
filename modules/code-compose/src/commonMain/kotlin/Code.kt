@@ -125,18 +125,20 @@ internal fun annotated(
         val end = minOf(target.endExclusive, range.endExclusive)
         if (start < end) addStyle(span, start - range.start, end - range.start)
     }
+    val surface = theme.style(null, document.language).background.toColor()
     tokens.forEach { token ->
-        style(theme.style(token.scope, token.language).toSpanStyle(), token.range)
+        style(theme.style(token.scope, token.language).toSpanStyle(surface), token.range)
     }
     (if (line == null) index.spans else index.spansAt(line)).forEach { (target, span) ->
         style(span, target)
     }
 }
 
-private fun SyntaxStyle.toSpanStyle(): SpanStyle =
+/** Omit opaque surface-colored spans so the Compose selection highlight remains visible. */
+private fun SyntaxStyle.toSpanStyle(surface: Color): SpanStyle =
     SpanStyle(
         color = foreground.toColor(),
-        background = background.toColor(),
+        background = background.toColor().takeUnless { it == surface } ?: Color.Unspecified,
         fontWeight = if (bold) FontWeight.Bold else null,
         fontStyle = if (italic) FontStyle.Italic else null,
         textDecoration =
