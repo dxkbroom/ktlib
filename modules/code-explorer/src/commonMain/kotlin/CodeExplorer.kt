@@ -46,6 +46,7 @@ import com.composables.icons.lucide.RefreshCw
 import io.github.dxkbroom.code.compose.CodeFile
 import io.github.dxkbroom.code.compose.LocalSyntaxHighlighter
 import io.github.dxkbroom.code.compose.SourceFile
+import io.github.dxkbroom.code.compose.rememberSyntaxTheme
 import io.github.dxkbroom.uikit.Action
 import io.github.dxkbroom.uikit.ActionRow
 import io.github.dxkbroom.uikit.AdaptiveSidebar
@@ -268,10 +269,8 @@ private fun RepositoryHome(
 
 @Composable
 private fun FileWindow(state: CodeExplorerState, view: FileState.Ready, modifier: Modifier) {
-    val extension = view.file.path.name.substringAfterLast('.', "").lowercase()
-    val language =
-        LocalSyntaxHighlighter.current.languages.firstOrNull { extension in it.extensions }?.id
-            ?: "plaintext"
+    val language = (state.highlighter ?: LocalSyntaxHighlighter.current).languageFor(view.file.path)
+    val theme = rememberSyntaxTheme()
     Column(modifier.fillMaxWidth()) {
         if (view.nextOffset != null || view.requestedOffset > 0) {
             WindowToolbar(state, view)
@@ -292,6 +291,8 @@ private fun FileWindow(state: CodeExplorerState, view: FileState.Ready, modifier
                             byteOffset = window.start.takeUnless { window.isWholeFile },
                         ),
                         modifier = Modifier.weight(1f).fillMaxWidth(),
+                        theme = theme,
+                        prepared = state.document,
                     )
                 }
             }

@@ -8,6 +8,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import io.github.dxkbroom.code.compose.LocalSyntaxHighlighter
+import io.github.dxkbroom.lumis.SyntaxHighlighter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -15,7 +17,6 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 
-private const val FileWindowBytes = 128 * 1024
 private const val MaximumOpenFolders = 64
 
 sealed interface FolderState {
@@ -52,17 +53,39 @@ sealed interface FileState {
     data class Failed(val path: SourcePath, val problem: SourceProblem) : FileState
 }
 
-private data class WindowKey(val id: SourceId, val revision: SourceRevision, val offset: Long)
-
-/** The interactive browser owns bounded views of the source, not documents or the provider. */
+/** A single source session. Use a UI scope and supply a highlighter to prepare documents. */
 @Stable
-class CodeExplorerState(val source: SourceTree, private val scope: CoroutineScope) {
-    var fileState by mutableStateOf<FileState>(FileState.Empty)
-        private set
+class CodeExplorerState(
+    val source: SourceTree,
+    private val scope: CoroutineScope,
+    val highlighter: SyntaxHighlighter? = null,
+    policy: ReaderPolicy = ReaderPolicy(),
+) {
+    private val reader = Reader(source, scope, highlighter, policy)
+    val displayedFile
+        get() = reader.displayed
+
+    val document
+        get() = reader.document
+
+    val pending
+        get() = reader.pending
+
+    val failure
+        get() = reader.failure
+
+    val stale
+        get() = reader.stale
+
+    val fileState: FileState
+        get() =
+            displayedFile
+                ?: failure
+                ?: pending?.let { FileState.Loading(it.path) }
+                ?: FileState.Empty
 
     private val folderEntries = mutableStateMapOf<SourcePath, FolderState>()
     private val folderJobs = mutableMapOf<SourcePath, Job>()
-    private val windows = linkedMapOf<WindowKey, FileState.Ready>()
     private var locateJob: Job? = null
     var locating by mutableStateOf(false)
         private set
@@ -70,20 +93,11 @@ class CodeExplorerState(val source: SourceTree, private val scope: CoroutineScop
     var locateProblem by mutableStateOf<SourceProblem?>(null)
         private set
 
-    val activePath: SourcePath?
-        get() =
-            when (val file = fileState) {
-                is FileState.Ready -> file.file.path
-                is FileState.Loading -> file.path
-                is FileState.Failed -> file.path
-                FileState.Empty -> null
-            }
+    val activePath
+        get() = displayedFile?.file?.path
 
-    private var fileJob: Job? = null
-    private var fileGeneration = 0L
-    private var history by mutableStateOf<List<Long>>(emptyList())
-    val canGoBack: Boolean
-        get() = history.isNotEmpty() && fileState is FileState.Ready
+    val canGoBack
+        get() = reader.canGoBack
 
     fun folder(path: SourcePath): FolderState? = folderEntries[path]
 
@@ -169,9 +183,8 @@ class CodeExplorerState(val source: SourceTree, private val scope: CoroutineScop
         folderJobs.values.forEach { it.cancel() }
         folderJobs.clear()
         folderEntries.clear()
-        windows.clear()
         start()
-        activePath?.let(::open)
+        reader.refresh()
     }
 
     fun retryFolder(path: SourcePath) = loadFolder(path)
@@ -236,86 +249,23 @@ class CodeExplorerState(val source: SourceTree, private val scope: CoroutineScop
 
     fun open(path: SourcePath) {
         cancelLocate()
-        history = emptyList()
-        beginFile(path, 0)
+        reader.open(path)
     }
 
     fun next() {
-        val current = fileState as? FileState.Ready ?: return
-        val offset = current.nextOffset ?: return
-        history = (history + current.requestedOffset).takeLast(512)
-        beginFile(current.file.path, offset, current.file)
+        displayedFile?.nextOffset?.let(::jumpTo)
     }
 
-    fun previous() {
-        val current = fileState as? FileState.Ready ?: return
-        val offset = history.lastOrNull() ?: return
-        history = history.dropLast(1)
-        beginFile(current.file.path, offset, current.file)
-    }
+    fun previous() = reader.previous()
 
-    fun jumpTo(offset: Long) {
-        val current = fileState as? FileState.Ready ?: return
-        require(offset in 0..current.file.sizeBytes)
-        if (offset == current.requestedOffset) return
-        history = (history + current.requestedOffset).takeLast(512)
-        beginFile(current.file.path, offset, current.file)
-    }
+    fun jumpTo(offset: Long) = reader.jumpTo(offset)
 
-    private fun beginFile(path: SourcePath, offset: Long, expected: SourceEntry.File? = null) {
-        val generation = ++fileGeneration
-        fileJob?.cancel()
-        fileState = FileState.Loading(path)
-        fileJob = scope.launch {
-            val result = safeSource {
-                val actual =
-                    when (val metadata = source.stat(path)) {
-                        is SourceResult.Unavailable -> return@safeSource metadata
-                        is SourceResult.Ok ->
-                            metadata.value as? SourceEntry.File
-                                ?: return@safeSource SourceResult.Unavailable(SourceProblem.NotFile)
-                    }
-                if (expected != null && actual != expected) {
-                    return@safeSource SourceResult.Unavailable(SourceProblem.Changed)
-                }
-                val key = WindowKey(actual.id, actual.revision, offset)
-                windows.remove(key)?.let { cached ->
-                    windows[key] = cached
-                    return@safeSource SourceResult.Ok(cached)
-                }
-                when (val page = source.read(actual, ByteRange(offset, FileWindowBytes))) {
-                    is SourceResult.Unavailable -> page
-                    is SourceResult.Ok -> {
-                        val bytes = page.value
-                        if (
-                            bytes.offset != offset ||
-                                bytes.totalBytes != actual.sizeBytes ||
-                                bytes.bytes.size > FileWindowBytes ||
-                                (bytes.hasMore && bytes.bytes.isEmpty())
-                        ) {
-                            return@safeSource SourceResult.Unavailable(SourceProblem.Changed)
-                        }
-                        val ready =
-                            FileState.Ready(actual, offset, decodeWindow(bytes), bytes.endExclusive)
-                        currentCoroutineContext().ensureActive()
-                        windows[key] = ready
-                        while (windows.size > 4) windows.remove(windows.keys.first())
-                        SourceResult.Ok(ready)
-                    }
-                }
-            }
-            if (fileGeneration == generation) {
-                fileState =
-                    when (result) {
-                        is SourceResult.Ok -> result.value
-                        is SourceResult.Unavailable -> FileState.Failed(path, result.problem)
-                    }
-            }
-        }
-    }
+    fun retry() = reader.retry()
+
+    fun clearDocumentCache() = reader.clearCache()
 }
 
-private suspend fun <T> safeSource(action: suspend () -> SourceResult<T>): SourceResult<T> =
+internal suspend fun <T> safeSource(action: suspend () -> SourceResult<T>): SourceResult<T> =
     try {
         action()
     } catch (cancelled: CancellationException) {
@@ -327,7 +277,12 @@ private suspend fun <T> safeSource(action: suspend () -> SourceResult<T>): Sourc
     }
 
 @Composable
-fun rememberCodeExplorerState(source: SourceTree): CodeExplorerState {
-    val scope = rememberCoroutineScope()
-    return remember(source, scope) { CodeExplorerState(source, scope) }
-}
+fun rememberCodeExplorerState(
+    source: SourceTree,
+    policy: ReaderPolicy = ReaderPolicy(),
+    highlighter: SyntaxHighlighter = LocalSyntaxHighlighter.current,
+): CodeExplorerState =
+    androidx.compose.runtime.key(source, highlighter, policy) {
+        val scope = rememberCoroutineScope()
+        remember { CodeExplorerState(source, scope, highlighter, policy) }
+    }
