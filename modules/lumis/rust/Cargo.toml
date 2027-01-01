@@ -1,0 +1,17 @@
+[package]
+name = "ktlib_lumis"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["rlib", "cdylib", "staticlib"]
+
+[features]
+default = []
+jni = ["dep:jni"]
+
+[dependencies]
+lumis = { version = "=0.19.11", default-features = false, features = ["lang-bash", "lang-blood", "lang-css", "lang-go", "lang-html", "lang-java", "lang-javascript", "lang-json", "lang-kotlin", "lang-lua", "lang-markdown", "lang-markdown-inline", "lang-python", "lang-rust", "lang-toml", "lang-tsx", "lang-typescript", "lang-yaml"] }
+serde_json = "1"
+jni = { version = "=0.21.1", optional = true }

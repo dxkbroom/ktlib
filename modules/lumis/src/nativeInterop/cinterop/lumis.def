@@ -1,0 +1,7 @@
+headers = ktlib_lumis.h
+headerFilter = ktlib_lumis.h
+package = io.github.dxkbroom.lumis.internal.cinterop
+staticLibraries = libktlib_lumis.a
+# libraryPaths is appended by each target's generate task; the actual archive
+# is embedded in its generated cinterop KLIB, not required beside consumers.
+linkerOpts.linux = -ldl -lpthread -lm -lrt -lutil
