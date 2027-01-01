@@ -35,3 +35,27 @@ compiler probe is separate from verification of the Gradle task graph.
 Both Gradle `probeJvm` tasks subsequently also passed end to end,
 including native Cargo compilation with exactly the selected feature
 sets and JNI linking from the generated resource directories.
+
+## Complete Android release packages
+
+The Gradle `assembleRelease` tasks passed for both consumers, along with
+R8, Android vital lint and both JVM probes. This run took 4m 13s
+with dependency and native Cargo caches already populated.
+The APKs are unsigned, ARM64-only, and use compressed JNI packaging;
+the minimal hosts have no Compose or other UI framework dependency.
+
+| Profile | APK bytes | Native entry raw | Native entry compressed |
+| --- | ---: | ---: | ---: |
+| JSON | 1,384,788 | 4,148,056 | 1,207,988 |
+| Kotlin + Blood | 2,003,616 | 12,177,952 | 1,826,791 |
+
+Both actual APK archives passed integrity checks. AArch64 and 0x4000
+ELF load alignment were verified from their packaged native libraries.
+No physical Android runtime verification was performed. The SDK
+installation emitted a missing platform-tools warning; it did not
+prevent the build (platform-tools is needed for device interaction).
+
+Exact unsigned APK SHA-256 digests:
+
+- JSON: `b84debab9cdd105b3b17e687f58585f272e991bb70d2d2f18071c69ee235fcf1`
+- Kotlin + Blood: `dbcc360f0bbbd7aa60e0d3025b67f7b7c5681f1ae5bd853b0d3b1a9bf9635b2a`
