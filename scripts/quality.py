@@ -8,22 +8,22 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-RUST = "modules/satteri/rust/Cargo.toml"
+RUST = "core/satteri/rust/Cargo.toml"
 RUST_SMOKE = "smoke-consumer/rust-plugin/rust/Cargo.toml"
-RUST_LUMIS = "modules/lumis/rust/Cargo.toml"
-RUST_NIEVE = "modules/lumis-nieve/rust/Cargo.toml"
+RUST_LUMIS = "core/lumis/rust/Cargo.toml"
+RUST_NIEVE = "core/lumis-nieve/rust/Cargo.toml"
 RUST_CRATES = (RUST, RUST_SMOKE, RUST_LUMIS, RUST_NIEVE)
-CORE = ":modules:satteri"
-COMPOSE = ":modules:satteri-compose"
+CORE = ":core:satteri"
+COMPOSE = ":ui:satteri-compose"
 PLAY = ":examples:satteri-playground"
 APP = PLAY + ":androidApp"
-UIKIT = ":modules:uikit"
-LUMIS = ":modules:lumis"
-NIEVE = ":modules:lumis-nieve"
-CODE = ":modules:code-compose"
-EXPLORER = ":modules:code-explorer"
-DIFF = ":modules:diff-review"
-SATTERI_CODE = ":modules:satteri-code"
+UIKIT = ":ui:uikit"
+LUMIS = ":core:lumis"
+NIEVE = ":core:lumis-nieve"
+CODE = ":ui:code-compose"
+EXPLORER = ":ui:code-explorer"
+DIFF = ":ui:diff-review"
+SATTERI_CODE = ":ui:satteri-code"
 CODE_PLAY = ":examples:code-playground"
 CODE_APP = CODE_PLAY + ":androidApp"
 GALLERY = ":examples:uikit-gallery"
@@ -118,17 +118,17 @@ def scope(paths):
             markdown = True
         elif path == ".rumdl.toml":
             markdown = True
-        elif path.startswith(("modules/satteri/rust/", "smoke-consumer/rust-plugin/rust/")):
+        elif path.startswith(("core/satteri/rust/", "smoke-consumer/rust-plugin/rust/")):
             rust = True
             projects.update((CORE, COMPOSE, SATTERI_CODE, PLAY, APP))
             android.update((CORE, COMPOSE, SATTERI_CODE, PLAY, APP))
-        elif path.startswith("modules/satteri/"):
+        elif path.startswith("core/satteri/"):
             projects.add(CORE)
             if "/src/" not in path or "Test/" not in path and "/test/" not in path:
                 projects.update((COMPOSE, SATTERI_CODE, PLAY, APP))
             if "/android" in path.lower() or "/src/common" in path.lower() or "/src/" not in path:
                 android.update((CORE, COMPOSE, SATTERI_CODE, PLAY, APP))
-        elif path.startswith("modules/satteri-compose/"):
+        elif path.startswith("ui/satteri-compose/"):
             projects.add(COMPOSE)
             if "/src/" not in path or "Test/" not in path and "/test/" not in path:
                 projects.update((SATTERI_CODE, PLAY, APP))
@@ -142,24 +142,24 @@ def scope(paths):
             if "/android" in path.lower() or "/src/common" in path.lower() or "/src/" not in path:
                 projects.add(APP)
                 android.update((PLAY, APP))
-        elif path.startswith("modules/lumis/"):
+        elif path.startswith("core/lumis/"):
             projects.update((LUMIS, NIEVE, CODE, EXPLORER, DIFF, SATTERI_CODE, CODE_PLAY, CODE_APP, PLAY, APP))
             android.update((LUMIS, NIEVE, CODE, EXPLORER, DIFF, SATTERI_CODE, CODE_PLAY, CODE_APP, PLAY, APP))
-            rust = rust or path.startswith("modules/lumis/rust/")
-        elif path.startswith("modules/lumis-nieve/"):
+            rust = rust or path.startswith("core/lumis/rust/")
+        elif path.startswith("core/lumis-nieve/"):
             projects.update((NIEVE, CODE_PLAY, CODE_APP))
             android.update((NIEVE, CODE_PLAY, CODE_APP))
-            rust = rust or path.startswith(("modules/lumis-nieve/rust/", "modules/lumis-nieve/grammar/", "modules/lumis-nieve/queries/"))
-        elif path.startswith("modules/code-compose/"):
+            rust = rust or path.startswith(("core/lumis-nieve/rust/", "core/lumis-nieve/grammar/", "core/lumis-nieve/queries/"))
+        elif path.startswith("ui/code-compose/"):
             projects.update((CODE, EXPLORER, DIFF, SATTERI_CODE, CODE_PLAY, CODE_APP, PLAY, APP))
             android.update((CODE, EXPLORER, DIFF, SATTERI_CODE, CODE_PLAY, CODE_APP, PLAY, APP))
-        elif path.startswith("modules/code-explorer/"):
+        elif path.startswith("ui/code-explorer/"):
             projects.update((EXPLORER, CODE_PLAY, CODE_APP))
             android.update((EXPLORER, CODE_PLAY, CODE_APP))
-        elif path.startswith("modules/diff-review/"):
+        elif path.startswith("ui/diff-review/"):
             projects.update((DIFF, CODE_PLAY, CODE_APP))
             android.update((DIFF, CODE_PLAY, CODE_APP))
-        elif path.startswith("modules/satteri-code/"):
+        elif path.startswith("ui/satteri-code/"):
             projects.update((SATTERI_CODE, PLAY, APP))
             android.update((SATTERI_CODE, PLAY, APP))
         elif path.startswith("examples/code-playground/androidApp/"):
@@ -168,7 +168,7 @@ def scope(paths):
         elif path.startswith("examples/code-playground/"):
             projects.update((CODE_PLAY, CODE_APP))
             android.update((CODE_PLAY, CODE_APP))
-        elif path.startswith("modules/uikit/"):
+        elif path.startswith("ui/uikit/"):
             projects.add(UIKIT)
             if "/src/" not in path or "Test/" not in path and "/test/" not in path:
                 projects.update((COMPOSE, PLAY, APP, GALLERY, GALLERY_APP, CODE, EXPLORER, DIFF, SATTERI_CODE, CODE_PLAY, CODE_APP))

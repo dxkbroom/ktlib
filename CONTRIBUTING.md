@@ -5,7 +5,7 @@
 Run `mise install` for the tools in [mise.toml](mise.toml). Use the checked-in Gradle wrapper. Install Android SDK
 Platforms 36 and 37.1 (Compose Multiplatform 1.13 requires 37.1) and set `ANDROID_HOME` or
 an untracked `sdk.dir` in `local.properties`. Set `ANDROID_NDK_HOME` to your installed NDK directory for Android
-packaging. See the [parser prerequisites](modules/satteri/README.md) and [Rust build plugin](tooling/rust-kmp/README.md)
+packaging. See the [parser prerequisites](core/satteri/README.md) and [Rust build plugin](tooling/rust-kmp/README.md)
 for native targets.
 
 Production Wasm builds resolve Binaryen from its GitHub releases through Gradle. Native publications include Linux x64
@@ -45,7 +45,7 @@ Production changes include dependent modules; shared build/lint configuration ch
 modules. Pull requests run both affected lint and relevant host tests, while main pushes check formatting only. Full
 platform tests and release signing verification still run in the full/release gate. See [RELEASE.md](RELEASE.md).
 
-For a focused change, run a single task such as `./gradlew :modules:satteri:jvmTest`. The
+For a focused change, run a single task such as `./gradlew :core:satteri:jvmTest`. The
 [playground guide](examples/satteri-playground/README.md) lists platform builds.
 
 ## Local publication

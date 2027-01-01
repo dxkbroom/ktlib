@@ -97,7 +97,7 @@ def main():
     commit = git("rev-parse", f"{args.sha}^{{commit}}")
     args.output.write_text(f"tag={tag}\nversion={name}\nversion_code={code}\ncommit={commit}\n")
     args.notes.write_text(notes + "\n")
-    args.operations.write_text(git("show", f"{commit}:modules/satteri/rust/operations.tsv") + "\n")
+    args.operations.write_text(git("show", f"{commit}:core/satteri/rust/operations.tsv") + "\n")
     print(f"Verified trusted release {tag}, Android versionCode {code}, {commit}")
 
 

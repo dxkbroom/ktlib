@@ -141,7 +141,7 @@ def main():
     parser.add_argument("--sdk", type=Path, default=os.environ.get("ANDROID_HOME"))
     parser.add_argument("--ndk", type=Path, default=os.environ.get("ANDROID_NDK_HOME"))
     repo = Path(__file__).resolve().parents[3]
-    parser.add_argument("--operations", type=Path, default=repo / "modules/satteri/rust/operations.tsv")
+    parser.add_argument("--operations", type=Path, default=repo / "core/satteri/rust/operations.tsv")
     args = parser.parse_args()
     assert args.sdk and args.ndk, "Set ANDROID_HOME and ANDROID_NDK_HOME or pass --sdk/--ndk"
     expected_cert = args.certificate_file.read_text().strip()

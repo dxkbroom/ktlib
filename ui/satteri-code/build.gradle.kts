@@ -13,7 +13,7 @@ kotlin {
     jvmToolchain(17)
     jvm()
     android {
-        namespace = "io.github.dxkbroom.code.explorer"
+        namespace = "io.github.dxkbroom.satteri.code"
         compileSdk { version = release(37) { minorApiLevel = 1 } }
         minSdk = 28
         withHostTestBuilder { sourceSetTreeName = "test" }
@@ -25,23 +25,13 @@ kotlin {
     }
     sourceSets {
         commonMain.dependencies {
-            api(libs.compose.mp.runtime)
-            api(libs.compose.mp.ui)
-            api(libs.compose.mp.foundation)
-            api(project(":modules:uikit"))
-            api(project(":modules:code-compose"))
-            api(libs.ktor.client.core)
-            implementation(libs.serialization.json)
-            api(libs.coroutines.core)
+            api(project(":ui:satteri-compose"))
+            api(project(":ui:code-compose"))
+            implementation(libs.compose.mp.material3)
         }
         commonTest.dependencies {
             implementation(kotlin("test"))
             implementation(libs.testballoon.core)
-            implementation(libs.coroutines.test)
-            implementation(libs.ktor.client.mock)
-        }
-        for (name in listOf("jvmMain", "androidMain")) {
-            named(name) { kotlin.srcDir("src/jvmAndAndroidMain/kotlin") }
         }
         named("androidHostTest") {
             dependencies { implementation(libs.junit4) }

@@ -1,7 +1,7 @@
 # UIKit Gallery
 
 A Compose Multiplatform app demonstrating the reusable UIKit design system.
-The gallery depends on `:modules:uikit` instead of shipping its own copy of
+The gallery depends on `:ui:uikit` instead of shipping its own copy of
 the components, themes or animation system.
 
 ## Try the gallery

@@ -167,10 +167,10 @@ other Android ABIs are promised by this experiment.
 
 ```sh
 rustup target add wasm32-unknown-unknown aarch64-linux-android
-./gradlew :modules:satteri:jvmTest :modules:satteri:jsNodeTest \
-  :modules:satteri:wasmJsNodeTest :modules:satteri:testAndroidHostTest \
-  :modules:satteri:linuxX64Test
-./gradlew :modules:satteri:publishAllPublicationsToSmokeRepository
+./gradlew :core:satteri:jvmTest :core:satteri:jsNodeTest \
+  :core:satteri:wasmJsNodeTest :core:satteri:testAndroidHostTest \
+  :core:satteri:linuxX64Test
+./gradlew :core:satteri:publishAllPublicationsToSmokeRepository
 ```
 
 Use Maven coordinates `io.github.dxkbroom:satteri:0.2.0` from the local `build/maven-repo`; Compose consumers add

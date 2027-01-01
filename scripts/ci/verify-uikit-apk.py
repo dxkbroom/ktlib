@@ -5,7 +5,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-THEMES = ROOT / "modules/uikit/src/commonMain/composeResources/files/themes"
+THEMES = ROOT / "ui/uikit/src/commonMain/composeResources/files/themes"
 PREFIX = "assets/composeResources/io.github.dxkbroom.uikit.resources/files/themes/"
 
 

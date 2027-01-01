@@ -3,7 +3,7 @@ import "package://github.com/jdx/hk/releases/download/v2.19.0/hk@2.19.0#/Builtin
 
 local formatSteps = new Mapping<String, Step> {
     ["kotlin"] {
-        glob = List("modules/**/*.kt", "examples/**/*.kt", "tooling/**/*.kt", "smoke-consumer/**/*.kt", "**/*.gradle.kts", "*.gradle.kts")
+        glob = List("core/**/*.kt", "ui/**/*.kt", "examples/**/*.kt", "tooling/**/*.kt", "smoke-consumer/**/*.kt", "**/*.gradle.kts", "*.gradle.kts")
         exclude = List("**/build/**", "**/.gradle/**")
         fix = new CommandSpec {
             command = "mise run fmt:kotlin -- {{files}}"
@@ -15,7 +15,7 @@ local formatSteps = new Mapping<String, Step> {
         }
     }
     ["rust"] {
-        glob = List("modules/satteri/rust/**/*.rs", "smoke-consumer/rust-plugin/rust/**/*.rs")
+        glob = List("core/satteri/rust/**/*.rs", "smoke-consumer/rust-plugin/rust/**/*.rs")
         exclude = List("**/target/**", "**/build/**")
         fix = new CommandSpec {
             command = "mise run fmt:rust -- {{files}}"

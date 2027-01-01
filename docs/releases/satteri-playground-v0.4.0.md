@@ -31,7 +31,7 @@ Rust parser, native ABI, and core Maven library remain 0.2.0.
 - Detekt rule for redundant public visibility modifiers and repository
   cleanup, preserving explicit API and visibility-widening overrides.
 
-See [shared renderer documentation](../../modules/satteri-compose/README.md)
+See [shared renderer documentation](../../ui/satteri-compose/README.md)
 and [Playground documentation](../../examples/satteri-playground/README.md)
 for the APIs and usage.
 
