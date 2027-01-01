@@ -8,6 +8,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -21,6 +22,92 @@ internal fun <T> SourceResult<T>.unwrap(): T =
     }
 
 val SourceTreeTest by testSuite {
+    test("collapsing the tree cancels a pending locate and never reopens the folder") {
+        val target = SourcePath.of("src/readme")
+        val memory = MemorySourceTree("demo", mapOf(target to byteArrayOf()), SourceRevision("one"))
+        val gate = CompletableDeferred<Unit>()
+        val source =
+            object : SourceTree by memory {
+                override suspend fun locate(
+                    directory: SourceEntry.Directory,
+                    child: SourcePath,
+                ): SourceResult<LocatedPage> {
+                    gate.await()
+                    return memory.locate(directory, child)
+                }
+            }
+        val scope = CoroutineScope(Dispatchers.Unconfined + Job())
+        try {
+            val state = CodeExplorerState(source, scope)
+            state.start()
+            state.open(target)
+            var revealed = false
+            state.locateOpenFile { revealed = true }
+            assertTrue(state.locating)
+            state.collapseAll()
+            gate.complete(Unit)
+            assertTrue(!revealed && !state.locating)
+            assertNull(state.folder(SourcePath.of("src")))
+            assertEquals(target, state.activePath)
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    test("locating a nested file pages the tree without reopening its byte window") {
+        val files =
+            (0..140).associate {
+                SourcePath.of("src/file${it.toString().padStart(3,'0')}") to byteArrayOf()
+            }
+        val target = SourcePath.of("src/last.kt")
+        val src = SourcePath.of("src")
+        val tree =
+            MemorySourceTree(
+                "sample",
+                files + (target to ByteArray(150000) { 65 }),
+                SourceRevision("v1"),
+            )
+        val scope = CoroutineScope(Dispatchers.Unconfined + Job())
+        try {
+            val state = CodeExplorerState(tree, scope)
+            state.start()
+            state.open(target)
+            state.jumpTo(42000)
+            val original = assertIs<FileState.Ready>(state.fileState)
+            assertEquals(42000L, original.requestedOffset)
+            var located: SourcePath? = null
+            state.locateOpenFile { located = it }
+            assertEquals(target, located)
+            val folder = assertIs<FolderState.Ready>(state.folder(src))
+            assertEquals(128, folder.cursor?.offset)
+            assertTrue(folder.page.entries.any { it.path == target })
+            state.collapseAll()
+            assertNull(state.folder(src))
+            assertTrue(state.fileState === original)
+            assertTrue(state.canGoBack)
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    test("root shortcuts prioritize the readme and avoid duplicating the resume action") {
+        val source =
+            MemorySourceTree(
+                "sample",
+                listOf("README.md", "Cargo.toml", "docs/index.md", "src/lib.rs", ".hidden")
+                    .associate { SourcePath.of(it) to byteArrayOf() },
+                SourceRevision("one"),
+            )
+        val entries = source.list(source.root).unwrap().entries
+        val readme = SourcePath.of("README.md")
+        assertEquals(
+            listOf("README.md", "Cargo.toml", "docs", "src"),
+            rootShortcuts(entries, null, false).map { it.path.name },
+        )
+        assertEquals(listOf(readme), rootShortcuts(entries, null, true).map { it.path })
+        assertEquals(emptyList(), rootShortcuts(entries, readme, true))
+    }
+
     test("paths distinguish root from a path and reject traversal, separators and empty segments") {
         assertEquals(SourcePath.Root, SourcePath.of("src").parent)
         assertEquals("src/a.kt", SourcePath.of("src").child("a.kt").value)

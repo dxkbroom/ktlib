@@ -125,6 +125,8 @@ data class DirectoryPage(
     val next: DirectoryCursor?,
 )
 
+data class LocatedPage(val page: DirectoryPage, val cursor: DirectoryCursor?)
+
 sealed interface SourceProblem {
     data object Missing : SourceProblem
 
@@ -167,6 +169,32 @@ interface SourceTree {
         directory: SourceEntry.Directory,
         cursor: DirectoryCursor? = null,
     ): SourceResult<DirectoryPage>
+
+    /**
+     * Find the page containing a direct child. Providers with an index can avoid sequential scans.
+     */
+    suspend fun locate(
+        directory: SourceEntry.Directory,
+        child: SourcePath,
+    ): SourceResult<LocatedPage> {
+        require(child.parent == directory.path)
+        var cursor: DirectoryCursor? = null
+        repeat(MaximumDirectoryEntries / DirectoryPageSize + 1) {
+            when (val page = list(directory, cursor)) {
+                is SourceResult.Unavailable -> return page
+                is SourceResult.Ok -> {
+                    if (page.value.entries.any { it.path == child })
+                        return SourceResult.Ok(LocatedPage(page.value, cursor))
+                    val next =
+                        page.value.next ?: return SourceResult.Unavailable(SourceProblem.Missing)
+                    if (next.offset <= (cursor?.offset ?: 0))
+                        return SourceResult.Unavailable(SourceProblem.Changed)
+                    cursor = next
+                }
+            }
+        }
+        return SourceResult.Unavailable(SourceProblem.TooLarge)
+    }
 
     suspend fun read(file: SourceEntry.File, range: ByteRange): SourceResult<BytePage>
 }

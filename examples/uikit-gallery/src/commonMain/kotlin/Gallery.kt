@@ -61,6 +61,7 @@ import com.composables.icons.lucide.Copy
 import com.composables.icons.lucide.Download
 import com.composables.icons.lucide.ExternalLink
 import com.composables.icons.lucide.LayoutDashboard
+import com.composables.icons.lucide.ListTree
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Monitor
 import com.composables.icons.lucide.Moon
@@ -102,6 +103,7 @@ private const val ExampleSnippet = "val answer = 42"
 private enum class Section(val title: String) {
     Overview("Overview"),
     Actions("Actions"),
+    Tree("Tree view"),
     Themes("Themes"),
 }
 
@@ -293,7 +295,9 @@ private fun GalleryContent(
                                 .padding(if (narrow) 16.dp else 32.dp),
                             verticalArrangement = Arrangement.spacedBy(16.dp),
                         ) {
-                            if (section == Section.Themes) {
+                            if (section == Section.Tree) {
+                                JsonInspector(!narrow)
+                            } else if (section == Section.Themes) {
                                 ThemeGallery(
                                     catalog = catalog,
                                     theme = theme,
@@ -491,6 +495,7 @@ private fun GalleryNavigation(
         listOf(
                 Section.Overview to Lucide.LayoutDashboard,
                 Section.Actions to Lucide.MousePointer2,
+                Section.Tree to Lucide.ListTree,
                 Section.Themes to Lucide.Palette,
             )
             .forEach { (target, icon) ->
