@@ -1,0 +1,8 @@
+{
+  "sourceCommit": "ec00e38de69b2bc569f1700492c147b6733e2a66",
+  "description": "Counter-only optimized Kotlin/Wasm executable from the first Compose islands spike",
+  "sha256": "a0933afe52add3fc866008a5bc4e7edbe02724f123481509b9b9ab916d7eccaa",
+  "raw": 2007817,
+  "gzip": 692797,
+  "brotli": 616348
+}

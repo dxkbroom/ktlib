@@ -114,19 +114,19 @@ test.
 
 ## Payload and tradeoffs
 
-Vite's production build with both demos and all supported grammars is about
-28.8 MB of assets, but only the needed chunks are requested on each page.
-The initial Kotlin CodeFile screen requested 16,212,150 raw bytes (4,752,250
-bytes when gzipping those individual files), including:
+See the [production bundle size report](docs/bundle-size.md) for the measured
+asset inventory, cold browser download sets for all three demos, grammar
+contributions, compressed sizes, and the counter-only Kotlin/Wasm baseline.
 
-- Skiko: 7,414,882 raw bytes, 3,035,594 gzip bytes.
-- Kotlin/Compose executable: 3,185,104 raw bytes, 1,078,769 gzip bytes.
-- Kotlin grammar: 4,129,886 raw bytes, 320,417 gzip bytes.
+Regenerate it after changing the experiment:
 
-These are measured asset sizes, not network timing or memory measurements.
-The separate TypeScript and theme chunks are loaded on demand. The upstream
-Skiko and Tree-sitter libraries contain eval calls that Vite warns about;
-the spike does not suppress those warnings.
+```sh
+npm run build
+npm run bundle:report
+```
+
+The upstream Skiko and Tree-sitter libraries contain eval calls that Vite
+warns about; the spike does not suppress those warnings.
 
 For a few substantial embedded components this is promising, but this is
 not a DOM renderer. Compose uses a canvas and separate accessibility
