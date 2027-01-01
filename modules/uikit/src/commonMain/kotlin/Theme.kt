@@ -87,11 +87,13 @@ data class UIKitMotion(
     val sidebarDurationMillis: Int = 250,
     val themeRevealDurationMillis: Int = 720,
     val feedbackHoldMillis: Int = 1250,
+    val progressDurationMillis: Int = 1050,
 ) {
     init {
         require(sidebarDurationMillis >= 0)
         require(themeRevealDurationMillis >= 0)
         require(feedbackHoldMillis >= 0)
+        require(progressDurationMillis >= 0)
     }
 }
 
