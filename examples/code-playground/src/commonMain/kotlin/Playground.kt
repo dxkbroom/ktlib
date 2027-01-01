@@ -179,7 +179,11 @@ fun Playground(
                                     }
                                 }
                             },
-                        ) + explorerExample + DiffReviewExample + additionalExamples
+                        ) +
+                            explorerExample +
+                            ReaderLabExample +
+                            DiffReviewExample +
+                            additionalExamples
                     val example = examples.firstOrNull { it.id == selected } ?: examples.first()
                     val colors = LocalUIKitTheme.current
                     BoxWithConstraints(
