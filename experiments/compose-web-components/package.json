@@ -5,10 +5,17 @@
   "scripts": {
     "build": "vite build",
     "dev": "vite --host 127.0.0.1",
-    "preview": "vite preview --host 127.0.0.1"
+    "preview": "vite preview --host 127.0.0.1",
+    "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
-    "vite": "8.4.6",
-    "playwright": "1.62.1"
+    "@solidjs/vite-plugin": "3.0.1",
+    "playwright": "1.62.1",
+    "typescript": "7.1.2",
+    "vite": "8.4.6"
+  },
+  "dependencies": {
+    "@solidjs/web": "2.0.6",
+    "solid-js": "2.0.6"
   }
 }

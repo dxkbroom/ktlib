@@ -134,3 +134,64 @@ semantics tree; ordinary CSS cannot style its internals. It requires
 WebGL2 and modern WebAssembly, and each viewport has its own rendering
 resources. GPU memory and keyboard accessibility should be tested for
 larger production integrations.
+
+## Direct Solid 2 wrapper
+
+Open `/solid.html` to exercise the same Kotlin CodeFile without the authored
+`<compose-code>` Web Component. The wrapper is an ordinary typed Solid 2.0.6
+TSX component, compiled by `@solidjs/vite-plugin` 3.0.1. It calls the same
+Kotlin/Wasm exports directly against its own `div`.
+
+```tsx
+import { createSignal } from "solid-js";
+import { CodeFile } from "./solid/CodeFile";
+import type { CodeFileController } from "./solid/CodeFile";
+
+function Example() {
+  const [source, setSource] = createSignal("fun greet() = 42");
+  const [line, setLine] = createSignal(1);
+  let controller: CodeFileController | undefined;
+
+  return (
+    <>
+      <CodeFile
+        path="example.kt"
+        language="kotlin"
+        source={source()}
+        dark
+        style={{ height: "420px", width: "100%" }}
+        onLineChange={(value) => { setLine(value); }}
+        onController={(value) => { controller = value; }}
+      />
+      <button onClick={() => { setSource("fun answer() = 42"); }}>
+        Replace source
+      </button>
+      <button onClick={() => controller?.scrollToLine(1)}>Top</button>
+      <output>Line {line()}</output>
+    </>
+  );
+}
+```
+
+The component uses Solid 2's `onSettled` for one-time mount/cleanup and the
+two-phase `createEffect` to push reactive props into the existing instance.
+Ordinary typed callbacks return native state to Solid signals. The controller
+exposes the current visible line and a scroll command; after disposal it
+releases the opaque mount reference. No custom-element registration, DOM
+attribute reflection, or custom DOM event adapter is needed. Compose itself
+still creates its own internal rendering and accessibility DOM.
+
+The Kotlin executable, UIKit and Lumis code are shared with the previous
+pages. Vite includes an additional 37.59 kB Solid/demo entry chunk (15.27 kB
+gzipped). Both approaches share the larger Wasm and grammar assets.
+
+```sh
+npm run typecheck
+node tests/solid-browser-smoke.cjs
+SPIKE_WIDTH=390 node tests/solid-browser-smoke.cjs
+```
+
+The Solid browser test checks an ordinary DIV host and absence of the
+authored custom element, real highlight tokens, callback-driven scrolling,
+source/language/theme updates, exact clipboard content, disposal and remount.
+Props and theme changes keep the same Compose mount.

@@ -1,4 +1,5 @@
 import { defineConfig } from "vite";
+import solid from "@solidjs/vite-plugin";
 import { fileURLToPath } from "node:url";
 import { resolve } from "node:path";
 
@@ -7,6 +8,7 @@ const kotlin = resolve(project, "build/wasm/packages/compose-web-components/kotl
 
 export default defineConfig({
   root: kotlin,
+  plugins: [solid()],
   base: "./",
   publicDir: resolve(project, "build/vite-public"),
   build: {
@@ -17,6 +19,7 @@ export default defineConfig({
       input: {
         index: resolve(kotlin, "index.html"),
         counter: resolve(kotlin, "counter.html"),
+        solid: resolve(kotlin, "solid.html"),
       },
     },
   },

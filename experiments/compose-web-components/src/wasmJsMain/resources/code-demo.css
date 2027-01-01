@@ -1,0 +1,27 @@
+:root { color-scheme: dark; font: 16px system-ui, sans-serif; background: #111114; color: #e5e7eb; }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  main { max-width: 900px; margin: auto; padding: 18px max(12px,env(safe-area-inset-left)) 32px; }
+  header { display:flex; justify-content:space-between; align-items:center; gap:12px; }
+  h1 { font-size:24px; letter-spacing:-.04em; margin:0; }
+  small, label, summary { font-size:14px; color:#a1a1aa; }
+  .eyebrow { font:12px monospace; color:#a5b4fc; letter-spacing:.04em; margin:0 0 4px; }
+  .toolbar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:16px 0 10px; }
+  button, input, select, textarea { font:inherit; color:inherit; background:#202026; border:1px solid #3d3d46; border-radius:8px; min-height:42px; padding:7px 10px; }
+  button, select { cursor:pointer; }
+  button.icon { width:42px; padding:0; font-size:22px; }
+  select { max-width:100%; flex:1; min-width:100px; }
+  input { width:78px; }
+  compose-code { display:block; width:100%; height:clamp(300px,55vh,540px); overflow:hidden; border-radius:12px; }
+  #stage { min-height:clamp(300px,55vh,540px); background:#19191d; border-radius:12px; }
+  #status { display:flex; flex-wrap:wrap; gap:12px; align-items:center; color:#a1a1aa; font:12px monospace; padding:9px 2px; }
+  .good { color:#7dd3a9; }
+  details { margin-top:16px; border-top:1px solid #303036; padding-top:12px; }
+  summary { cursor:pointer; }
+  textarea { margin-top:12px; width:100%; min-height:180px; font:13px/1.5 monospace; resize:vertical; }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:10px 0; }
+  a { color:#a5b4fc; font-size:13px; }
+  #error { color:#fca5a5; }
+  @media (max-width:480px) { main { padding-top:14px; } .toolbar { gap:6px; } button,select,input { font-size:14px; } }
+.compose-host { display:block; width:100%; height:clamp(300px,55vh,540px); overflow:hidden; border-radius:12px; }
+.header-links { display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end; }
