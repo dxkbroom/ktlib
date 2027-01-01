@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Compose islands · ktlib</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font: 15px system-ui, sans-serif; margin: 0; color:#e5e7eb; background:#111114; }
+  main { max-width: 850px; margin: 0 auto; padding: 32px 16px; }
+  header { margin-bottom: 24px; }
+  h1 { font-size: 26px; margin-bottom: 5px; letter-spacing:-.04em; }
+  p { color:#9ca3af; }
+  .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:16px; }
+  .card { border:1px solid #313139; border-radius:16px; overflow:hidden; }
+  .heading { padding:12px 16px; color:#a5b4fc; font:13px monospace; }
+  compose-counter { display:block; height:220px; width:100%; }
+  .controls { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:16px 0; }
+  button, input { border:1px solid #44444d; background:#24242b; color:inherit; border-radius:8px; padding:8px 12px; font:inherit; }
+  button { cursor:pointer; }
+  input { width:90px; }
+  output { display:block; padding:12px; background:#1a1a20; border-radius:8px; font:13px monospace; white-space:pre-wrap; }
+</style>
+</head>
+<body>
+<main>
+<header><h1>Compose islands</h1><p>Plain HTML and JavaScript host two independent Kotlin compositions.</p></header>
+<div class="cards">
+  <section class="card"><div class="heading">&lt;compose-counter id="first"&gt;</div><div id="first-slot"><compose-counter id="first" label="First island" value="3" step="2" dark></compose-counter></div></section>
+  <section class="card"><div class="heading">&lt;compose-counter id="second"&gt;</div><compose-counter id="second" label="Second island" value="10"></compose-counter></section>
+</div>
+<div class="controls">
+  <label for="value">JS value</label><input type="number" id="value" value="3">
+  <button id="apply">Set value</button><button id="theme">Toggle theme</button><button id="step">Step × 2</button><button id="toggle">Detach / attach</button>
+</div>
+<output aria-live="polite" id="status">Loading Compose…</output>
+</main>
+<script type="module" src="./demo.js"></script>
+</body>
+</html>

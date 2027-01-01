@@ -1,133 +1,136 @@
 # Compose islands in ordinary web pages
 
-A deliberately isolated spike using ktlib's Kotlin and Compose versions. The host
-is ordinary HTML, CSS and JavaScript. Each island renders a real Compose
-Multiplatform composable, not Compose HTML or a JavaScript rewrite.
+Standalone browser interop spike for ktlib. The host is plain HTML, CSS and
+JavaScript; the main demo embeds the **actual ktlib CodeFile composable**,
+which uses the real UIKit theme and Lumis highlighter. The earlier two-counter
+proof is retained at `counter.html`.
 
 ## Consumer API
 
 ```html
-<script type="module" src="./elements.js"></script>
-<compose-counter label="Messages" value="3" step="2" dark
-                 style="display:block;height:220px"></compose-counter>
+<compose-code path="example.kt" language="kotlin" dark
+              style="display:block;height:420px"></compose-code>
 ```
 
 ```js
-await customElements.whenDefined("compose-counter");
-const counter = document.querySelector("compose-counter");
-counter.value = 42;
-counter.label = "Unread messages";
-counter.step = 5;
-counter.dark = false;
-counter.addEventListener("valuechange", ({ detail }) => {
-  console.log(detail.value);
+import "./code-element.js";
+
+const code = document.querySelector("compose-code");
+code.props = {
+  path: "example.kt",
+  source: 'fun greet() = "Hola"',
+  language: "kotlin",
+  theme: "catppuccin_mocha",
+  dark: true,
+  markedLine: 1,
+};
+
+code.source = "fun answer() = 42";
+code.scrollToLine(1);
+code.addEventListener("linechange", ({ detail }) => {
+  console.log(detail.line, code.firstVisibleLine);
+});
+code.addEventListener("highlightchange", ({ detail }) => {
+  console.log(detail.status, detail.tokens);
 });
 ```
 
-The host owns the counter state. Setting a property or corresponding HTML
-attribute updates Compose snapshot state; interaction inside Compose reports a
-new value through a standard DOM custom event. The adapter applies it before
-sending the event, so event handlers can read or override the current value.
-Programmatic writes do not send change events.
+Properties may be set independently or through the batched `props` setter.
+The source is a JS property, not a serialized HTML attribute. A normal DOM
+element can be mounted, removed and remounted without a framework. Compound
+props update a Kotlin snapshot; scroll requests flow to the actual
+`CodeFileState`, while its observable state flows back to JavaScript.
+The component's original selection, line numbers, copy action, and
+decoration renderers remain inside Compose.
 
 ## Run
 
-From the repository root, with JDK and Node available:
+From the repository root:
 
 ```sh
-./gradlew -p experiments/compose-web-components wasmJsBrowserDevelopmentRun
+./gradlew -p experiments/compose-web-components prepareVite
+cd experiments/compose-web-components
+npm ci
+npm run build
+npm run preview -- --port 8080
 ```
 
-For a static development bundle:
+Open <http://localhost:8080>. The site renders the current Kotlin example.
+Switch language, syntax theme, appearance, and mark/jump to a line. Scroll
+inside the code viewport and watch the native scroll state appear in the
+JavaScript status strip. Expand the source editor to inject new code.
+The power icon detaches or remounts the viewport.
 
-```sh
-./gradlew -p experiments/compose-web-components wasmJsBrowserDevelopmentExecutableDistribution
-cd experiments/compose-web-components/build/dist/wasmJs/developmentExecutable
-python3 -m http.server 8080
-```
-
-Visit <http://localhost:8080>. Use both Compose counters, set the first value
-from the host input, toggle its theme and detach/reconnect it.
-
-## Verify
-
-Install Playwright locally for this optional browser probe (or use your existing
-Playwright installation), then run the static server from the preceding section:
-
-```sh
-npm install --no-save --package-lock=false --prefix experiments/compose-web-components/tests playwright@1.62.1
-npx --prefix experiments/compose-web-components/tests playwright install chromium
-node experiments/compose-web-components/tests/browser-smoke.cjs
-SPIKE_WIDTH=390 node experiments/compose-web-components/tests/browser-smoke.cjs
-```
-
-`CHROMIUM_PATH` can point at an existing Chromium executable.
-`SPIKE_URL` selects a different server URL. The browser probe clicks actual
-canvas controls and checks both the DOM property and Kotlin snapshot state.
-It verifies two independent islands, label/value/step/theme updates, callbacks,
-no events for programmatic changes, and disposal/remount without resetting props.
+`prepareVite` compiles and optimizes Kotlin/Wasm, synchronizes the generated
+ES module and native renderer assets, and prepares Compose resources.
+Vite 8.4.6 bundles those modules and the ordinary HTML/JS host; there is
+no webpack task in the build path.
 
 ## Architecture
 
-- One Kotlin/Wasm ES module, multiple independent compositions.
-- `ComposeViewport(Element)` binds each composition to an explicitly sized
-  container. The viewport owns its child DOM; it does not take over the page.
-- Kotlin's `@JsExport` functions exchange primitives, callbacks and opaque
-  `JsReference` handles. No global registry or JSON serialization.
-- The custom element is a thin JavaScript adapter, not a second rendering
-  framework. A host using Solid, Vue or React could set the same DOM properties
-  and listen to the same events.
-- Compose 1.13 creates an internal `compose-component` element that disposes
-  its viewport on disconnect. The adapter releases its reference and uses a
-  fresh viewport on reconnect while keeping the element's host-owned props.
+The three `web-modules/` Gradle adapters compile the repo's existing
+`core/lumis`, `ui/uikit` and `ui/code-compose` Kotlin sources directly
+as separate Wasm modules, using the repo's version catalog and matching
+Lumis NPM dependencies. They are isolated because this spike does not need
+Android SDK, Rust JNI or the main project's full CI graph. No library
+implementation is copied or modified.
 
-The compiler in Kotlin 2.5 emits **named ES module exports** in this build
-(the public interop documentation still shows a default exports object).
-The webpack override retains those exports instead of the default UMD bundle.
-It also disables eval-based development source maps: ESM `import.meta` is not
-valid inside eval scripts.
+- Kotlin `@JsExport` receives primitives and callbacks and returns opaque
+  `JsReference` handles; no JSON serialization or global mount registry.
+- `ComposeViewport(Element)` renders into each explicitly sized container.
+- Compose's internal DOM custom element disposes the underlying viewport
+  on disconnect. The JS adapter releases the reference and creates a new
+  composition on reconnect, preserving host-owned props.
+- CodeFile uses `rememberCodeDocument`, `rememberCodeFileState`, the real
+  `GutterDecoration` type and the library's own clipboard action.
+- The Kotlin 2.5 compiler emits named ES module exports. A one-line
+  ES module façade exposes them to the custom element; Vite takes care of
+  code splitting and dynamically imported grammars/themes.
 
 Relevant upstream APIs:
 [Kotlin/Wasm JS interop](https://kotlinlang.org/docs/wasm-js-interop.html) and
-[Compose Multiplatform web](https://kotlinlang.org/docs/multiplatform/compose-multiplatform-entry-points.html).
+[Compose web entry points](https://kotlinlang.org/docs/multiplatform/compose-multiplatform-entry-points.html).
 
-## Scope
+## Verify
 
-This is a spike, not a published component API. It uses the same underlying
-Compose renderer used by ktlib's UI modules. It is not an HTML renderer:
-Compose draws into a canvas, with a separate accessibility semantics tree.
-It needs WebGL2 and modern WebAssembly support, explicit container dimensions,
-and ships the shared Skiko renderer. Ordinary HTML layout and styling continue
-outside the canvas; arbitrary CSS cannot style the internal Compose controls.
-The adapter exposes one counter to prove the boundary before wrapping larger
-components such as CodeView and the Satteri renderer.
-
-## Results
-
-Verified on Chromium 158 using the actual optimized distribution at 960 px and
-390 px viewport widths. Both browser runs passed, including real canvas clicks
-and the accessibility tree's label update. No uncaught browser exceptions.
-
-Build the optimized distribution independently:
+From the spike directory with its preview running:
 
 ```sh
-./gradlew -p experiments/compose-web-components wasmJsBrowserDistribution
+npx playwright install chromium
+node tests/code-browser-smoke.cjs
+SPIKE_WIDTH=390 node tests/code-browser-smoke.cjs
+node tests/browser-smoke.cjs
 ```
 
-On this checkout (Kotlin 2.5.0, Compose 1.13.0, Skiko 0.156.1):
+`CHROMIUM_PATH` can point at an existing Chromium executable.
+`SPIKE_URL` selects a different page URL.
 
-| Initial payload | Raw bytes | Gzip bytes |
-| --- | ---: | ---: |
-| Skiko Wasm | 7,414,882 | 3,035,594 |
-| Kotlin Wasm | 2,007,817 | 681,200 |
-| Bundle JS | 915,435 | 142,980 |
-| HTML and adapter JS | 5,687 | 2,424 |
-| Total | 10,343,821 | 3,862,198 |
+Chromium 158 tests of the optimized build passed at desktop and 390 px
+mobile widths. They exercise real Lumis tokenization, exact clipboard copy, source/language/theme
+props, markers, JS-initiated scrolling, canvas wheel input and state events,
+disconnect/remount, and the original two-counter proof. No uncaught browser
+exceptions. Physical Android interaction is not simulated by the viewport
+test.
 
-These are file sizes, not measured network timings; source maps are excluded.
-Webpack reports three expected asset/entrypoint performance warnings, which
-are not suppressed. The bundle is loaded once per page, not once per island,
-but each viewport has its own rendering resources. This is practical for a
-few substantial widgets; it is not a recommendation to replace small native
-DOM controls with dozens of tiny canvas islands. Browser-specific GPU memory,
-keyboard accessibility and large numbers of mounts deserve separate testing.
+## Payload and tradeoffs
+
+Vite's production build with both demos and all supported grammars is about
+28.8 MB of assets, but only the needed chunks are requested on each page.
+The initial Kotlin CodeFile screen requested 16,212,150 raw bytes (4,752,250
+bytes when gzipping those individual files), including:
+
+- Skiko: 7,414,882 raw bytes, 3,035,594 gzip bytes.
+- Kotlin/Compose executable: 3,185,104 raw bytes, 1,078,769 gzip bytes.
+- Kotlin grammar: 4,129,886 raw bytes, 320,417 gzip bytes.
+
+These are measured asset sizes, not network timing or memory measurements.
+The separate TypeScript and theme chunks are loaded on demand. The upstream
+Skiko and Tree-sitter libraries contain eval calls that Vite warns about;
+the spike does not suppress those warnings.
+
+For a few substantial embedded components this is promising, but this is
+not a DOM renderer. Compose uses a canvas and separate accessibility
+semantics tree; ordinary CSS cannot style its internals. It requires
+WebGL2 and modern WebAssembly, and each viewport has its own rendering
+resources. GPU memory and keyboard accessibility should be tested for
+larger production integrations.

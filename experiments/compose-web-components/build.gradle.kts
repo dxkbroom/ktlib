@@ -6,9 +6,7 @@ plugins {
 
 kotlin {
     wasmJs {
-        browser {
-            commonWebpackConfig { outputFileName = "compose-widgets.js" }
-        }
+        browser()
         binaries.executable()
     }
     sourceSets {
@@ -17,12 +15,18 @@ kotlin {
             implementation(libs.compose.mp.foundation)
             implementation(libs.compose.mp.ui)
             implementation(libs.compose.mp.material3)
+            implementation(project(":code-compose"))
+            implementation(libs.coroutines.core)
         }
     }
 }
 
-tasks
-    .matching { it.name == "wasmJsProductionExecutableCompileSync" }
-    .configureEach {
-        mustRunAfter("wasmJsBrowserDevelopmentWebpack")
+tasks.register<Sync>("prepareVite") {
+    group = "build"
+    description = "Compile Kotlin/Wasm and prepare its resources for Vite."
+    dependsOn("wasmJsProductionExecutableCompileSync", "kotlinWasmNpmInstall")
+    from(layout.buildDirectory.dir("wasm/packages/compose-web-components/kotlin/composeResources")) {
+        into("composeResources")
     }
+    into(layout.buildDirectory.dir("vite-public"))
+}

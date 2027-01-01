@@ -10,7 +10,7 @@ const { chromium } = require("playwright");
     const page = await browser.newPage({ viewport: { width: Number(process.env.SPIKE_WIDTH || 960), height: 900 } });
     const errors = [];
     page.on("pageerror", (error) => { errors.push(error.message); console.error(error.message); });
-    await page.goto(process.env.SPIKE_URL || "http://127.0.0.1:8080");
+    await page.goto(process.env.SPIKE_URL || "http://127.0.0.1:8080/counter.html");
     await page.waitForFunction(() => document.querySelector("#status").value.includes("Mounts: 2"));
     const status = () => page.locator("#status").textContent();
     const first = page.locator("#first");
