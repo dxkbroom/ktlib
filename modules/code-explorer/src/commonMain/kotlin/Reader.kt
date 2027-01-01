@@ -50,6 +50,10 @@ internal class Lru<K, V : Any>(private val limit: Int) {
         if (entries.size > limit) entries.remove(entries.keys.first())
     }
 
+    fun removeIf(predicate: (V) -> Boolean) {
+        entries.values.removeAll(predicate)
+    }
+
     fun clear() = entries.clear()
 }
 
@@ -73,6 +77,7 @@ internal class Reader(
     private val scope: CoroutineScope,
     private val highlighter: SyntaxHighlighter?,
     private val policy: ReaderPolicy,
+    private val worker: CoroutineDispatcher = Dispatchers.Default,
 ) {
     private val windows = Lru<Address, Snapshot>(policy.cachedWindows)
     private val bookmarks = Lru<SourcePath, Request>(policy.rememberedPositions)
@@ -186,6 +191,7 @@ internal class Reader(
                 highlighter.languageFor(view.file.path),
                 highlighter,
                 policy.highlightHeadStart,
+                worker,
             ) { preview ->
                 timer?.cancel()
                 publish(Snapshot(view, preview), next)
@@ -208,7 +214,11 @@ internal class Reader(
         shown = snapshot
         pending = null
         stale = false
-        history = next.history.filter { it < view.file.sizeBytes }
+        windows.removeIf { it.view.file.path == view.file.path && it.view.file != view.file }
+        history =
+            next.history
+                .filter { it < view.file.sizeBytes }
+                .dropLastWhile { it == view.requestedOffset }
         bookmarks[view.file.path] = Request(view.address, history)
         if (snapshot.document?.status != HighlightStatus.Loading) windows[view.address] = snapshot
     }

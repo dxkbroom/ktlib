@@ -151,7 +151,7 @@ private fun ReaderLab() {
                 state.open(if (state.activePath == first) second else first)
             }
             BasicText(
-                "${source.reads} reads · Scroll, switch files, then return",
+                "Reads ${source.reads} · Scroll, switch files, then return",
                 Modifier.align(Alignment.CenterVertically).padding(start = 4.dp),
                 style = colors.typography.small.copy(color = colors.muted),
             )
