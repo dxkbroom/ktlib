@@ -39,3 +39,7 @@ dependencies {
     implementation(libs.activity.compose)
     implementation("androidx.compose.foundation:foundation")
 }
+
+java {
+    toolchain { languageVersion.set(JavaLanguageVersion.of(17)) }
+}

@@ -26,3 +26,8 @@ lang-json for the first and lang-kotlin/lang-blood for the second.
 
 The existing recommended native payload compresses to 2.86 MB. The JSON
 consumer removes 57.7% of that ZIP entry; Kotlin/Blood removes 36.1%.
+
+The same public Kotlin/JVM consumer probe was also compiled directly with
+Kotlin 2.5.0 and the two selected JNI libraries. Both returned PASS, including
+the selected theme load and rejection of the other theme. This independent
+compiler probe is separate from verification of the Gradle task graph.

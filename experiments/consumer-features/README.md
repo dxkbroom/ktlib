@@ -85,7 +85,8 @@ production isolated-project or transitive capability resolver.
 
 See [native payload measurements](docs/native-payloads.md), including the
 original recommended-language baseline and direct C ABI rejection of
-unselected parsers.
+unselected parsers. See also [web payload measurements](docs/web-payloads.md),
+with actual Chromium results.
 
 The experiment intentionally keeps consumer selection separate from
 runtime parser configuration. A future Satteri integration would map
