@@ -77,6 +77,35 @@ instead; bookmarks stay selected until the user toggles them off.
 not application operations or navigation history. `AdaptiveSidebar` renders a collapsible left pane on desktop and a
 right drawer on narrow screens.
 
+## Trees
+
+Use stable, nonempty keys for occurrences. A label or a JSON value can appear more than once.
+The in-memory adapter asks for the direct children of each visible item. Give the list bounded height.
+
+```kotlin
+val tree = rememberTreeState(TreeSelectionMode.Multiple)
+TreeView(
+    roots = listOf("project"),
+    key = { it },
+    children = { if (it == "project") listOf("docs", "src") else emptyList() },
+    state = tree,
+    modifier = Modifier.height(320.dp),
+) { name ->
+    TreeRow(if (expanded) Lucide.FolderOpen else Lucide.Folder, name)
+}
+```
+
+The content lambda can render any composable. Use `TreeDisclosure()`, `Modifier.treeIndent()` and
+`Modifier.treeGuides(color)` independently. See the
+[JSON inspector](../../examples/uikit-gallery/src/commonMain/kotlin/JsonInspector.kt) for custom rows. `PanelHeader`
+uses the same actions as `ActionBar`. Pass `compact = true` on pointer layouts.
+
+For paged or asynchronous data, project only the visible rows into `TreeModel`. Its `onToggle` callback requests a
+provider change. Each `TreeItem` has a depth and a nullable expansion flag. Use null for leaves and
+`interactive = false` for loading messages or rows with their own controls. A controlled model owns expansion.
+Use `state.scrollTo(key)` after resolving a path. See the [interaction contract](../../docs/tree-view.md) for
+selection, keyboard navigation and planned drag support.
+
 ## Theme motion
 
 ```kotlin

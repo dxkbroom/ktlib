@@ -21,6 +21,33 @@ and open a path programmatically. Desktop shows the expandable tree beside
 the file. Narrow layouts use a dismissible Files panel opened from the header;
 choosing a file dismisses the panel and preserves the code viewport.
 
+## File panel
+
+Use **Locate open file** to show the active file, even on another directory page. This preserves the current byte
+window. **Collapse all** keeps the reader open. **Refresh source** reloads the root and resets the file to its start.
+The overflow menu toggles indent guides and file sizes.
+
+Right-click or use the row menu to copy relative paths. Ctrl/Cmd-click toggles entries and Shift-click selects a range.
+Long press on narrow layouts to start multi-selection. The playground offers desktop reveal and absolute paths for
+local projects. Reveal falls back to opening the enclosing folder when item selection is unavailable. GitHub links
+use the resolved commit. Hosts can add actions and decorate entries without changing a provider.
+
+```kotlin
+CodeExplorer(
+    state = state,
+    decoration = { entry ->
+        if (entry.path in modified) EntryDecoration(badge = "M") else EntryDecoration()
+    },
+    entryActions = { paths ->
+        listOf(Action.Command("inspect", "Inspect selection", Lucide.Search, { inspect(paths) }))
+    },
+)
+```
+
+`entryActions` receives the full targeted selection including hidden descendants. Revalidate paths before invoking
+external operations. The default `SourceTree.locate` walks bounded directory pages. Local sources find the target
+page in one sorted enumeration.
+
 ## Source providers
 
 ```kotlin
