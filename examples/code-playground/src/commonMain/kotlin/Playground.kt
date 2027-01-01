@@ -121,6 +121,7 @@ fun Playground(
     onAppearanceChange: (Appearance) -> Unit = {},
     additionalExamples: List<PlaygroundExample> = emptyList(),
 ) {
+    val explorerExample = rememberExplorerExample()
     val lumis = remember { Lumis(listOf(NieveLanguagePack())) }
     var dark by rememberSaveable { mutableStateOf(true) }
     var selected by rememberSaveable { mutableStateOf("primitives") }
@@ -178,7 +179,7 @@ fun Playground(
                                     }
                                 }
                             },
-                        ) + additionalExamples
+                        ) + explorerExample + additionalExamples
                     val example = examples.firstOrNull { it.id == selected } ?: examples.first()
                     val colors = LocalUIKitTheme.current
                     BoxWithConstraints(

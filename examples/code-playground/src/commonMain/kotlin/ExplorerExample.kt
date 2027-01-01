@@ -1,0 +1,425 @@
+package io.github.dxkbroom.examples.code.playground
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
+import com.composables.icons.lucide.ChevronDown
+import com.composables.icons.lucide.FolderTree
+import com.composables.icons.lucide.Github
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.RefreshCw
+import com.composables.icons.lucide.Search
+import io.github.dxkbroom.code.explorer.CodeExplorer
+import io.github.dxkbroom.code.explorer.FolderState
+import io.github.dxkbroom.code.explorer.GitHubSourceTree
+import io.github.dxkbroom.code.explorer.MemorySourceTree
+import io.github.dxkbroom.code.explorer.SourcePath
+import io.github.dxkbroom.code.explorer.SourceProblem
+import io.github.dxkbroom.code.explorer.SourceResult
+import io.github.dxkbroom.code.explorer.SourceRevision
+import io.github.dxkbroom.code.explorer.SourceTree
+import io.github.dxkbroom.code.explorer.rememberCodeExplorerState
+import io.github.dxkbroom.uikit.ActionRow
+import io.github.dxkbroom.uikit.IconButton
+import io.github.dxkbroom.uikit.LocalUIKitTheme
+import io.ktor.client.HttpClient
+import kotlinx.coroutines.flow.first
+
+private sealed interface ExplorerTarget {
+    val title: String
+    val initialPath: SourcePath?
+
+    data object Fixture : ExplorerTarget {
+        override val title = "Sample repository"
+        override val initialPath = SourcePath.of("src/Example.kt")
+    }
+
+    data class Repository(
+        val owner: String,
+        val repository: String,
+        val ref: String,
+        override val initialPath: SourcePath? = null,
+    ) : ExplorerTarget {
+        override val title = "$owner/$repository"
+    }
+}
+
+private val ExplorerPresets =
+    listOf(
+        ExplorerTarget.Repository("dxkbroom", "ktlib", "main", SourcePath.of("README.md")),
+        ExplorerTarget.Repository("dxkbroom", "nieve", "main", SourcePath.of("README.md")),
+        ExplorerTarget.Repository(
+            "MenkeTechnologies",
+            "strykelang",
+            "c3e8aad227ca2c6f890b28f1a1a324013ddb5b6b",
+            SourcePath.of("strykelang/builtins.rs"),
+        ),
+    )
+
+private val FixtureTree =
+    MemorySourceTree(
+        sourceKey = "code-playground-sample",
+        revision = SourceRevision("1"),
+        files =
+            mapOf(
+                SourcePath.of("README.md") to
+                    """
+                    # Example repository
+
+                    A virtual tree backing the same explorer as the filesystem and GitHub providers.
+                    Select a file, collapse a directory or change the active repository.
+                    """
+                        .trimIndent()
+                        .encodeToByteArray(),
+                SourcePath.of("src/Example.kt") to
+                    """
+                    package example
+
+                    data class Note(val title: String, val tags: Set<String>)
+
+                    fun find(notes: List<Note>, tag: String): List<Note> =
+                        notes.filter { tag in it.tags }
+
+                    val notes = listOf(
+                        Note("Code explorer", setOf("kotlin", "compose")),
+                        Note("Lazy sources", setOf("architecture")),
+                    )
+                    """
+                        .trimIndent()
+                        .encodeToByteArray(),
+                SourcePath.of("src/parser/config.json") to
+                    """
+                    {
+                        "version": 1,
+                        "maxBytes": 131072,
+                        "readOnly": true
+                    }
+                    """
+                        .trimIndent()
+                        .encodeToByteArray(),
+                SourcePath.of("scripts/format.sh") to
+                    """
+                    #!/usr/bin/env sh
+                    set -eu
+                    ./gradlew spotlessApply
+                    """
+                        .trimIndent()
+                        .encodeToByteArray(),
+                SourcePath.of("docs/source-model.md") to
+                    """
+                    # Source model
+
+                    Identity belongs to the file's path within a provider.
+                    Revision identifies the snapshot.
+                    Byte offsets make large-file navigation independent of a full line index.
+                    """
+                        .trimIndent()
+                        .encodeToByteArray(),
+            ),
+    )
+
+/** Own a single reusable client for the whole gallery lifetime, not each repository or request. */
+@Composable
+fun rememberExplorerExample(): PlaygroundExample {
+    val client = remember { createExplorerHttpClient() }
+    DisposableEffect(client) { onDispose { client.close() } }
+    return remember(client) {
+        PlaygroundExample("explorer", "Code explorer", Lucide.FolderTree) {
+            RepositoryExplorer(client)
+        }
+    }
+}
+
+private sealed interface ExplorerLoad {
+    data object Loading : ExplorerLoad
+
+    data class Ready(val source: SourceTree, val commit: SourceRevision?) : ExplorerLoad
+
+    data class Failed(val problem: SourceProblem) : ExplorerLoad
+}
+
+@Composable
+private fun RepositoryExplorer(client: HttpClient) {
+    val colors = LocalUIKitTheme.current
+    var target by remember { mutableStateOf<ExplorerTarget>(ExplorerTarget.Fixture) }
+    var reload by remember { mutableStateOf(0) }
+    val load =
+        key(target, reload) {
+            produceState<ExplorerLoad>(
+                    if (target == ExplorerTarget.Fixture) ExplorerLoad.Ready(FixtureTree, null)
+                    else ExplorerLoad.Loading,
+                ) {
+                    val current = target
+                    value =
+                        when (current) {
+                            ExplorerTarget.Fixture -> ExplorerLoad.Ready(FixtureTree, null)
+                            is ExplorerTarget.Repository ->
+                                when (
+                                    val opened =
+                                        GitHubSourceTree.open(
+                                            client,
+                                            current.owner,
+                                            current.repository,
+                                            current.ref,
+                                            explorerRangeVerification,
+                                        )
+                                ) {
+                                    is SourceResult.Ok ->
+                                        ExplorerLoad.Ready(opened.value, opened.value.commit)
+                                    is SourceResult.Unavailable ->
+                                        ExplorerLoad.Failed(opened.problem)
+                                }
+                        }
+                }
+                .value
+        }
+    Column(Modifier.fillMaxSize().background(colors.surface)) {
+        RepositoryPicker(
+            target,
+            commit = (load as? ExplorerLoad.Ready)?.commit,
+            onSelect = { next ->
+                if (next == target) reload++ else target = next
+            },
+        )
+        when (val current = load) {
+            ExplorerLoad.Loading ->
+                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    BasicText(
+                        "Opening repository…",
+                        style = colors.typography.body.copy(color = colors.muted),
+                    )
+                }
+            is ExplorerLoad.Failed ->
+                Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                    BasicText(
+                        problemLabel(current.problem),
+                        style = colors.typography.body.copy(color = colors.text),
+                    )
+                    ActionRow(Lucide.RefreshCw, "Retry repository", { reload++ })
+                }
+            is ExplorerLoad.Ready ->
+                key(current.source) {
+                    val state = rememberCodeExplorerState(current.source)
+                    val initialPath = target.initialPath
+                    LaunchedEffect(state, initialPath) {
+                        state.start()
+                        if (initialPath != null) {
+                            val root = snapshotFlow {
+                                state.folder(SourcePath.Root)
+                            }
+                                .first { it is FolderState.Ready || it is FolderState.Failed }
+                            if (root is FolderState.Ready) state.open(initialPath)
+                        }
+                    }
+                    CodeExplorer(state, Modifier.weight(1f))
+                }
+        }
+    }
+}
+
+@Composable
+private fun RepositoryPicker(
+    target: ExplorerTarget,
+    commit: SourceRevision?,
+    onSelect: (ExplorerTarget) -> Unit,
+) {
+    val colors = LocalUIKitTheme.current
+    var open by remember { mutableStateOf(false) }
+    var custom by remember { mutableStateOf(false) }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val menuWidth = minOf(360.dp, maxWidth - 16.dp).coerceAtLeast(160.dp)
+        Row(
+            Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                BasicText(
+                    target.title,
+                    style = colors.typography.body.copy(color = colors.text),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (target is ExplorerTarget.Repository) {
+                    BasicText(
+                        commit?.value?.take(12)?.let { "Commit $it" } ?: target.ref,
+                        style = colors.typography.small.copy(color = colors.muted),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            Box {
+                IconButton(Lucide.ChevronDown, "Choose repository", { open = !open })
+                if (open) {
+                    Popup(
+                        alignment = Alignment.TopEnd,
+                        onDismissRequest = {
+                            open = false
+                            custom = false
+                        },
+                        properties = PopupProperties(focusable = true),
+                    ) {
+                        Column(
+                            Modifier.width(menuWidth)
+                                .background(
+                                    colors.raised,
+                                    RoundedCornerShape(colors.metrics.cornerRadius),
+                                )
+                                .border(
+                                    1.dp,
+                                    colors.border,
+                                    RoundedCornerShape(colors.metrics.cornerRadius),
+                                )
+                                .padding(6.dp),
+                        ) {
+                            if (!custom) {
+                                ActionRow(
+                                    Lucide.FolderTree,
+                                    "Sample repository",
+                                    {
+                                        onSelect(ExplorerTarget.Fixture)
+                                        open = false
+                                    },
+                                )
+                                ExplorerPresets.forEach { preset ->
+                                    ActionRow(
+                                        Lucide.Github,
+                                        if (preset.repository == "strykelang")
+                                            "${preset.title} · large file"
+                                        else preset.title,
+                                        {
+                                            onSelect(preset)
+                                            open = false
+                                        },
+                                    )
+                                }
+                                ActionRow(
+                                    Lucide.Search,
+                                    "Other public GitHub repository",
+                                    { custom = true },
+                                )
+                            } else {
+                                CustomRepositoryForm(
+                                    onOpen = { repository ->
+                                        onSelect(repository)
+                                        open = false
+                                        custom = false
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CustomRepositoryForm(onOpen: (ExplorerTarget.Repository) -> Unit) {
+    val colors = LocalUIKitTheme.current
+    val repository = rememberTextFieldState()
+    val ref = rememberTextFieldState(initialText = "main")
+    val reference = ref.text.toString()
+    val normalized =
+        repository.text
+            .toString()
+            .trim()
+            .removePrefix("https://github.com/")
+            .trimEnd('/')
+            .removeSuffix(".git")
+    val parts = normalized.split('/')
+    val validRepository =
+        parts.size == 2 &&
+            parts[0].matches(Regex("[A-Za-z0-9-]+")) &&
+            parts[1].matches(Regex("[A-Za-z0-9_.-]+")) &&
+            parts[1] !in setOf(".", "..")
+    val validRef =
+        reference.isNotBlank() && reference.trim() !in setOf(".", "..") && '\u0000' !in reference
+    Column(Modifier.padding(8.dp)) {
+        BasicText(
+            "GitHub owner/repository",
+            style = colors.typography.small.copy(color = colors.muted),
+        )
+        RepositoryField(repository, 180, "GitHub owner/repository")
+        BasicText(
+            "Branch, tag or commit",
+            Modifier.padding(top = 8.dp),
+            style = colors.typography.small.copy(color = colors.muted),
+        )
+        RepositoryField(ref, 200, "Branch, tag or commit")
+        ActionRow(
+            Lucide.Github,
+            "Open repository",
+            {
+                if (validRepository && validRef) {
+                    onOpen(ExplorerTarget.Repository(parts[0], parts[1], reference.trim()))
+                }
+            },
+            enabled = validRepository && validRef,
+        )
+    }
+}
+
+@Composable
+private fun RepositoryField(state: TextFieldState, limit: Int, label: String) {
+    val colors = LocalUIKitTheme.current
+    BasicTextField(
+        state = state,
+        inputTransformation =
+            InputTransformation {
+                if (length > limit) revertAllChanges()
+            },
+        modifier =
+            Modifier.fillMaxWidth()
+                .padding(top = 4.dp)
+                .border(1.dp, colors.border, RoundedCornerShape(6.dp))
+                .padding(8.dp)
+                .semantics { contentDescription = label },
+        textStyle = colors.typography.body.copy(color = colors.text),
+        cursorBrush = SolidColor(colors.focus),
+        lineLimits = TextFieldLineLimits.SingleLine,
+    )
+}
+
+private fun problemLabel(problem: SourceProblem) =
+    when (problem) {
+        SourceProblem.Missing -> "Repository or ref not found. Check that it is public."
+        SourceProblem.Forbidden -> "GitHub refused the request. Public API rate limits may apply."
+        SourceProblem.RateLimited -> "GitHub API rate limit reached."
+        is SourceProblem.Transport -> problem.message
+        else -> "Unable to open this repository: $problem"
+    }

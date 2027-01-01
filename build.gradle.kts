@@ -61,6 +61,7 @@ val publishedModules =
         ":modules:lumis",
         ":modules:lumis-nieve",
         ":modules:code-compose",
+        ":modules:code-explorer",
         ":modules:satteri-code",
         ":modules:satteri",
         ":modules:satteri-compose",
@@ -98,6 +99,9 @@ subprojects {
                 exclude { element ->
                     element.file.name == "Bridge.kt" || element.file.name.startsWith("Bridge.")
                 }
+            }
+            if (project.path == ":examples:code-playground" && name != "detekt") {
+                exclude { element -> element.file.name == "ExplorerHttpClient.kt" }
             }
             if (project.path == ":modules:uikit" && name != "detekt") {
                 exclude { element -> element.file.name.startsWith("PlainTextClipboard") }
@@ -159,6 +163,7 @@ tasks.register("syntaxLint") {
         ":modules:lumis:detekt",
         ":modules:lumis-nieve:detekt",
         ":modules:code-compose:detekt",
+        ":modules:code-explorer:detekt",
         ":modules:satteri-code:detekt",
         ":examples:code-playground:detekt",
         ":examples:code-playground:androidApp:detekt",
@@ -179,6 +184,10 @@ val semanticLint =
         description =
             "Run type-resolved Detekt on main and test JVM, KMP JVM and Android debug compilations; verify custom lint fixture."
         dependsOn(
+            ":modules:code-explorer:detektMainJvm",
+            ":modules:code-explorer:detektTestJvm",
+            ":modules:code-explorer:detektMainAndroid",
+            ":modules:code-explorer:detektHostTestAndroid",
             ":modules:code-compose:detektMainJvm",
             ":modules:code-compose:detektTestJvm",
             ":modules:code-compose:detektMainAndroid",
