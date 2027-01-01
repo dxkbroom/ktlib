@@ -102,8 +102,10 @@ fun CodeFile(
     state: CodeFileState = rememberCodeFileState(),
     theme: SyntaxTheme? = null,
     decorations: List<CodeDecoration> = emptyList(),
+    prepared: CodeDocument? = null,
 ) {
-    val document = rememberCodeDocument(file.source, file.language)
+    val document = prepared ?: rememberCodeDocument(file.source, file.language)
+    require(document.source == file.source) { "Prepared document must match the displayed file" }
     val resolved = rememberSyntaxTheme(theme)
     val partial =
         file.firstLine != 1 ||
