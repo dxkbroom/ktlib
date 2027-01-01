@@ -55,7 +55,7 @@ private constructor(
     val commit: SourceRevision,
     tree: SourceRevision,
     private val verification: RangeVerification,
-) : SourceTree {
+) : ImmutableSourceTree {
     fun permalink(entry: SourceEntry): String {
         val type = if (entry is SourceEntry.Directory) "tree" else "blob"
         val path = entry.path.value.split('/').joinToString("/") { it.encodeURLPathPart() }

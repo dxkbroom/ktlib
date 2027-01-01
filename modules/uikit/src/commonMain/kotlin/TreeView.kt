@@ -182,7 +182,12 @@ fun <T> TreeView(
     actions: ((T, Set<String>) -> List<Action>)? = null,
     content: @Composable TreeRowScope.(T) -> Unit,
 ) {
-    val list = rememberLazyListState()
+    val list = key(state) { rememberLazyListState(state.viewport.first, state.viewport.second) }
+    DisposableEffect(state, list) {
+        onDispose {
+            state.viewport = list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset
+        }
+    }
     val requester = remember { FocusRequester() }
     var hasFocus by remember { mutableStateOf(false) }
     var menuKey by remember(state) { mutableStateOf<String?>(null) }

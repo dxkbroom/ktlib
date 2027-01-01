@@ -21,10 +21,33 @@ and open a path programmatically. Desktop shows the expandable tree beside
 the file. Narrow layouts use a dismissible Files panel opened from the header;
 choosing a file dismisses the panel and preserves the code viewport.
 
+## Responsive reading
+
+`CodeExplorer(tree)` and `rememberCodeExplorerState(tree)` use the inherited highlighter. A cached revisit restores
+text, syntax and scroll immediately. On a slow open, `displayedFile` stays readable while `pending` tracks the
+target. Use `failure`, `stale` and `retry()` for a custom header. For a directly constructed `CodeExplorerState`,
+pass a highlighter to prepare and reuse documents. Omitting it leaves highlighting to the view.
+
+```kotlin
+val workspace = rememberCodeExplorerWorkspace<String>(
+    capacity = 3,
+    policy = ReaderPolicy(cachedWindows = 4, rememberedPositions = 128),
+)
+var active by remember { mutableStateOf<CodeExplorerState?>(null) }
+LaunchedEffect(workspace, repositoryKey) {
+    val tree = workspace[repositoryKey]?.source ?: resolveTree(repositoryKey)
+    active = workspace.open(repositoryKey, tree)
+}
+active?.let { CodeExplorer(it) }
+```
+
+Use a key that includes the repository and requested ref. Call `workspace.remove(key)` to forget a session.
+See the [reader design](../../docs/responsive-code-reader.md) for timing policies, validation and memory limits.
+
 ## File panel
 
 Use **Locate open file** to show the active file, even on another directory page. This preserves the current byte
-window. **Collapse all** keeps the reader open. **Refresh source** reloads the root and resets the file to its start.
+window. **Collapse all** keeps the reader open. **Refresh source** reloads the root and requested window.
 The overflow menu toggles indent guides and file sizes.
 
 Right-click or use the row menu to copy relative paths. Ctrl/Cmd-click toggles entries and Shift-click selects a range.

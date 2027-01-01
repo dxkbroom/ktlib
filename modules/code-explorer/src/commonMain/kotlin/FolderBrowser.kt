@@ -98,6 +98,7 @@ internal fun FolderBrowser(
     var guides by remember { mutableStateOf(true) }
     var details by remember { mutableStateOf(false) }
     val active = state.activePath
+    val opening = state.pending?.takeUnless { it.phase == OpeningPhase.Quiet }?.path
     val clipboard = LocalClipboard.current
     val uri = LocalUriHandler.current
     val copy = rememberActionFeedbackState()
@@ -239,6 +240,7 @@ internal fun FolderBrowser(
                         entry,
                         decoration(entry),
                         entry.path == active,
+                        entry.path == opening,
                         guides,
                         details,
                         hidden,
@@ -306,6 +308,7 @@ private fun TreeRowScope.EntryRow(
     entry: SourceEntry,
     style: EntryDecoration,
     active: Boolean,
+    opening: Boolean,
     guides: Boolean,
     details: Boolean,
     hidden: Int,
@@ -365,7 +368,8 @@ private fun TreeRowScope.EntryRow(
         style.iconTint ?: tint,
         style.labelColor ?: if (entry is SourceEntry.Unsupported) colors.muted else colors.text,
     ) {
-        if (badge != null)
+        if (opening) Box(Modifier.width(16.dp).height(3.dp).background(colors.focus))
+        else if (badge != null)
             BasicText(
                 badge,
                 style = colors.typography.small.copy(color = style.badgeColor ?: colors.muted),

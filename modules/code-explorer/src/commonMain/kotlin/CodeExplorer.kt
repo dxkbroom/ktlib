@@ -7,12 +7,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
@@ -20,6 +24,7 @@ import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -29,7 +34,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -44,15 +51,17 @@ import com.composables.icons.lucide.Goal
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.RefreshCw
 import io.github.dxkbroom.code.compose.CodeFile
+import io.github.dxkbroom.code.compose.CodeFileState
 import io.github.dxkbroom.code.compose.LocalSyntaxHighlighter
 import io.github.dxkbroom.code.compose.SourceFile
+import io.github.dxkbroom.code.compose.rememberSyntaxTheme
 import io.github.dxkbroom.uikit.Action
 import io.github.dxkbroom.uikit.ActionRow
 import io.github.dxkbroom.uikit.AdaptiveSidebar
 import io.github.dxkbroom.uikit.IconButton
 import io.github.dxkbroom.uikit.LocalUIKitTheme
-import io.github.dxkbroom.uikit.TreeSelectionMode
-import io.github.dxkbroom.uikit.TreeState
+import io.github.dxkbroom.uikit.ProgressStroke
+import io.github.dxkbroom.uikit.SkeletonBar
 
 /** GitHub-like source navigation with a composition-owned controller. */
 @Composable
@@ -82,7 +91,7 @@ fun CodeExplorer(
     entryActions: (List<SourcePath>) -> List<Action> = { emptyList() },
 ) {
     val colors = LocalUIKitTheme.current
-    val tree = remember(state) { TreeState(TreeSelectionMode.Multiple) }
+    val tree = state.tree
     LaunchedEffect(state) { state.start() }
     BoxWithConstraints(modifier.fillMaxSize()) {
         val mobile = maxWidth < colors.metrics.panelBreakpoint
@@ -108,12 +117,40 @@ fun CodeExplorer(
             },
         ) {
             Column(Modifier.fillMaxSize().background(colors.surface)) {
+                val pending = state.pending?.takeUnless { it.phase == OpeningPhase.Quiet }
+                val failure = state.failure?.takeIf { state.displayedFile != null }
                 Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                    Modifier.fillMaxWidth()
+                        .height(colors.metrics.touchTarget)
+                        .padding(horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Label("Code explorer", Modifier.weight(1f))
-                    if (!filesOpen)
+                    val title =
+                        when {
+                            failure != null -> {
+                                val prefix =
+                                    if (state.stale) "Possibly stale"
+                                    else "Couldn’t open ${failure.path.name}"
+                                "$prefix · ${failure.problem.description()}"
+                            }
+                            pending?.phase == OpeningPhase.Detail -> "Opening ${pending.path.name}…"
+                            else -> "Code explorer"
+                        }
+                    BasicText(
+                        title,
+                        Modifier.weight(1f).padding(start = 8.dp).semantics {
+                            liveRegion = LiveRegionMode.Polite
+                        },
+                        style =
+                            colors.typography.body.copy(
+                                color = if (failure != null) colors.warning else colors.text,
+                            ),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (failure != null)
+                        IconButton(Lucide.RefreshCw, "Retry ${failure.path.name}", state::retry)
+                    if (!filesOpen && failure == null)
                         IconButton(
                             Lucide.RefreshCw,
                             "Refresh source",
@@ -128,7 +165,19 @@ fun CodeExplorer(
                         { filesOpen = !filesOpen },
                     )
                 }
-                when (val view = state.fileState) {
+                Box(Modifier.fillMaxWidth().height(2.dp)) {
+                    if (pending != null)
+                        ProgressStroke(
+                            Modifier.semantics {
+                                contentDescription = "Opening ${pending.path.name}"
+                            },
+                        )
+                }
+                val file = state.fileState
+                when (
+                    val view =
+                        if (file is FileState.Loading && pending == null) FileState.Empty else file
+                ) {
                     FileState.Empty ->
                         RepositoryHome(
                             state,
@@ -139,20 +188,49 @@ fun CodeExplorer(
                             onChooseRepository = onChooseRepository,
                             modifier = Modifier.weight(1f),
                         )
-                    is FileState.Loading ->
-                        CenterLabel("Loading ${view.path.name}…", Modifier.weight(1f))
+                    is FileState.Loading -> ReaderScaffold(Modifier.weight(1f))
                     is FileState.Failed -> {
                         Column(Modifier.weight(1f).padding(12.dp)) {
-                            Label(view.problem.description())
+                            Label("${view.path.name} · ${view.problem.description()}")
                             ActionRow(
                                 Lucide.RefreshCw,
-                                "Retry from start",
-                                { state.open(view.path) },
+                                "Retry",
+                                state::retry,
                             )
                         }
                     }
                     is FileState.Ready -> FileWindow(state, view, Modifier.weight(1f))
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReaderScaffold(modifier: Modifier) {
+    val colors = LocalUIKitTheme.current
+    val widths = listOf(.34f, 0f, .58f, .42f, .29f, .48f, .08f, 0f, .61f, .32f, .45f, .2f, .08f)
+    Column(modifier.fillMaxWidth().border(1.dp, colors.border)) {
+        Column(
+            Modifier.fillMaxWidth()
+                .background(colors.raised)
+                .height(colors.metrics.touchTarget)
+                .padding(start = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
+        ) {
+            SkeletonBar(Modifier.fillMaxWidth(.33f).height(9.dp))
+            SkeletonBar(Modifier.fillMaxWidth(.19f).height(6.dp))
+        }
+        Spacer(Modifier.height(8.dp))
+        widths.forEachIndexed { index, width ->
+            Row(
+                Modifier.fillMaxWidth().height(20.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Spacer(Modifier.width(16.dp))
+                SkeletonBar(Modifier.width(14.dp).height(7.dp))
+                Spacer(Modifier.width(if (index in 3..5 || index in 9..11) 42.dp else 20.dp))
+                if (width > 0) SkeletonBar(Modifier.fillMaxWidth(width).height(8.dp))
             }
         }
     }
@@ -266,12 +344,12 @@ private fun RepositoryHome(
     }
 }
 
+internal data class ReadingPosition(val lineIndex: Int = 0, val pixels: Int = 0)
+
 @Composable
 private fun FileWindow(state: CodeExplorerState, view: FileState.Ready, modifier: Modifier) {
-    val extension = view.file.path.name.substringAfterLast('.', "").lowercase()
-    val language =
-        LocalSyntaxHighlighter.current.languages.firstOrNull { extension in it.extensions }?.id
-            ?: "plaintext"
+    val language = (state.highlighter ?: LocalSyntaxHighlighter.current).languageFor(view.file.path)
+    val theme = rememberSyntaxTheme()
     Column(modifier.fillMaxWidth()) {
         if (view.nextOffset != null || view.requestedOffset > 0) {
             WindowToolbar(state, view)
@@ -281,7 +359,23 @@ private fun FileWindow(state: CodeExplorerState, view: FileState.Ready, modifier
                 CenterLabel("This byte window is not UTF-8 text.", Modifier.weight(1f))
             is WindowContent.Text -> {
                 val window = content.window
-                key(view.file.id, view.file.revision, view.requestedOffset) {
+                val address = view.file.path to view.requestedOffset
+                val reader =
+                    remember(state, address) {
+                        val position = state.positions[address] ?: ReadingPosition()
+                        CodeFileState(LazyListState(position.lineIndex, position.pixels))
+                    }
+                DisposableEffect(reader) {
+                    onDispose {
+                        val lines = reader.lines
+                        state.positions[address] =
+                            ReadingPosition(
+                                lines.firstVisibleItemIndex,
+                                lines.firstVisibleItemScrollOffset,
+                            )
+                    }
+                }
+                key(state, view.file.id, view.file.revision, view.requestedOffset) {
                     CodeFile(
                         SourceFile(
                             path = view.file.path.value,
@@ -292,6 +386,9 @@ private fun FileWindow(state: CodeExplorerState, view: FileState.Ready, modifier
                             byteOffset = window.start.takeUnless { window.isWholeFile },
                         ),
                         modifier = Modifier.weight(1f).fillMaxWidth(),
+                        theme = theme,
+                        prepared = state.document,
+                        state = reader,
                     )
                 }
             }

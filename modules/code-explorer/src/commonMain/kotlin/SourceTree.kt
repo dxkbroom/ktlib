@@ -231,3 +231,8 @@ internal val sourceEntryOrder =
         { it.path.name.lowercase() },
         { it.path.name },
     )
+
+/**
+ * Every path and revision stays fixed for this provider's lifetime. Cache hits skip metadata I/O.
+ */
+interface ImmutableSourceTree : SourceTree

@@ -5,7 +5,7 @@ class MemorySourceTree(
     sourceKey: String,
     files: Map<SourcePath, ByteArray>,
     revision: SourceRevision,
-) : SourceTree {
+) : ImmutableSourceTree {
     init {
         require(sourceKey.isNotBlank())
         require(SourcePath.Root !in files)

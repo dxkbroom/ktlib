@@ -10,6 +10,10 @@ also open a local directory through its repository menu.
 - Web: `./gradlew :examples:code-playground:wasmJsBrowserDevelopmentRun`
 - Android: `./gradlew :examples:code-playground:androidApp:assembleDebug`
 
+**Reader lab** simulates local and remote file access, slow syntax highlighting, edits and failures with an
+in-memory source. Follow the [reader scenarios](../../docs/responsive-code-reader.md#verify-the-behavior)
+to check cancellation, cache hits and scroll restoration.
+
 The iOS framework and native view controller are available conditionally on Mac.
 Android release signing is deliberately separate.
 

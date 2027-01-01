@@ -49,7 +49,10 @@ import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.RefreshCw
 import com.composables.icons.lucide.Search
 import com.composables.icons.lucide.X
+import io.github.dxkbroom.code.compose.LocalSyntaxHighlighter
 import io.github.dxkbroom.code.explorer.CodeExplorer
+import io.github.dxkbroom.code.explorer.CodeExplorerState
+import io.github.dxkbroom.code.explorer.CodeExplorerWorkspace
 import io.github.dxkbroom.code.explorer.EntryDecoration
 import io.github.dxkbroom.code.explorer.FileState
 import io.github.dxkbroom.code.explorer.FolderState
@@ -60,7 +63,8 @@ import io.github.dxkbroom.code.explorer.SourceProblem
 import io.github.dxkbroom.code.explorer.SourceResult
 import io.github.dxkbroom.code.explorer.SourceRevision
 import io.github.dxkbroom.code.explorer.SourceTree
-import io.github.dxkbroom.code.explorer.rememberCodeExplorerState
+import io.github.dxkbroom.code.explorer.rememberCodeExplorerWorkspace
+import io.github.dxkbroom.lumis.SyntaxHighlighter
 import io.github.dxkbroom.uikit.ActionRow
 import io.github.dxkbroom.uikit.IconButton
 import io.github.dxkbroom.uikit.LocalUIKitTheme
@@ -172,7 +176,11 @@ private val FixtureTree =
 
 /** Own a single reusable client for the whole gallery lifetime, not each repository or request. */
 @Composable
-fun rememberExplorerExample(): PlaygroundExample {
+fun rememberExplorerExample(
+    highlighter: SyntaxHighlighter = LocalSyntaxHighlighter.current,
+): PlaygroundExample {
+    val workspace = rememberCodeExplorerWorkspace<ExplorerTarget>(highlighter = highlighter)
+    val selection = remember { mutableStateOf<ExplorerTarget>(ExplorerTarget.Fixture) }
     val client = remember { createExplorerHttpClient() }
     val history = remember { mutableStateOf<List<RecentProject>?>(null) }
     LaunchedEffect(history) {
@@ -189,9 +197,9 @@ fun rememberExplorerExample(): PlaygroundExample {
             }
     }
     DisposableEffect(client) { onDispose { client.close() } }
-    return remember(client) {
+    return remember(client, workspace) {
         PlaygroundExample("explorer", "Code explorer", Lucide.FolderTree) {
-            RepositoryExplorer(client, history)
+            RepositoryExplorer(client, history, workspace, selection)
         }
     }
 }
@@ -199,7 +207,13 @@ fun rememberExplorerExample(): PlaygroundExample {
 private sealed interface ExplorerLoad {
     data object Loading : ExplorerLoad
 
-    data class Ready(val source: SourceTree, val commit: SourceRevision?) : ExplorerLoad
+    data class Ready(val state: CodeExplorerState) : ExplorerLoad {
+        val source
+            get() = state.source
+
+        val commit
+            get() = (source as? GitHubSourceTree)?.commit
+    }
 
     data class Failed(val problem: SourceProblem) : ExplorerLoad
 }
@@ -208,23 +222,31 @@ private sealed interface ExplorerLoad {
 private fun RepositoryExplorer(
     client: HttpClient,
     history: MutableState<List<RecentProject>?>,
+    workspace: CodeExplorerWorkspace<ExplorerTarget>,
+    selection: MutableState<ExplorerTarget>,
 ) {
     val recent by history
     val colors = LocalUIKitTheme.current
-    var target by remember { mutableStateOf<ExplorerTarget>(ExplorerTarget.Fixture) }
+    var target by selection
     var reload by remember { mutableStateOf(0) }
     var pickerOpen by remember { mutableStateOf(false) }
     val chooseRepository = { pickerOpen = true }
     val load =
-        key(target, reload) {
+        key(workspace, target, reload) {
+            val current = target
+            val restored = workspace[current]
             produceState<ExplorerLoad>(
-                    if (target == ExplorerTarget.Fixture) ExplorerLoad.Ready(FixtureTree, null)
-                    else ExplorerLoad.Loading,
+                    restored?.let { ExplorerLoad.Ready(it) } ?: ExplorerLoad.Loading,
                 ) {
-                    val current = target
+                    fun ready(source: SourceTree) =
+                        ExplorerLoad.Ready(workspace.open(current, source))
+                    if (restored != null) {
+                        value = ready(restored.source)
+                        return@produceState
+                    }
                     value =
                         when (current) {
-                            ExplorerTarget.Fixture -> ExplorerLoad.Ready(FixtureTree, null)
+                            ExplorerTarget.Fixture -> ready(FixtureTree)
                             is ExplorerTarget.Repository ->
                                 when (
                                     val opened =
@@ -236,14 +258,13 @@ private fun RepositoryExplorer(
                                             explorerRangeVerification,
                                         )
                                 ) {
-                                    is SourceResult.Ok ->
-                                        ExplorerLoad.Ready(opened.value, opened.value.commit)
+                                    is SourceResult.Ok -> ready(opened.value)
                                     is SourceResult.Unavailable ->
                                         ExplorerLoad.Failed(opened.problem)
                                 }
                             is ExplorerTarget.Local ->
                                 when (val opened = openLocalRepositoryTree(current.path)) {
-                                    is SourceResult.Ok -> ExplorerLoad.Ready(opened.value, null)
+                                    is SourceResult.Ok -> ready(opened.value)
                                     is SourceResult.Unavailable ->
                                         ExplorerLoad.Failed(opened.problem)
                                 }
@@ -260,7 +281,10 @@ private fun RepositoryExplorer(
             recent = recent,
             onRemove = { path -> history.value = recent.orEmpty().filterNot { it.path == path } },
             onSelect = { next ->
-                if (next == target) reload++ else target = next
+                if (next == target) {
+                    workspace.remove(target)
+                    reload++
+                } else target = next
             },
         )
         when (val current = load) {
@@ -281,8 +305,8 @@ private fun RepositoryExplorer(
                     ActionRow(Lucide.FolderOpen, "Choose another repository", chooseRepository)
                 }
             is ExplorerLoad.Ready ->
-                key(current.source) {
-                    val state = rememberCodeExplorerState(current.source)
+                key(current.state) {
+                    val state = current.state
                     val local = target as? ExplorerTarget.Local
                     var lastFile by remember { mutableStateOf<SourcePath?>(null) }
                     LaunchedEffect(state, recent != null) {
@@ -303,12 +327,12 @@ private fun RepositoryExplorer(
                     val initialPath = target.initialPath
                     LaunchedEffect(state, initialPath) {
                         state.start()
-                        if (initialPath != null) {
+                        if (initialPath != null && state.fileState == FileState.Empty) {
                             val root = snapshotFlow {
                                 state.folder(SourcePath.Root)
                             }
                                 .first { it is FolderState.Ready || it is FolderState.Failed }
-                            if (root is FolderState.Ready) {
+                            if (root is FolderState.Ready && state.fileState == FileState.Empty) {
                                 state.open(initialPath)
                                 if (current.source === FixtureTree)
                                     state.toggleFolder(SourcePath.of("src"))
