@@ -62,6 +62,7 @@ val publishedModules =
         ":modules:lumis-nieve",
         ":modules:code-compose",
         ":modules:code-explorer",
+        ":modules:diff-review",
         ":modules:satteri-code",
         ":modules:satteri",
         ":modules:satteri-compose",
@@ -164,6 +165,7 @@ tasks.register("syntaxLint") {
         ":modules:lumis-nieve:detekt",
         ":modules:code-compose:detekt",
         ":modules:code-explorer:detekt",
+        ":modules:diff-review:detekt",
         ":modules:satteri-code:detekt",
         ":examples:code-playground:detekt",
         ":examples:code-playground:androidApp:detekt",
@@ -184,6 +186,10 @@ val semanticLint =
         description =
             "Run type-resolved Detekt on main and test JVM, KMP JVM and Android debug compilations; verify custom lint fixture."
         dependsOn(
+            ":modules:diff-review:detektMainJvm",
+            ":modules:diff-review:detektTestJvm",
+            ":modules:diff-review:detektMainAndroid",
+            ":modules:diff-review:detektHostTestAndroid",
             ":modules:code-explorer:detektMainJvm",
             ":modules:code-explorer:detektTestJvm",
             ":modules:code-explorer:detektMainAndroid",

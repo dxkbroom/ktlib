@@ -1,0 +1,53 @@
+plugins {
+    alias(libs.plugins.kotlin.multiplatform)
+    alias(libs.plugins.android.kmp)
+    alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.compose.multiplatform)
+    alias(libs.plugins.testballoon)
+    `maven-publish`
+}
+
+version = "0.1.0"
+
+kotlin {
+    jvmToolchain(17)
+    jvm()
+    android {
+        namespace = "io.github.dxkbroom.diff.review"
+        compileSdk { version = release(37) { minorApiLevel = 1 } }
+        minSdk = 28
+        withHostTestBuilder { sourceSetTreeName = "test" }
+    }
+    wasmJs { browser() }
+    if (System.getProperty("os.name").startsWith("Mac", ignoreCase = true)) {
+        iosArm64()
+        iosSimulatorArm64()
+    }
+    sourceSets {
+        commonMain.dependencies {
+            api(project(":modules:code-compose"))
+            api(project(":modules:uikit"))
+            api(libs.compose.mp.runtime)
+            api(libs.compose.mp.ui)
+            api(libs.compose.mp.foundation)
+            implementation(libs.coroutines.core)
+        }
+        commonTest.dependencies {
+            implementation(kotlin("test"))
+            implementation(libs.testballoon.core)
+            implementation(libs.coroutines.test)
+        }
+        named("androidHostTest") {
+            dependencies { implementation(libs.junit4) }
+        }
+    }
+}
+
+publishing {
+    repositories {
+        maven {
+            name = "smoke"
+            url = rootProject.layout.buildDirectory.dir("maven-repo").get().asFile.toURI()
+        }
+    }
+}

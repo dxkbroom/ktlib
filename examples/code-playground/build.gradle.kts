@@ -39,6 +39,7 @@ kotlin {
             implementation(project(":modules:uikit"))
             implementation(project(":modules:code-compose"))
             implementation(project(":modules:code-explorer"))
+            implementation(project(":modules:diff-review"))
             implementation(project(":modules:lumis-nieve"))
             implementation(libs.compose.mp.runtime)
             implementation(libs.compose.mp.foundation)
