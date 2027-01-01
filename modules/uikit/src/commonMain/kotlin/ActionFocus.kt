@@ -21,16 +21,15 @@ internal class ActionFocus(private val manager: FocusManager, enabled: Boolean) 
     private var focused = false
     private var pointerPressed = false
 
+    /** Observes presses around clickable's main pass without consuming pointer changes. */
     val modifier =
         Modifier.onFocusChanged { focused = it.isFocused }
             .pointerInput(enabled) {
                 if (!enabled) return@pointerInput
                 awaitEachGesture {
-                    // Observe the press around clickable's Main pass without consuming it.
                     awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                     pointerPressed = true
                     try {
-                        // Clickable consumes the down event, so track pressed pointers directly.
                         do {
                             val event = awaitPointerEvent(PointerEventPass.Final)
                         } while (event.changes.any { it.pressed })
@@ -40,7 +39,7 @@ internal class ActionFocus(private val manager: FocusManager, enabled: Boolean) 
                 }
             }
 
-    // Release pointer focus before opening a popup, preserving keyboard navigation.
+    /** Release pointer focus before opening a popup while preserving keyboard focus. */
     fun clearOnPointerActivation() {
         if (pointerPressed && focused) manager.clearFocus()
     }

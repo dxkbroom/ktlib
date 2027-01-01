@@ -36,6 +36,7 @@ internal class DesktopRecentProjects(private val file: Path) : RecentProjectStor
             }
         }
 
+    /** Persistence is best effort. The playground retains in-memory history on disk errors. */
     override suspend fun save(projects: List<RecentProject>) {
         withContext(Dispatchers.IO) {
             try {
@@ -58,9 +59,9 @@ internal class DesktopRecentProjects(private val file: Path) : RecentProjectStor
                     Files.deleteIfExists(temporary)
                 }
             } catch (_: IOException) {
-                // Keep the in-memory history when the settings directory is unavailable.
+                return@withContext
             } catch (_: SecurityException) {
-                // The playground can still open repositories without persistent history.
+                return@withContext
             }
         }
     }

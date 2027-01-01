@@ -134,10 +134,10 @@ internal fun annotated(
     }
 }
 
+/** Omit opaque surface-colored spans so the Compose selection highlight remains visible. */
 private fun SyntaxStyle.toSpanStyle(surface: Color): SpanStyle =
     SpanStyle(
         color = foreground.toColor(),
-        // Opaque spans over the block surface obscure Compose's selection highlight.
         background = background.toColor().takeUnless { it == surface } ?: Color.Unspecified,
         fontWeight = if (bold) FontWeight.Bold else null,
         fontStyle = if (italic) FontStyle.Italic else null,

@@ -48,6 +48,7 @@ internal class IconTooltipState(val interaction: InteractionSource) {
     }
 }
 
+/** A fresh hover or focus resets dismissal. The popup stays mounted through its exit animation. */
 @Composable
 internal fun IconTooltip(text: String, state: IconTooltipState) {
     val hovered by state.interaction.collectIsHoveredAsState()
@@ -55,7 +56,6 @@ internal fun IconTooltip(text: String, state: IconTooltipState) {
     val pressed by state.interaction.collectIsPressedAsState()
     var hoverReady by remember { mutableStateOf(false) }
     LaunchedEffect(hovered, focused) {
-        // A new hover or focus session can show the tooltip again after activation.
         if (!hovered && !focused) state.reset()
     }
     LaunchedEffect(hovered) {
@@ -67,7 +67,6 @@ internal fun IconTooltip(text: String, state: IconTooltipState) {
     }
     val visibility = remember { MutableTransitionState(false) }
     visibility.targetState = !pressed && !state.dismissed && (focused || hovered && hoverReady)
-    // Keep the popup mounted until the exit animation finishes, even on a quick hover.
     if (visibility.isIdle && !visibility.currentState) return
 
     val colors = LocalUIKitTheme.current
