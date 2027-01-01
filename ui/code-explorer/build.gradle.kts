@@ -13,7 +13,7 @@ kotlin {
     jvmToolchain(17)
     jvm()
     android {
-        namespace = "io.github.dxkbroom.code.compose"
+        namespace = "io.github.dxkbroom.code.explorer"
         compileSdk { version = release(37) { minorApiLevel = 1 } }
         minSdk = 28
         withHostTestBuilder { sourceSetTreeName = "test" }
@@ -25,18 +25,23 @@ kotlin {
     }
     sourceSets {
         commonMain.dependencies {
-            api(project(":modules:lumis"))
-            api(project(":modules:uikit"))
             api(libs.compose.mp.runtime)
             api(libs.compose.mp.ui)
             api(libs.compose.mp.foundation)
-            api(libs.icons.lucide)
-            implementation(libs.coroutines.core)
+            api(project(":ui:uikit"))
+            api(project(":ui:code-compose"))
+            api(libs.ktor.client.core)
+            implementation(libs.serialization.json)
+            api(libs.coroutines.core)
         }
         commonTest.dependencies {
             implementation(kotlin("test"))
             implementation(libs.testballoon.core)
             implementation(libs.coroutines.test)
+            implementation(libs.ktor.client.mock)
+        }
+        for (name in listOf("jvmMain", "androidMain")) {
+            named(name) { kotlin.srcDir("src/jvmAndAndroidMain/kotlin") }
         }
         named("androidHostTest") {
             dependencies { implementation(libs.junit4) }

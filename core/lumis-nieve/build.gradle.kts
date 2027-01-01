@@ -49,7 +49,7 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
-            api(project(":modules:lumis"))
+            api(project(":core:lumis"))
             implementation(libs.serialization.json)
             implementation(libs.coroutines.core)
         }

@@ -48,5 +48,5 @@ dependencies {
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.runtime)
     implementation(libs.activity.compose)
-    implementation(project(":modules:uikit"))
+    implementation(project(":ui:uikit"))
 }

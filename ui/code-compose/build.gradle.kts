@@ -13,7 +13,7 @@ kotlin {
     jvmToolchain(17)
     jvm()
     android {
-        namespace = "io.github.dxkbroom.diff.review"
+        namespace = "io.github.dxkbroom.code.compose"
         compileSdk { version = release(37) { minorApiLevel = 1 } }
         minSdk = 28
         withHostTestBuilder { sourceSetTreeName = "test" }
@@ -25,11 +25,12 @@ kotlin {
     }
     sourceSets {
         commonMain.dependencies {
-            api(project(":modules:code-compose"))
-            api(project(":modules:uikit"))
+            api(project(":core:lumis"))
+            api(project(":ui:uikit"))
             api(libs.compose.mp.runtime)
             api(libs.compose.mp.ui)
             api(libs.compose.mp.foundation)
+            api(libs.icons.lucide)
             implementation(libs.coroutines.core)
         }
         commonTest.dependencies {

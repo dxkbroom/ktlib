@@ -6,18 +6,18 @@ Kotlin Multiplatform libraries under the Maven group `io.github.dxkbroom`. Licen
 
 | Library | Use it to |
 | --- | --- |
-| [Lumis](modules/lumis/README.md) | Highlight source code using native Tree-sitter tokens and separate syntax themes. |
-| [Lumis Nieve](modules/lumis-nieve/README.md) | Opt in to the official Nieve grammar on native and web runtimes. |
-| [Code Compose](modules/code-compose/README.md) | Render native syntax-highlighted code, file views and typed decorations. |
-| [Code Explorer](modules/code-explorer/README.md) | Browse virtual, local and immutable GitHub source trees with bounded reads. |
-| [Diff Review](modules/diff-review/README.md) | Review multiple typed file changes and expand unchanged context. |
-| [Satteri Code](modules/satteri-code/README.md) | Opt in to Lumis code fences in Satteri Markdown. |
-| [UIKit](modules/uikit/README.md) | Build native Compose UI with semantic themes, typed styles, adaptive navigation and animated action feedback. |
-| [Satteri](modules/satteri/README.md) | Parse Markdown with Sätteri, transform typed Markdown and HTML trees with Kotlin plugins, and produce safe HTML. |
-| [Satteri Compose](modules/satteri-compose/README.md) | Render Markdown or a transformed tree with native Compose components. |
+| [Lumis](core/lumis/README.md) | Highlight source code using native Tree-sitter tokens and separate syntax themes. |
+| [Lumis Nieve](core/lumis-nieve/README.md) | Opt in to the official Nieve grammar on native and web runtimes. |
+| [Code Compose](ui/code-compose/README.md) | Render native syntax-highlighted code, file views and typed decorations. |
+| [Code Explorer](ui/code-explorer/README.md) | Browse virtual, local and immutable GitHub source trees with bounded reads. |
+| [Diff Review](ui/diff-review/README.md) | Review multiple typed file changes and expand unchanged context. |
+| [Satteri Code](ui/satteri-code/README.md) | Opt in to Lumis code fences in Satteri Markdown. |
+| [UIKit](ui/uikit/README.md) | Build native Compose UI with semantic themes, typed styles, adaptive navigation and animated action feedback. |
+| [Satteri](core/satteri/README.md) | Parse Markdown with Sätteri, transform typed Markdown and HTML trees with Kotlin plugins, and produce safe HTML. |
+| [Satteri Compose](ui/satteri-compose/README.md) | Render Markdown or a transformed tree with native Compose components. |
 
-See the [node reference](modules/satteri/docs/node-reference.md) and
-[visitor guide](modules/satteri/docs/visitor-reference.md) for plugin development.
+See the [node reference](core/satteri/docs/node-reference.md) and
+[visitor guide](core/satteri/docs/visitor-reference.md) for plugin development.
 
 ## Try the examples
 

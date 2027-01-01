@@ -44,7 +44,13 @@ allprojects {
 
 spotless {
     kotlin {
-        target("modules/**/*.kt", "examples/**/*.kt", "tooling/**/*.kt", "smoke-consumer/**/*.kt")
+        target(
+            "core/**/*.kt",
+            "ui/**/*.kt",
+            "examples/**/*.kt",
+            "tooling/**/*.kt",
+            "smoke-consumer/**/*.kt",
+        )
         targetExclude("**/build/**", "**/.gradle/**")
         ktfmt(libs.versions.ktfmt.get()).kotlinlangStyle()
     }
@@ -57,15 +63,15 @@ spotless {
 
 val publishedModules =
     listOf(
-        ":modules:uikit",
-        ":modules:lumis",
-        ":modules:lumis-nieve",
-        ":modules:code-compose",
-        ":modules:code-explorer",
-        ":modules:diff-review",
-        ":modules:satteri-code",
-        ":modules:satteri",
-        ":modules:satteri-compose",
+        ":ui:uikit",
+        ":core:lumis",
+        ":core:lumis-nieve",
+        ":ui:code-compose",
+        ":ui:code-explorer",
+        ":ui:diff-review",
+        ":ui:satteri-code",
+        ":core:satteri",
+        ":ui:satteri-compose",
         ":tooling:detekt-testballoon",
     )
 
@@ -77,7 +83,8 @@ tasks.register("publishSmoke") {
 
 subprojects {
     if (
-        path.startsWith(":modules:") ||
+        path.startsWith(":core:") ||
+            path.startsWith(":ui:") ||
             path.startsWith(":examples:") ||
             path == ":tooling:lint-rules" ||
             path == ":tooling:detekt-testballoon"
@@ -94,9 +101,7 @@ subprojects {
             // Detekt 2.0 alpha flattens expect/actual into one analysis module.
             // Compile and syntax-lint every clipboard adapter; typed lint resolves the
             // compiled declaration and analyzes the rest of UIKit without false errors.
-            if (
-                project.path in setOf(":modules:lumis", ":modules:lumis-nieve") && name != "detekt"
-            ) {
+            if (project.path in setOf(":core:lumis", ":core:lumis-nieve") && name != "detekt") {
                 exclude { element ->
                     element.file.name == "Bridge.kt" || element.file.name.startsWith("Bridge.")
                 }
@@ -107,7 +112,7 @@ subprojects {
                         element.file.name == "LocalRepository.kt"
                 }
             }
-            if (project.path == ":modules:uikit" && name != "detekt") {
+            if (project.path == ":ui:uikit" && name != "detekt") {
                 exclude { element -> element.file.name.startsWith("PlainTextClipboard") }
             }
         }
@@ -133,7 +138,7 @@ abstract class AndroidHostJniArgument : CommandLineArgumentProvider {
 }
 
 subprojects {
-    if (path in setOf(":modules:satteri-compose", ":examples:satteri-playground")) {
+    if (path in setOf(":ui:satteri-compose", ":examples:satteri-playground")) {
         val hostJniDependencies = configurations.dependencyScope("satteriHostJniDependencies")
         val hostJni =
             configurations.resolvable("satteriHostJni") {
@@ -143,7 +148,7 @@ subprojects {
         dependencies.add(
             hostJniDependencies.name,
             dependencies.project(
-                mapOf("path" to ":modules:satteri", "configuration" to "androidHostJni"),
+                mapOf("path" to ":core:satteri", "configuration" to "androidHostJni"),
             ),
         )
         tasks.withType<Test>().configureEach {
@@ -163,19 +168,19 @@ tasks.register("syntaxLint") {
     group = "verification"
     description = "Run Detekt's syntax-only lint on library, example and lint tooling modules."
     dependsOn(
-        ":modules:uikit:detekt",
-        ":modules:lumis:detekt",
-        ":modules:lumis-nieve:detekt",
-        ":modules:code-compose:detekt",
-        ":modules:code-explorer:detekt",
-        ":modules:diff-review:detekt",
-        ":modules:satteri-code:detekt",
+        ":ui:uikit:detekt",
+        ":core:lumis:detekt",
+        ":core:lumis-nieve:detekt",
+        ":ui:code-compose:detekt",
+        ":ui:code-explorer:detekt",
+        ":ui:diff-review:detekt",
+        ":ui:satteri-code:detekt",
         ":examples:code-playground:detekt",
         ":examples:code-playground:androidApp:detekt",
         ":examples:uikit-gallery:detekt",
         ":examples:uikit-gallery:androidApp:detekt",
-        ":modules:satteri:detekt",
-        ":modules:satteri-compose:detekt",
+        ":core:satteri:detekt",
+        ":ui:satteri-compose:detekt",
         ":examples:satteri-playground:detekt",
         ":examples:satteri-playground:androidApp:detekt",
         ":tooling:lint-rules:detekt",
@@ -189,52 +194,52 @@ val semanticLint =
         description =
             "Run type-resolved Detekt on main and test JVM, KMP JVM and Android debug compilations; verify custom lint fixture."
         dependsOn(
-            ":modules:diff-review:detektMainJvm",
-            ":modules:diff-review:detektTestJvm",
-            ":modules:diff-review:detektMainAndroid",
-            ":modules:diff-review:detektHostTestAndroid",
-            ":modules:code-explorer:detektMainJvm",
-            ":modules:code-explorer:detektTestJvm",
-            ":modules:code-explorer:detektMainAndroid",
-            ":modules:code-explorer:detektHostTestAndroid",
-            ":modules:code-compose:detektMainJvm",
-            ":modules:code-compose:detektTestJvm",
-            ":modules:code-compose:detektMainAndroid",
-            ":modules:code-compose:detektHostTestAndroid",
-            ":modules:satteri-code:detektMainJvm",
-            ":modules:satteri-code:detektTestJvm",
-            ":modules:satteri-code:detektMainAndroid",
-            ":modules:satteri-code:detektHostTestAndroid",
+            ":ui:diff-review:detektMainJvm",
+            ":ui:diff-review:detektTestJvm",
+            ":ui:diff-review:detektMainAndroid",
+            ":ui:diff-review:detektHostTestAndroid",
+            ":ui:code-explorer:detektMainJvm",
+            ":ui:code-explorer:detektTestJvm",
+            ":ui:code-explorer:detektMainAndroid",
+            ":ui:code-explorer:detektHostTestAndroid",
+            ":ui:code-compose:detektMainJvm",
+            ":ui:code-compose:detektTestJvm",
+            ":ui:code-compose:detektMainAndroid",
+            ":ui:code-compose:detektHostTestAndroid",
+            ":ui:satteri-code:detektMainJvm",
+            ":ui:satteri-code:detektTestJvm",
+            ":ui:satteri-code:detektMainAndroid",
+            ":ui:satteri-code:detektHostTestAndroid",
             ":examples:code-playground:detektMainDesktop",
             ":examples:code-playground:detektTestDesktop",
             ":examples:code-playground:detektMainAndroid",
             ":examples:code-playground:detektHostTestAndroid",
             ":examples:code-playground:androidApp:detektDebug",
-            ":modules:lumis-nieve:detektMainJvm",
-            ":modules:lumis-nieve:detektTestJvm",
-            ":modules:lumis-nieve:detektMainAndroid",
-            ":modules:lumis-nieve:detektHostTestAndroid",
-            ":modules:lumis:detektMainJvm",
-            ":modules:lumis:detektTestJvm",
-            ":modules:lumis:detektMainAndroid",
-            ":modules:lumis:detektHostTestAndroid",
-            ":modules:uikit:detektMainJvm",
-            ":modules:uikit:detektTestJvm",
-            ":modules:uikit:detektMainAndroid",
-            ":modules:uikit:detektHostTestAndroid",
+            ":core:lumis-nieve:detektMainJvm",
+            ":core:lumis-nieve:detektTestJvm",
+            ":core:lumis-nieve:detektMainAndroid",
+            ":core:lumis-nieve:detektHostTestAndroid",
+            ":core:lumis:detektMainJvm",
+            ":core:lumis:detektTestJvm",
+            ":core:lumis:detektMainAndroid",
+            ":core:lumis:detektHostTestAndroid",
+            ":ui:uikit:detektMainJvm",
+            ":ui:uikit:detektTestJvm",
+            ":ui:uikit:detektMainAndroid",
+            ":ui:uikit:detektHostTestAndroid",
             ":examples:uikit-gallery:detektMainDesktop",
             ":examples:uikit-gallery:detektTestDesktop",
             ":examples:uikit-gallery:detektMainAndroid",
             ":examples:uikit-gallery:detektHostTestAndroid",
             ":examples:uikit-gallery:androidApp:detektDebug",
-            ":modules:satteri:detektMainJvm",
-            ":modules:satteri:detektTestJvm",
-            ":modules:satteri:detektMainAndroid",
-            ":modules:satteri:detektHostTestAndroid",
-            ":modules:satteri-compose:detektMainJvm",
-            ":modules:satteri-compose:detektMainAndroid",
-            ":modules:satteri-compose:detektTestJvm",
-            ":modules:satteri-compose:detektHostTestAndroid",
+            ":core:satteri:detektMainJvm",
+            ":core:satteri:detektTestJvm",
+            ":core:satteri:detektMainAndroid",
+            ":core:satteri:detektHostTestAndroid",
+            ":ui:satteri-compose:detektMainJvm",
+            ":ui:satteri-compose:detektMainAndroid",
+            ":ui:satteri-compose:detektTestJvm",
+            ":ui:satteri-compose:detektHostTestAndroid",
             ":examples:satteri-playground:detektMainDesktop",
             ":examples:satteri-playground:detektTestDesktop",
             ":examples:satteri-playground:detektMainAndroid",

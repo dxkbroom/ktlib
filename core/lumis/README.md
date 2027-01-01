@@ -33,9 +33,9 @@ for (token in document.tokens) {
 ## Verification
 
 ```sh
-./gradlew :modules:lumis:jvmTest :modules:lumis:testAndroidHostTest
-./gradlew :modules:lumis:jsNodeTest :modules:lumis:wasmJsNodeTest
-cargo test --manifest-path modules/lumis/rust/Cargo.toml --locked --features jni
+./gradlew :core:lumis:jvmTest :core:lumis:testAndroidHostTest
+./gradlew :core:lumis:jsNodeTest :core:lumis:wasmJsNodeTest
+cargo test --manifest-path core/lumis/rust/Cargo.toml --locked --features jni
 ```
 
 The same bridge tests cover alias resolution, Unicode range reconstruction, Blood highlighting and theme changes.

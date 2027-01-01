@@ -57,7 +57,7 @@ commit until the host replaces or removes it. All these caches are in memory.
 
 ## Verify the behavior
 
-Run `./gradlew :modules:code-compose:jvmTest :modules:code-explorer:jvmTest` for virtual-time checks. Open
+Run `./gradlew :ui:code-compose:jvmTest :ui:code-explorer:jvmTest` for virtual-time checks. Open
 **Reader lab** in the [Code Playground](../examples/code-playground/README.md) for interactive checks.
 
 1. Use **Slow** and **Cold start**. Watch the empty reader gain a scaffold, then the filename.

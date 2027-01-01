@@ -36,11 +36,11 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
-            implementation(project(":modules:uikit"))
-            implementation(project(":modules:code-compose"))
-            implementation(project(":modules:code-explorer"))
-            implementation(project(":modules:diff-review"))
-            implementation(project(":modules:lumis-nieve"))
+            implementation(project(":ui:uikit"))
+            implementation(project(":ui:code-compose"))
+            implementation(project(":ui:code-explorer"))
+            implementation(project(":ui:diff-review"))
+            implementation(project(":core:lumis-nieve"))
             implementation(libs.compose.mp.runtime)
             implementation(libs.compose.mp.foundation)
             implementation(libs.compose.mp.ui)

@@ -2,7 +2,7 @@
 
 <img src="src/wasmJsMain/resources/satteri.svg" alt="" width="72" />
 
-Explore [Satteri](../../modules/satteri/README.md) and [Satteri Compose](../../modules/satteri-compose/README.md) with a
+Explore [Satteri](../../core/satteri/README.md) and [Satteri Compose](../../ui/satteri-compose/README.md) with a
 live Markdown document.
 
 The playground opens in Preview. Use the view menu for the Markdown editor,
@@ -10,7 +10,7 @@ MDAST and HAST inspectors, or a split view on larger screens. Outline jumps
 to headings. Options lets you toggle plugins and custom renderers, check parse
 status, or reset the document. Switch light/dark appearance or follow the system
 from the Satteri/GitHub menu; the shared UIKit theme transition preserves the
-current document and editor state. Fenced code uses the optional [Satteri Code](../../modules/satteri-code/README.md)
+current document and editor state. Fenced code uses the optional [Satteri Code](../../ui/satteri-code/README.md)
 adapter for real Lumis highlighting, selectable text and UIKit copy feedback.
 The custom-renderer option demonstrates surrounding the same highlighted block
 with a host-defined composable.

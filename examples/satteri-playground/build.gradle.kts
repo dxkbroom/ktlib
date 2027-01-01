@@ -32,9 +32,9 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
-            implementation(project(":modules:satteri-compose"))
-            implementation(project(":modules:satteri-code"))
-            implementation(project(":modules:uikit"))
+            implementation(project(":ui:satteri-compose"))
+            implementation(project(":ui:satteri-code"))
+            implementation(project(":ui:uikit"))
             implementation(libs.compose.mp.runtime)
             implementation(libs.coroutines.core)
             implementation(libs.ktor.client.core)
