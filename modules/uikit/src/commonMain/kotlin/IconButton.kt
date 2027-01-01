@@ -81,10 +81,10 @@ private fun IconButtonStyle.toCommonStyle(): CommonStyle = CommonStyle {
     with(this@toCommonStyle) { scope.applyStyle() }
 }
 
+/** Transparent anchors retain the target hue so state fades do not pass through black. */
 private val DefaultIconButtonStyle = IconButtonStyle {
     iconSize(colors.metrics.iconSize)
     radius(colors.metrics.cornerRadius)
-    // Transparent anchors retain the target hue so state fades do not pass through black.
     background(colors.hover.copy(alpha = 0f))
     focusBorder(colors.focus.copy(alpha = 0f))
     animate {

@@ -253,9 +253,9 @@ internal class ActionMenuPosition(private val gap: Int) : PopupPositionProvider 
 private val RowBackground = stylePropertyOf("uikit.navigationRow.background") { Color.Transparent }
 private val RowBorder = stylePropertyOf("uikit.navigationRow.border") { Color.Transparent }
 
+/** Transparent anchors retain the target hue so state fades do not pass through black. */
 private val RowStyle = CommonStyle {
     val colors = LocalUIKitTheme.currentValue
-    // Transparent anchors retain the target hue so state fades do not pass through black.
     RowBackground.provide(colors.hover.copy(alpha = 0f))
     RowBorder.provide(colors.focus.copy(alpha = 0f))
     animate {
@@ -466,7 +466,8 @@ private fun StyledRow(
 /**
  * A controlled adaptive shell, not a router. Main content stays composed when the window crosses
  * the breakpoint. A full-size focusable popup provides the modal mobile drawer while desktop layout
- * smoothly releases the sidebar's width as it collapses.
+ * smoothly releases the sidebar's width as it collapses. The backdrop omits press feedback to avoid
+ * darkening the full screen on dismissal.
  */
 @Composable
 fun AdaptiveSidebar(
@@ -585,8 +586,6 @@ fun AdaptiveSidebar(
                                 .background(Color.Black.copy(alpha = backdropAlpha))
                                 .semantics { contentDescription = dismissLabel }
                                 .clickable(
-                                    // A full-screen press indication darkens the backdrop on
-                                    // dismissal.
                                     interactionSource = null,
                                     indication = null,
                                     onClickLabel = dismissLabel,
