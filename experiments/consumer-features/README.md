@@ -81,4 +81,4 @@ release packages are in `android/<profile>/build/outputs/apk/release/`.
 - `android/`: minimal Android build and manifest.
 - `tests/`: native ABI and browser verification.
 
-For the motivation, decisions, evidence and next steps, read [spike.md](spike.md).
+For the motivation, decisions, evidence and next steps, read [SPIKE.md](SPIKE.md).
