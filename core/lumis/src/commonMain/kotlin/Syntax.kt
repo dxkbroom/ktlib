@@ -122,7 +122,9 @@ private val builtinLanguages =
         SyntaxLanguage("tsx", extensions = setOf("tsx")),
         SyntaxLanguage("typescript", setOf("ts"), setOf("ts", "mts", "cts")),
         SyntaxLanguage("yaml", setOf("yml"), setOf("yaml", "yml")),
-    )
+    ).filter { language ->
+        language.id == "plaintext" || PackagedLumis.languages?.contains(language.id) != false
+    }
 
 private val builtinThemes =
     setOf(
@@ -142,4 +144,4 @@ private val builtinThemes =
         "gruvbox_light",
         "gruvbox_light_hard",
         "gruvbox_light_soft",
-    )
+    ).filter { PackagedLumis.themes?.contains(it) != false }.toSet()

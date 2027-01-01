@@ -1,0 +1,14 @@
+{
+  "name": "@dxkbroom/consumer-feature-spike",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:json": "vite build --mode json",
+    "build:kotlin-blood": "vite build --mode kotlin-blood",
+    "build": "npm run build:json && npm run build:kotlin-blood"
+  },
+  "devDependencies": {
+    "vite": "8.4.6",
+    "playwright": "1.62.1"
+  }
+}
