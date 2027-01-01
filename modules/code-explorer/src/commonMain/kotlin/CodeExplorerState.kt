@@ -10,6 +10,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import io.github.dxkbroom.code.compose.LocalSyntaxHighlighter
 import io.github.dxkbroom.lumis.SyntaxHighlighter
+import io.github.dxkbroom.uikit.TreeSelectionMode
+import io.github.dxkbroom.uikit.TreeState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -61,6 +63,9 @@ class CodeExplorerState(
     val highlighter: SyntaxHighlighter? = null,
     policy: ReaderPolicy = ReaderPolicy(),
 ) {
+    internal val tree = TreeState(TreeSelectionMode.Multiple)
+    internal val positions =
+        Lru<Pair<SourcePath, Long>, ReadingPosition>(policy.rememberedPositions)
     private val reader = Reader(source, scope, highlighter, policy)
     val displayedFile
         get() = reader.displayed

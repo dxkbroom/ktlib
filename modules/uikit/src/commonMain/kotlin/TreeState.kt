@@ -103,6 +103,8 @@ class TreeState(val selectionMode: TreeSelectionMode = TreeSelectionMode.Single)
     var selectionAnchor by mutableStateOf<String?>(null)
         private set
 
+    internal var viewport = 0 to 0
+
     internal var pendingScroll by mutableStateOf<String?>(null)
         private set
 

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
@@ -20,6 +21,7 @@ import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -44,6 +46,7 @@ import com.composables.icons.lucide.Goal
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.RefreshCw
 import io.github.dxkbroom.code.compose.CodeFile
+import io.github.dxkbroom.code.compose.CodeFileState
 import io.github.dxkbroom.code.compose.LocalSyntaxHighlighter
 import io.github.dxkbroom.code.compose.SourceFile
 import io.github.dxkbroom.code.compose.rememberSyntaxTheme
@@ -52,8 +55,6 @@ import io.github.dxkbroom.uikit.ActionRow
 import io.github.dxkbroom.uikit.AdaptiveSidebar
 import io.github.dxkbroom.uikit.IconButton
 import io.github.dxkbroom.uikit.LocalUIKitTheme
-import io.github.dxkbroom.uikit.TreeSelectionMode
-import io.github.dxkbroom.uikit.TreeState
 
 /** GitHub-like source navigation with a composition-owned controller. */
 @Composable
@@ -83,7 +84,7 @@ fun CodeExplorer(
     entryActions: (List<SourcePath>) -> List<Action> = { emptyList() },
 ) {
     val colors = LocalUIKitTheme.current
-    val tree = remember(state) { TreeState(TreeSelectionMode.Multiple) }
+    val tree = state.tree
     LaunchedEffect(state) { state.start() }
     BoxWithConstraints(modifier.fillMaxSize()) {
         val mobile = maxWidth < colors.metrics.panelBreakpoint
@@ -267,6 +268,8 @@ private fun RepositoryHome(
     }
 }
 
+internal data class ReadingPosition(val lineIndex: Int = 0, val pixels: Int = 0)
+
 @Composable
 private fun FileWindow(state: CodeExplorerState, view: FileState.Ready, modifier: Modifier) {
     val language = (state.highlighter ?: LocalSyntaxHighlighter.current).languageFor(view.file.path)
@@ -280,7 +283,23 @@ private fun FileWindow(state: CodeExplorerState, view: FileState.Ready, modifier
                 CenterLabel("This byte window is not UTF-8 text.", Modifier.weight(1f))
             is WindowContent.Text -> {
                 val window = content.window
-                key(view.file.id, view.file.revision, view.requestedOffset) {
+                val address = view.file.path to view.requestedOffset
+                val reader =
+                    remember(state, address) {
+                        val position = state.positions[address] ?: ReadingPosition()
+                        CodeFileState(LazyListState(position.lineIndex, position.pixels))
+                    }
+                DisposableEffect(reader) {
+                    onDispose {
+                        val lines = reader.lines
+                        state.positions[address] =
+                            ReadingPosition(
+                                lines.firstVisibleItemIndex,
+                                lines.firstVisibleItemScrollOffset,
+                            )
+                    }
+                }
+                key(state, view.file.id, view.file.revision, view.requestedOffset) {
                     CodeFile(
                         SourceFile(
                             path = view.file.path.value,
@@ -293,6 +312,7 @@ private fun FileWindow(state: CodeExplorerState, view: FileState.Ready, modifier
                         modifier = Modifier.weight(1f).fillMaxWidth(),
                         theme = theme,
                         prepared = state.document,
+                        state = reader,
                     )
                 }
             }
