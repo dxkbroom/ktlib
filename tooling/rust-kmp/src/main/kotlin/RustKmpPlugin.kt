@@ -1,6 +1,7 @@
 package io.github.dxkbroom.rust.gradle
 
 import com.android.build.api.variant.KotlinMultiplatformAndroidComponentsExtension
+import java.io.File
 import javax.inject.Inject
 import org.gradle.api.Action
 import org.gradle.api.Plugin
@@ -200,7 +201,18 @@ abstract class RustKmpExtension @Inject constructor(private val project: Project
                         project.providers
                             .environmentVariable("ANDROID_NDK_HOME")
                             .orElse(project.providers.environmentVariable("ANDROID_NDK_ROOT"))
-                    ndkDirectory.convention(project.layout.dir(home.map { project.file(it) }))
+                    // Capture only serializable file-system values, never `project` or this
+                    // extension, whose task fields would make the provider configuration-cache
+                    // incompatible.
+                    val projectDirectory = project.layout.projectDirectory
+                    ndkDirectory.convention(
+                        project.layout.dir(
+                            home.map { path ->
+                                val file = File(path)
+                                if (file.isAbsolute) file else projectDirectory.file(path).asFile
+                            },
+                        ),
+                    )
                     action.execute(this)
                 },
             )
