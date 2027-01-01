@@ -1,23 +1,38 @@
 package io.github.dxkbroom.spike
 
+import android.app.Activity
 import android.os.Bundle
-import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
+import android.util.Log
+import android.widget.Toast
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 
-class MainActivity : ComponentActivity() {
+class MainActivity : Activity() {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent {
-            val result by produceState("Loading Lumis…") {
-                value = runCatching { probe() }.getOrElse { "FAIL: ${it.message}" }
+        scope.launch {
+            val result = runCatching { probe() }.getOrElse { "FAIL: ${it.message}" }
+            Log.i("LumisFeatureSpike", result)
+            runOnUiThread {
+                if (!isFinishing && !isDestroyed) {
+                    Toast.makeText(
+                        this@MainActivity,
+                        result.lineSequence().last { it.isNotBlank() },
+                        Toast.LENGTH_LONG,
+                    ).show()
+                    finish()
+                }
             }
-            BasicText(result, modifier = Modifier.padding(20.dp))
         }
+    }
+
+    override fun onDestroy() {
+        scope.cancel()
+        super.onDestroy()
     }
 }

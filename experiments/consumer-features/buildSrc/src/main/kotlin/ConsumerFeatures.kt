@@ -100,13 +100,13 @@ abstract class GenerateLumisFeatures : DefaultTask() {
     @get:Input abstract val themes: SetProperty<String>
     @get:InputFile @get:PathSensitive(PathSensitivity.RELATIVE)
     abstract val bridgeTemplate: RegularFileProperty
-    @get:OutputDirectory abstract val output: DirectoryProperty
+    @get:OutputDirectory abstract val commonOutput: DirectoryProperty
+    @get:OutputDirectory abstract val webOutput: DirectoryProperty
 
     @TaskAction
     fun generate() {
-        val directory = output.get().asFile
-        val common = directory.resolve("common").apply { mkdirs() }
-        val web = directory.resolve("web").apply { mkdirs() }
+        val common = commonOutput.get().asFile.apply { mkdirs() }
+        val web = webOutput.get().asFile.apply { mkdirs() }
         fun literal(ids: Set<String>) = ids.sorted().joinToString(", ") { "\"$it\"" }
         common.resolve("ConsumerLumisSelection.kt").writeText(
             """

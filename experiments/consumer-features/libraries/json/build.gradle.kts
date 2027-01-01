@@ -15,7 +15,8 @@ val generated = tasks.register<GenerateLumisFeatures>("generateLumisFeatures") {
     languages.set(selection.languages)
     themes.set(selection.themes)
     bridgeTemplate.set(original.file("src/wasmJsMain/kotlin/Bridge.web.kt"))
-    output.set(layout.buildDirectory.dir("generated/lumis"))
+    commonOutput.set(layout.buildDirectory.dir("consumer-features/generated/lumis/common"))
+    webOutput.set(layout.buildDirectory.dir("consumer-features/generated/lumis/web"))
 }
 
 kotlin {
@@ -37,7 +38,7 @@ kotlin {
         commonMain {
             kotlin.srcDir(original.dir("src/commonMain/kotlin"))
             kotlin.exclude("**/PackagedLumis.kt")
-            kotlin.srcDir(generated.flatMap { it.output.dir("common") })
+            kotlin.srcDir(generated.flatMap { it.commonOutput })
             dependencies {
                 implementation(libs.serialization.json)
                 implementation(libs.coroutines.core)
@@ -52,7 +53,7 @@ kotlin {
             kotlin.srcDir(original.dir("src/jniBridge/kotlin"))
         }
         wasmJsMain {
-            kotlin.srcDir(generated.flatMap { it.output.dir("web") })
+            kotlin.srcDir(generated.flatMap { it.webOutput })
             dependencies {
                 npm("@lumis-sh/lumis", "0.10.15")
                 if (selection.themes.isNotEmpty()) npm("@lumis-sh/themes", "0.4.10")

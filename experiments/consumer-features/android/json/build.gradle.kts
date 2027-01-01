@@ -1,12 +1,11 @@
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.compose)
 }
 
 android {
     namespace = "io.github.dxkbroom.spike"
     ndkVersion = "29.0.14206865"
-    compileSdk { version = release(37) { minorApiLevel = 1 } }
+    compileSdk = 36
     defaultConfig {
         applicationId = "io.github.dxkbroom.spike.json"
         minSdk = 28
@@ -19,7 +18,6 @@ android {
         kotlin.directories += listOf("../../shared/src/commonMain/kotlin", "../../shared/src/androidMain/kotlin")
     }
     packaging { jniLibs.useLegacyPackaging = true }
-    buildFeatures { compose = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -35,9 +33,6 @@ android {
 dependencies {
     implementation(project(":json-lumis"))
     implementation(libs.coroutines.core)
-    implementation(platform(libs.compose.bom))
-    implementation(libs.activity.compose)
-    implementation("androidx.compose.foundation:foundation")
 }
 
 java {

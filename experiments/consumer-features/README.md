@@ -69,7 +69,11 @@ npx playwright install chromium
 node tests/web-probe.mjs
 ```
 
-For the ARM64 release APKs, set `ANDROID_HOME` and `ANDROID_NDK_HOME`:
+For the ARM64 release APKs, set `ANDROID_HOME` (SDK 36) and
+`ANDROID_NDK_HOME` (NDK r29). The Android hosts deliberately omit a UI
+framework so the package comparison isolates the selected native library.
+They run the same probe, show PASS/FAIL as a toast, and emit its full
+output in Logcat under `LumisFeatureSpike`:
 
 ```sh
 ./gradlew -p experiments/consumer-features \
