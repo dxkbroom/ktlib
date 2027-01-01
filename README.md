@@ -8,6 +8,8 @@ Kotlin Multiplatform libraries under the Maven group `io.github.dxkbroom`. Licen
 | --- | --- |
 | [Lumis](modules/lumis/README.md) | Highlight source code using native Tree-sitter tokens and separate syntax themes. |
 | [Lumis Nieve](modules/lumis-nieve/README.md) | Opt in to the official Nieve grammar on native and web runtimes. |
+| [Code Compose](modules/code-compose/README.md) | Render native syntax-highlighted code, file views and typed decorations. |
+| [Satteri Code](modules/satteri-code/README.md) | Opt in to Lumis code fences in Satteri Markdown. |
 | [UIKit](modules/uikit/README.md) | Build native Compose UI with semantic themes, typed styles, adaptive navigation and animated action feedback. |
 | [Satteri](modules/satteri/README.md) | Parse Markdown with Sätteri, transform typed Markdown and HTML trees with Kotlin plugins, and produce safe HTML. |
 | [Satteri Compose](modules/satteri-compose/README.md) | Render Markdown or a transformed tree with native Compose components. |
@@ -25,6 +27,7 @@ navigation. With the [development tools](CONTRIBUTING.md) installed, run either 
 
 ```sh
 ./gradlew :examples:uikit-gallery:run
+./gradlew :examples:code-playground:run
 ./gradlew :examples:satteri-playground:run
 ```
 

@@ -49,6 +49,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import io.github.dxkbroom.satteri.*
+import io.github.dxkbroom.satteri.code.SyntaxCodeFence
+import io.github.dxkbroom.satteri.code.syntaxCodeFences
 import io.github.dxkbroom.satteri.compose.*
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -639,6 +641,7 @@ private fun PreviewPane(
 }
 
 private fun playgroundRenderers(custom: Boolean): SatteriRenderers = SatteriRenderers {
+    syntaxCodeFences()
     if (custom) {
         inline<MdInlineCode> { node, scope ->
             scope.styled(
@@ -674,7 +677,7 @@ private fun playgroundRenderers(custom: Boolean): SatteriRenderers = SatteriRend
                         "Custom code block · ${node.language ?: "text"}",
                         style = MaterialTheme.typography.labelLarge,
                     )
-                    scope.Default()
+                    SyntaxCodeFence(node, scope)
                 }
             }
         }

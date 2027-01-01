@@ -20,6 +20,7 @@ android {
     providers.gradleProperty("playgroundDebugKeystore").orNull?.let { keystore ->
         signingConfigs.getByName("debug") { storeFile = file(keystore) }
     }
+    packaging { jniLibs.useLegacyPackaging = true }
     buildTypes {
         release {
             isMinifyEnabled = true
