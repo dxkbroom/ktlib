@@ -31,6 +31,11 @@ lines, not a text composable for every line. Lines wrap on narrow screens.
 `CodeLine(document, number, theme = theme)` renders a styled logical line
 without repeatedly parsing the document, useful for custom diff layouts.
 
+For navigation, call `prepareCodeDocument(source, language, highlighter)` in a cancellable coroutine. Its optional
+`onPreview` callback receives plain text if the parse outlasts the configurable 40 ms head start. Pass the preview
+and then the result to `CodeFile(file, prepared = document)` with the same file state. The prepared source must
+match the file. The [reader design](../../docs/responsive-code-reader.md) explains how the explorer manages this.
+
 Decorations target UTF-16 ranges or hierarchical syntax capture scopes.
 Span decorations change native text styling; inline composables attach alongside
 a matching logical line, gutter markers have accessibility labels, and block
