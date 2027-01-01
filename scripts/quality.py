@@ -11,20 +11,23 @@ ROOT = Path(__file__).resolve().parents[1]
 RUST = "modules/satteri/rust/Cargo.toml"
 RUST_SMOKE = "smoke-consumer/rust-plugin/rust/Cargo.toml"
 RUST_LUMIS = "modules/lumis/rust/Cargo.toml"
-RUST_CRATES = (RUST, RUST_SMOKE, RUST_LUMIS)
+RUST_NIEVE = "modules/lumis-nieve/rust/Cargo.toml"
+RUST_CRATES = (RUST, RUST_SMOKE, RUST_LUMIS, RUST_NIEVE)
 CORE = ":modules:satteri"
 COMPOSE = ":modules:satteri-compose"
 PLAY = ":examples:satteri-playground"
 APP = PLAY + ":androidApp"
 UIKIT = ":modules:uikit"
 LUMIS = ":modules:lumis"
+NIEVE = ":modules:lumis-nieve"
 GALLERY = ":examples:uikit-gallery"
 GALLERY_APP = GALLERY + ":androidApp"
 RULES = ":tooling:lint-rules"
 ADAPTER = ":tooling:detekt-testballoon"
-PROJECTS = (CORE, COMPOSE, PLAY, APP, UIKIT, LUMIS, GALLERY, GALLERY_APP, RULES, ADAPTER)
-ANDROID_PROJECTS = (CORE, COMPOSE, PLAY, APP, UIKIT, LUMIS, GALLERY, GALLERY_APP)
+PROJECTS = (CORE, COMPOSE, PLAY, APP, UIKIT, LUMIS, NIEVE, GALLERY, GALLERY_APP, RULES, ADAPTER)
+ANDROID_PROJECTS = (CORE, COMPOSE, PLAY, APP, UIKIT, LUMIS, NIEVE, GALLERY, GALLERY_APP)
 FULL_TESTS = (
+    f"{NIEVE}:jvmTest", f"{NIEVE}:testAndroidHostTest", f"{NIEVE}:jsNodeTest", f"{NIEVE}:wasmJsNodeTest", f"{NIEVE}:linuxX64Test",
     f"{LUMIS}:jvmTest", f"{LUMIS}:testAndroidHostTest", f"{LUMIS}:jsNodeTest", f"{LUMIS}:wasmJsNodeTest", f"{LUMIS}:linuxX64Test",
     f"{CORE}:jvmTest", f"{CORE}:jsNodeTest", f"{CORE}:wasmJsNodeTest",
     f"{CORE}:linuxX64Test", f"{CORE}:testAndroidHostTest", f"{COMPOSE}:jvmTest",
@@ -129,9 +132,13 @@ def scope(paths):
                 projects.add(APP)
                 android.update((PLAY, APP))
         elif path.startswith("modules/lumis/"):
-            projects.add(LUMIS)
-            android.add(LUMIS)
+            projects.update((LUMIS, NIEVE))
+            android.update((LUMIS, NIEVE))
             rust = rust or path.startswith("modules/lumis/rust/")
+        elif path.startswith("modules/lumis-nieve/"):
+            projects.add(NIEVE)
+            android.add(NIEVE)
+            rust = rust or path.startswith(("modules/lumis-nieve/rust/", "modules/lumis-nieve/grammar/", "modules/lumis-nieve/queries/"))
         elif path.startswith("modules/uikit/"):
             projects.add(UIKIT)
             if "/src/" not in path or "Test/" not in path and "/test/" not in path:
@@ -190,7 +197,7 @@ def project_tasks(projects, android, tooling, lint, test):
                 tasks.append(f"{project}:{'desktopTest' if project in (PLAY, GALLERY) else 'jvmTest'}")
                 if project in android:
                     tasks.append(f"{project}:testAndroidHostTest")
-                if project == LUMIS:
+                if project in (LUMIS, NIEVE):
                     tasks.extend((f"{project}:jsNodeTest", f"{project}:wasmJsNodeTest"))
                 if project in (UIKIT, GALLERY):
                     tasks.append(f"{project}:compileKotlinWasmJs")
@@ -214,7 +221,7 @@ def rust_lint():
 def rust_test():
     rust_environment()
     run("scripts/ci/native-check.sh")
-    for crate in (RUST_SMOKE, RUST_LUMIS):
+    for crate in (RUST_SMOKE, RUST_LUMIS, RUST_NIEVE):
         run("cargo", "test", "--manifest-path", crate, "--locked", "--features", "jni")
 
 

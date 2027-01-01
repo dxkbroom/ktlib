@@ -59,6 +59,7 @@ val publishedModules =
     listOf(
         ":modules:uikit",
         ":modules:lumis",
+        ":modules:lumis-nieve",
         ":modules:satteri",
         ":modules:satteri-compose",
         ":tooling:detekt-testballoon",
@@ -89,7 +90,9 @@ subprojects {
             // Detekt 2.0 alpha flattens expect/actual into one analysis module.
             // Compile and syntax-lint every clipboard adapter; typed lint resolves the
             // compiled declaration and analyzes the rest of UIKit without false errors.
-            if (project.path == ":modules:lumis" && name != "detekt") {
+            if (
+                project.path in setOf(":modules:lumis", ":modules:lumis-nieve") && name != "detekt"
+            ) {
                 exclude { element ->
                     element.file.name == "Bridge.kt" || element.file.name.startsWith("Bridge.")
                 }
@@ -152,6 +155,7 @@ tasks.register("syntaxLint") {
     dependsOn(
         ":modules:uikit:detekt",
         ":modules:lumis:detekt",
+        ":modules:lumis-nieve:detekt",
         ":examples:uikit-gallery:detekt",
         ":examples:uikit-gallery:androidApp:detekt",
         ":modules:satteri:detekt",
@@ -169,6 +173,10 @@ val semanticLint =
         description =
             "Run type-resolved Detekt on main and test JVM, KMP JVM and Android debug compilations; verify custom lint fixture."
         dependsOn(
+            ":modules:lumis-nieve:detektMainJvm",
+            ":modules:lumis-nieve:detektTestJvm",
+            ":modules:lumis-nieve:detektMainAndroid",
+            ":modules:lumis-nieve:detektHostTestAndroid",
             ":modules:lumis:detektMainJvm",
             ":modules:lumis:detektTestJvm",
             ":modules:lumis:detektMainAndroid",
