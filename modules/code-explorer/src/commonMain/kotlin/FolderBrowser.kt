@@ -106,6 +106,22 @@ internal fun FolderBrowser(
     val github = state.source as? GitHubSourceTree
     val selected = tree.selectedKeys
     val multi = selected.size > 1
+    val hiddenSelections =
+        remember(selected, model) {
+            buildMap<String, Int> {
+                for (key in selected) {
+                    if (model[key] != null) continue
+                    var parent = SourcePath.of(key).parent
+                    while (parent != null && parent != SourcePath.Root) {
+                        if (model[parent.value] != null) {
+                            put(parent.value, (get(parent.value) ?: 0) + 1)
+                            break
+                        }
+                        parent = parent.parent
+                    }
+                }
+            }
+        }
     val actions = buildList {
         add(
             Action.Command(
@@ -218,10 +234,7 @@ internal fun FolderBrowser(
             when (row) {
                 is BrowserRow.Entry -> {
                     val entry = row.entry
-                    val hidden =
-                        if (entry is SourceEntry.Directory && !expanded && multi)
-                            selected.count { it.startsWith("${entry.path.value}/") }
-                        else 0
+                    val hidden = hiddenSelections[entry.path.value] ?: 0
                     EntryRow(
                         entry,
                         decoration(entry),
@@ -262,7 +275,7 @@ internal fun FolderBrowser(
                     }
             }
         }
-        if (multi || (!compact && selected.isNotEmpty())) {
+        if (multi || hiddenSelections.isNotEmpty() || (!compact && selected.isNotEmpty())) {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,

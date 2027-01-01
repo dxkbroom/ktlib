@@ -59,8 +59,15 @@ import io.github.dxkbroom.uikit.TreeState
 fun CodeExplorer(
     source: SourceTree,
     modifier: Modifier = Modifier,
+    decoration: (SourceEntry) -> EntryDecoration = { EntryDecoration() },
+    entryActions: (List<SourcePath>) -> List<Action> = { emptyList() },
 ) {
-    CodeExplorer(rememberCodeExplorerState(source), modifier)
+    CodeExplorer(
+        rememberCodeExplorerState(source),
+        modifier,
+        decoration = decoration,
+        entryActions = entryActions,
+    )
 }
 
 /** GitHub-like source navigation: adjacent desktop tree, modal Files panel on narrow screens. */

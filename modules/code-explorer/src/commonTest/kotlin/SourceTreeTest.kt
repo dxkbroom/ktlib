@@ -8,6 +8,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -21,6 +22,38 @@ internal fun <T> SourceResult<T>.unwrap(): T =
     }
 
 val SourceTreeTest by testSuite {
+    test("collapsing the tree cancels a pending locate and never reopens the folder") {
+        val target = SourcePath.of("src/readme")
+        val memory = MemorySourceTree("demo", mapOf(target to byteArrayOf()), SourceRevision("one"))
+        val gate = CompletableDeferred<Unit>()
+        val source =
+            object : SourceTree by memory {
+                override suspend fun locate(
+                    directory: SourceEntry.Directory,
+                    child: SourcePath,
+                ): SourceResult<LocatedPage> {
+                    gate.await()
+                    return memory.locate(directory, child)
+                }
+            }
+        val scope = CoroutineScope(Dispatchers.Unconfined + Job())
+        try {
+            val state = CodeExplorerState(source, scope)
+            state.start()
+            state.open(target)
+            var revealed = false
+            state.locateOpenFile { revealed = true }
+            assertTrue(state.locating)
+            state.collapseAll()
+            gate.complete(Unit)
+            assertTrue(!revealed && !state.locating)
+            assertNull(state.folder(SourcePath.of("src")))
+            assertEquals(target, state.activePath)
+        } finally {
+            scope.cancel()
+        }
+    }
+
     test("locating a nested file pages the tree without reopening its byte window") {
         val files =
             (0..140).associate {

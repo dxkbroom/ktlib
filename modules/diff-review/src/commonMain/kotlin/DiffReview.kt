@@ -908,10 +908,10 @@ private fun FilesTree(
                             ?: row.file
                     val (indicator, tint) =
                         when (file.change) {
-                            is FileChange.Added -> "+" to tokens.success
-                            is FileChange.Deleted -> "−" to tokens.danger
-                            is FileChange.Renamed -> "→" to tokens.focus
-                            is FileChange.Modified -> "●" to tokens.warning
+                            is FileChange.Added -> "A" to tokens.success
+                            is FileChange.Deleted -> "D" to tokens.danger
+                            is FileChange.Renamed -> "R" to tokens.focus
+                            is FileChange.Modified -> "M" to tokens.warning
                         }
                     FileTreeRow(
                         Lucide.FileCode,

@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.input.pointer.*
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
@@ -43,11 +44,25 @@ internal constructor(
     val activate: () -> Unit,
     val showMenu: (() -> Unit)?,
 ) {
-    fun Modifier.treeIndent() = padding(start = (6 + 16 * depth).dp)
+    /** Compress the visible ancestry in a tight panel before the label and actions disappear. */
+    fun Modifier.treeIndent() = layout { measurable, constraints ->
+        val step = 16.dp.roundToPx()
+        val levels = minOf(depth, constraints.maxWidth / 3 / step.coerceAtLeast(1))
+        val start = (6.dp.roundToPx() + levels * step).coerceAtMost(constraints.maxWidth)
+        val placeable =
+            measurable.measure(
+                constraints.copy(
+                    minWidth = (constraints.minWidth - start).coerceAtLeast(0),
+                    maxWidth = constraints.maxWidth - start,
+                ),
+            )
+        layout(placeable.width + start, placeable.height) { placeable.placeRelative(start, 0) }
+    }
 
     fun Modifier.treeGuides(color: Color) = drawBehind {
-        for (i in 0 until depth) {
-            val offset = (14 + 16 * i).dp.toPx()
+        val step = 16.dp.roundToPx().coerceAtLeast(1)
+        for (i in 0 until minOf(depth, size.width.toInt() / 3 / step)) {
+            val offset = 14.dp.toPx() + step * i
             val x = if (layoutDirection == LayoutDirection.Ltr) offset else size.width - offset
             drawLine(color, Offset(x, 0f), Offset(x, size.height), 1.dp.toPx())
         }
@@ -126,7 +141,7 @@ fun TreeRowScope.TreeRow(
         val menu = showMenu
         if (menu != null) {
             val size = if (compact) 26.dp else colors.metrics.touchTarget
-            if (active || hovered || focused || selected || !compact) {
+            if (active || hovered || focused || !compact) {
                 IconButton(Lucide.Ellipsis, "Actions for $label", menu, Modifier.size(size))
             } else Spacer(Modifier.size(size))
         }
@@ -191,6 +206,9 @@ fun <T> TreeView(
             state.scrolled(pending)
         }
     }
+    LaunchedEffect(state.selectedKeys.isEmpty()) {
+        if (state.selectedKeys.isEmpty()) touchSelection = false
+    }
     LaunchedEffect(prefix) {
         if (prefix.isNotEmpty()) {
             delay(700)
@@ -202,8 +220,13 @@ fun <T> TreeView(
     }
 
     fun activate(item: TreeItem<T>) {
-        state.select(item.key)
-        if (item.expanded != null) model.onToggle(item.value) else onActivate(item.value)
+        if (item.expanded != null) {
+            state.focus(item.key)
+            model.onToggle(item.value)
+        } else {
+            state.select(item.key)
+            onActivate(item.value)
+        }
     }
     fun context(key: String) {
         state.contextSelection(key)
@@ -292,7 +315,7 @@ fun <T> TreeView(
                 if (!item.interactive) Modifier
                 else
                     Modifier.semantics {
-                            selected = isSelected
+                            if (state.selectionMode != TreeSelectionMode.None) selected = isSelected
                             if (item.expanded != null)
                                 stateDescription = if (item.expanded) "Expanded" else "Collapsed"
                             if (show != null)
@@ -329,11 +352,11 @@ fun <T> TreeView(
                             onLongClick =
                                 if (multiple || show != null)
                                     ({
-                                        if (multiple) {
+                                        if (multiple && !compact) {
                                             state.contextSelection(id)
                                             touchSelection = true
-                                        }
-                                        show?.invoke()
+                                        } else if (show != null) show()
+                                        else state.select(id, toggle = true)
                                     })
                                 else null,
                             onClick = {
