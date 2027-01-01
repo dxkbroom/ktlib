@@ -31,3 +31,7 @@ The same public Kotlin/JVM consumer probe was also compiled directly with
 Kotlin 2.5.0 and the two selected JNI libraries. Both returned PASS, including
 the selected theme load and rejection of the other theme. This independent
 compiler probe is separate from verification of the Gradle task graph.
+
+Both Gradle `probeJvm` tasks subsequently also passed end to end,
+including native Cargo compilation with exactly the selected feature
+sets and JNI linking from the generated resource directories.

@@ -60,7 +60,8 @@ SDK/NDK when building APKs:
 ./gradlew -p experiments/consumer-features \
   :json-app:probeJvm :kotlin-blood-app:probeJvm \
   :json-app:wasmJsProductionExecutableCompileSync \
-  :kotlin-blood-app:wasmJsProductionExecutableCompileSync
+  :kotlin-blood-app:wasmJsProductionExecutableCompileSync \
+  kotlinWasmNpmInstall
 cd experiments/consumer-features
 npm ci
 npm run build
